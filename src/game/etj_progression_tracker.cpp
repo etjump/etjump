@@ -180,6 +180,15 @@ void ProgressionTrackers::useTracker(gentity_t *ent, gentity_t *activator, const
     }
   }
 
+  if (g_debugTrackers.integer) {
+    if (activate) {
+      // requirements are met now, so the next failure prints right away
+      lastUnmetPrint[ClientNum(activator)].erase(ent->s.number);
+    } else {
+      printUnmetRequirements(ent, activator, tracker);
+    }
+  }
+
   if (activate) {
     G_UseTargetedEntities(ent, activator);
 
@@ -210,6 +219,112 @@ void ProgressionTrackers::printTrackerChanges(const gentity_t *activator,
                             activator->client->pers.progression[i], oldValues[i]);
       Printer::popup(clientNum, trackerChangeMsg);
     }
+  }
+}
+
+namespace {
+bool bitIsSet(const int32_t value, const int32_t bit) {
+  return bit >= 0 && bit < 32 && (value & (1 << bit));
+}
+
+std::string unmetRequirement(const char *key, const int32_t idx, const int32_t required, const int32_t value) {
+  return StringUtils::format("^7Tracker ^3%i^7: ^9%s %i ^7not met, value: ^2%i", idx + 1, key, required, value);
+}
+
+std::vector<std::string> getUnmetRequirements(const int *progression,
+                                              const ProgressionTrackers::ProgressionTracker &tracker) {
+  struct Condition {
+    const char *key;
+    const int *required;
+    bool (*unmet)(int32_t required, int32_t value);
+  };
+
+  const std::array<Condition, 6> conditions{
+    {
+     {"tracker_eq", tracker.equal,
+       [](int32_t r, int32_t v) {
+         return v != r;
+       }},
+     {"tracker_not_eq_any", tracker.notEqualAny,
+       [](int32_t r, int32_t v) {
+         return v == r;
+       }},
+     {"tracker_gt", tracker.greaterThan,
+       [](int32_t r, int32_t v) {
+         return v <= r;
+       }},
+     {"tracker_lt", tracker.lessThan,
+       [](int32_t r, int32_t v) {
+         return v >= r;
+       }},
+     {"tracker_bit_is_set", tracker.bitIsSet,
+       [](int32_t r, int32_t v) {
+         return !bitIsSet(v, r);
+       }},
+     {"tracker_bit_not_set", tracker.bitNotSet,
+       [](int32_t r, int32_t v) {
+         return bitIsSet(v, r);
+       }},
+     }
+  };
+
+  std::vector<std::string> unmet;
+  std::vector<std::string> notEqualAll;
+  bool notEqualAllMet = false;
+
+  for (int32_t idx = 0; idx < MAX_PROGRESSION_TRACKERS; idx++) {
+    const int32_t value = progression[idx];
+
+    for (const auto &c : conditions) {
+      if (c.required[idx] != ProgressionTrackers::ProgressionTrackerValueNotSet && c.unmet(c.required[idx], value)) {
+        unmet.emplace_back(unmetRequirement(c.key, idx, c.required[idx], value));
+      }
+    }
+
+    // only unmet if every index matches
+    const int32_t notEqual = tracker.notEqualAll[idx];
+
+    if (notEqual == ProgressionTrackers::ProgressionTrackerValueNotSet) {
+      continue;
+    }
+
+    if (notEqual == value) {
+      notEqualAll.emplace_back(unmetRequirement("tracker_not_eq_all", idx, notEqual, value));
+    } else {
+      notEqualAllMet = true;
+    }
+  }
+
+  if (!notEqualAllMet) {
+    unmet.insert(unmet.end(), notEqualAll.cbegin(), notEqualAll.cend());
+  }
+
+  return unmet;
+}
+} // namespace
+
+void ProgressionTrackers::printUnmetRequirements(const gentity_t *ent, const gentity_t *activator,
+                                                 const ProgressionTracker &tracker) {
+  const int32_t clientNum              = ClientNum(activator);
+  const std::vector<std::string> unmet = getUnmetRequirements(activator->client->pers.progression, tracker);
+
+  UnmetPrint &last = lastUnmetPrint[clientNum][ent->s.number];
+  std::string text = StringUtils::join(unmet, "\n");
+  const bool stillActive =
+    level.time >= last.lastActivation && level.time - last.lastActivation < UNMET_PRINT_RESET_TIME;
+  last.lastActivation = level.time;
+
+  if (stillActive && text == last.text) {
+    return;
+  }
+
+  last.text = std::move(text);
+
+  Printer::popup(clientNum, StringUtils::format("^7%s ^3%s ^7requirements not met:\n", ent->classname,
+                                                ent->targetname ? ent->targetname : ""));
+
+  for (const auto &msg : unmet) {
+    Printer::popup(clientNum, msg + "\n");
   }
 }
 
