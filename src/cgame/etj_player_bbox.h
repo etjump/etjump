@@ -38,15 +38,15 @@ class PlayerBBox {
   };
 
   enum class DrawFlags {
-    Self     = 1,
-    Others   = 2,
-    Fireteam = 4,
+    SELF     = 1,
+    OTHERS   = 2,
+    FIRETEAM = 4,
   };
 
   enum class PlayerType {
-    Self     = 1,
-    Other    = 2,
-    Fireteam = 3,
+    SELF     = 0,
+    OTHER    = 1,
+    FIRETEAM = 2,
   };
 
   qhandle_t shader;
@@ -58,7 +58,7 @@ class PlayerBBox {
 
   void setupListeners();
   static void setupBBoxExtents(const centity_t *cent, BBox &box);
-  static bool bottomOnly(const int &pType);
+  static bool bottomOnly(PlayerType pType);
   static void setBBoxAlpha(const centity_t *cent, BBox &box);
   bool canSkipDraw(const centity_t *cent, const clientInfo_t *ci) const;
 
