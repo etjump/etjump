@@ -17,6 +17,7 @@ USER INTERFACE MAIN
 #include "etj_menu_integrity_checker.h"
 #include "etj_quick_connect.h"
 #include "etj_utilities.h"
+#include "etj_vid_restart_tracker.h"
 #include "ui_local.h"
 
 #include "../cgame/etj_color_parser.h"
@@ -4404,6 +4405,11 @@ void UI_RunMenuScript(const char **args) {
       return;
     }
 
+    if (!Q_stricmp(name, "settingsVidRestartSnapshot")) {
+      ETJump::ui.vidRestartTracker->snapshot();
+      return;
+    }
+
     if (!Q_stricmp(name, "uiPreviousMenu")) {
       if (String_Parse(args, &name2)) {
         if (!Q_stricmp(name2, "restore")) {
@@ -6665,17 +6671,7 @@ void _UI_KeyEvent(int key, qboolean down) {
       if (bindBuf[0] != '\0' && down && !g_editingField && !g_waitingForKey &&
           !Q_stricmp(bindBuf, "toggleETJumpSettings") &&
           StringUtils::startsWith(menu->window.name, "etjump_settings_")) {
-        // color picker and writeconfig menus run an exit script that restores
-        // the previously opened menu, so if we have either of them open,
-        // we end up with a menu open after Menus_CloseAll call
-        // if either is open, close them manually first
-        if (!Q_stricmp(menu->window.name, "etjump_settings_popup_colorpicker")) {
-          Menus_CloseByName("etjump_settings_popup_colorpicker");
-        } else if (!Q_stricmp(menu->window.name, "etjump_settings_popup_writeconfig")) {
-          Menus_CloseByName("etjump_settings_popup_writeconfig");
-        }
-
-        Menus_CloseAll();
+        ETJump::Utilities::closeSettingsMenu();
         return;
       }
 

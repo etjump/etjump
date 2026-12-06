@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -79,7 +79,7 @@ menuDef {
         EDITFIELD_EXT       (SETTINGS_EF_POS(12), "Highlight sound:", 0.2, SETTINGS_ITEM_H, "etj_highlightSound", SETTINGS_EF_MAXCHARS, SETTINGS_EF_MAXPAINTCHARS, "Sound to play when you are highlighted in chat\netj_highlightSound")
         YESNO               (SETTINGS_ITEM_POS(13), "Chat replay:", 0.2, SETTINGS_ITEM_H, "etj_chatReplay", "Replay latest chat messages from server when connecting to server or after vid_restart\netj_chatReplay")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI

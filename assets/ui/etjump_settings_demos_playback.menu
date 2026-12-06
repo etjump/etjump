@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -61,7 +61,7 @@ menuDef {
         EDITFIELD_EXT       (SETTINGS_EF_POS(10), "On playback start:", 0.2, SETTINGS_ITEM_H, "etj_onDemoPlaybackStart", SETTINGS_EF_MAXCHARS, SETTINGS_EF_MAXPAINTCHARS, "Command(s) to execute on the first frame of demo playback\nThis also gets re-executed if 'vid_restart' is used during playback\netj_onDemoPlaybackStart")
         EDITFIELD_EXT       (SETTINGS_EF_POS(11), "On playback end:", 0.2, SETTINGS_ITEM_H, "etj_onDemoPlaybackEnd", SETTINGS_EF_MAXCHARS, SETTINGS_EF_MAXPAINTCHARS, "Command(s) to execute when demo playback finishes\nThis also gets re-executed if 'vid_restart' is used during playback\netj_onDemoPlaybackStart")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI

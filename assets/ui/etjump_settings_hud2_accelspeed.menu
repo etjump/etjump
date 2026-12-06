@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -66,7 +66,7 @@ menuDef {
         YESNO               (SETTINGS_ITEM_POS(8), "Accel meter shadow:", 0.2, SETTINGS_ITEM_H, "etj_accelShadow", "Draw shadow on acceleration meter\netj_accelShadow")
         MULTI               (SETTINGS_ITEM_POS(9), "Accel meter align:", 0.2, SETTINGS_ITEM_H, "etj_accelAlign", cvarFloatList { "Center" 0 "Left" 1 "Right" 2 }, "Sets alignment of acceleration meter\netj_accelAlign")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI

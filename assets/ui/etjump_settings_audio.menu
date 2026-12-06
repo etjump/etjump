@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -49,7 +49,7 @@ menuDef {
         YESNO               (SETTINGS_ITEM_POS(4), "Uphill step sounds:", 0.2, SETTINGS_ITEM_H, "etj_uphillSteps", "Enable stepsounds on very low impact speeds\netj_uphillSteps")
         YESNO               (SETTINGS_ITEM_POS(5), "Fixed cushion steps:", 0.2, SETTINGS_ITEM_H, "etj_fixedCushionSteps", "Play proper stepsounds when falling onto cushion surfaces\netj_fixedCushionSteps")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI

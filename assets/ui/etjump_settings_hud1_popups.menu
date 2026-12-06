@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -74,7 +74,7 @@ menuDef {
         MULTI               (SETTINGS_ITEM_POS(10), "Group identical popups:", 0.2, SETTINGS_ITEM_H, "etj_popupGrouped", cvarFloatList { "No" 0 "On HUD" 1 "On HUD + console" 2 }, "Group subsequent identical popup messages to one message\netj_popupGrouped")
         YESNO               (SETTINGS_ITEM_POS(11), "Item pickup popups:", 0.2, SETTINGS_ITEM_H, "etj_itemPickupText", "Enable popups for item pickups\netj_itemPickupText")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI
