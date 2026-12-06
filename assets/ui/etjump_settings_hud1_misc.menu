@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -79,7 +79,7 @@ menuDef {
         SLIDER              (SETTINGS_ITEM_POS(18), "Expanded map alpha:", 0.2, SETTINGS_ITEM_H, etj_expandedMapAlpha 0.7 0 1 0.05, "Sets transparency of expanded map\netj_expandedMapAlpha")
         YESNO               (SETTINGS_ITEM_POS(19), "Fixed compass shader:", 0.2, SETTINGS_ITEM_H, "etj_fixedCompassShader", "Override the command map shader and ensure corners are masked off correctly\nMight break certain special command map shaders\nvid_restart required\netj_fixedCompassShader")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI

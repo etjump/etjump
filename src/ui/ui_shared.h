@@ -613,6 +613,8 @@ typedef struct {
 
   std::function<bool()> quickConnectListIsFull;
 
+  std::function<bool()> vidRestartRequired;
+
   bool mainOrIngameMainMenuOpen;
 
   ETJump::Cursor cursor;

@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -79,7 +79,7 @@ menuDef {
         YESNO               (SETTINGS_ITEM_POS(16), "Text shadow:", 0.2, SETTINGS_ITEM_H, "etj_upmoveMeterTextShadow", "Draw shadow on upmove meter text\netj_upmoveMeterTextShadow")
         MULTI               (SETTINGS_ITEM_POS(17), "Text size:", 0.2, SETTINGS_ITEM_H, "etj_upmoveMeterTextSize", cvarFloatList { "Tiny" 1 "Small" 2 "Medium" 3 "Big" 4 }, "Sets size of upmove meter text\netj_upmoveMeterTextSize")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI

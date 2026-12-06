@@ -1155,11 +1155,15 @@ void Menus_CloseByName(const char *p) {
       }
     }
 
+    const bool wasOpen = (menu->window.flags & WINDOW_VISIBLE) != 0;
+
     menu->cursorItem = -1;
     Menu_ClearFocus(menu);
     Menu_RunCloseScript(menu);
     menu->window.flags &= ~(WINDOW_VISIBLE | WINDOW_HASFOCUS | WINDOW_MOUSEOVER);
-    if (menu->window.flags & WINDOW_MODAL) {
+
+    // a modal menu only has an entry on the modal stack while it's open
+    if (wasOpen && (menu->window.flags & WINDOW_MODAL)) {
       if (modalMenuCount <= 0) {
         Com_Printf(S_COLOR_YELLOW "WARNING: tried closing a "
                                   "modal window with "
@@ -1182,6 +1186,10 @@ void Menus_CloseByName(const char *p) {
 }
 
 void Menus_CloseAll() {
+  // nothing is left to restore focus to, and closing modal menus here
+  // would otherwise leak their entries until MAX_MODAL_MENUS is hit
+  modalMenuCount = 0;
+
   int i;
   for (i = 0; i < menuCount; i++) {
     Menu_RunCloseScript(&Menus[i]);
@@ -1557,6 +1565,8 @@ void Script_ConditionalScript(itemDef_t *item, qboolean *bAbort, const char **ar
           Item_RunScript(item, bAbort, script);
         } else if (!Q_stricmp(cvar, "quickConnectServersFull")) {
           Item_RunScript(item, bAbort, DC->quickConnectListIsFull() ? script1 : script2);
+        } else if (!Q_stricmp(cvar, "settingsVidRestartRequired")) {
+          Item_RunScript(item, bAbort, DC->vidRestartRequired() ? script1 : script2);
         }
 
         break;

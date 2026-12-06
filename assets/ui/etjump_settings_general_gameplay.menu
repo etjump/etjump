@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -70,7 +70,7 @@ menuDef {
         SLIDER              (SETTINGS_ITEM_POS(19), "Fireteam countdown length:", 0.2, SETTINGS_ITEM_H, etj_fireteamCountdownLength 3 1 10 1, "Default countdown length when using 'fireteam countdown' command without arguments\netj_fireteamCountdownLength")
 
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI

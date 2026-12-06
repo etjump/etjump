@@ -43,6 +43,9 @@ void resetCustomvotes();
 // wacky hack to toggle ETJump settings menu with a keybind
 void toggleSettingsMenu();
 
+// closes all menus, then prompts for vid_restart if a setting requires it
+void closeSettingsMenu();
+
 // handles illegal server redirect attacks to work around
 // exploits in 2.60b, when 'Play Online' menu is opened
 void handleIllegalRedirect();

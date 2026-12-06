@@ -27,6 +27,7 @@
 #include "etj_keep_alive.h"
 #include "etj_local.h"
 #include "etj_quick_connect.h"
+#include "etj_vid_restart_tracker.h"
 #include "ui_local.h"
 
 #include "../../assets/ui/changelog/version_headers.h"
@@ -148,6 +149,14 @@ static void initDemoQueueHandler() {
   ui.demoQueue = std::make_unique<DemoQueue>();
 }
 
+static void initVidRestartTracker() {
+  ui.vidRestartTracker = std::make_unique<VidRestartTracker>();
+
+  uiInfo.uiDC.vidRestartRequired = [p = ui.vidRestartTracker.get()] {
+    return p->isRestartRequired();
+  };
+}
+
 static void parseChangelogs() {
   // the "cvar" names are the filenames, excluding .txt extension
   const std::vector<std::string> files = StringUtils::split(CHANGELOG_CVARS, "|");
@@ -200,6 +209,7 @@ void init(const int32_t legacyClient, const int32_t clientVersion) {
 
   initColorPicker();
   initDemoQueueHandler();
+  initVidRestartTracker();
   initKeepAlive();
 
   parseChangelogs();
