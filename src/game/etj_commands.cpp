@@ -2119,12 +2119,12 @@ bool Ban(gentity_t *ent, Arguments argv) {
       }
     }
   }
+  // the player is dropped once the ban is stored in the database
   if (!ETJump::session->Ban(ent, player, expires, std::move(reason))) {
     Printer::chat(ent, "^3ban: ^7" + ETJump::session->GetMessage());
     return false;
   }
 
-  trap_DropClient(ClientNum(player), "You are banned", 0);
   return true;
 }
 
@@ -2682,7 +2682,11 @@ bool ListBans(gentity_t *ent, Arguments argv) {
   if (page < 1)
     page = 1;
 
-  ETJump::database->ListBans(ent, page);
+  // the result is printed once the bans are loaded from the database
+  if (!ETJump::database->ListBans(ent ? ClientNum(ent) : Printer::CONSOLE_CLIENT_NUMBER, page)) {
+    Printer::chat(ent, "^3listbans: ^7%s", ETJump::database->GetMessage());
+    return false;
+  }
 
   return true;
 }
@@ -3426,12 +3430,12 @@ bool Unban(gentity_t *ent, Arguments argv) {
     return false;
   }
 
-  if (!ETJump::database->Unban(ent, id)) {
+  // the result is printed once the ban is removed from the database
+  if (!ETJump::database->Unban(ent ? ClientNum(ent) : Printer::CONSOLE_CLIENT_NUMBER, id)) {
     Printer::chat(ent, "^3unban: ^7%s", ETJump::database->GetMessage());
     return false;
   }
 
-  Printer::chat(ent, "^3unban: ^7removed ban with id %s", argv->at(1));
   return true;
 }
 

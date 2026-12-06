@@ -407,6 +407,23 @@ bool Session::IsIpBanned(int clientNum) {
   return database_->IsIpBanned(clients_[clientNum].ip);
 }
 
+bool Session::isBanned(const int32_t clientNum) {
+  return database_->IsBanned(clients_[clientNum].guid, clients_[clientNum].hwid);
+}
+
+std::string Session::Guid(const int clientNum) const {
+  return clientNum == Printer::CONSOLE_CLIENT_NUMBER ? "" : clients_[clientNum].guid;
+}
+
+bool Session::isSameClient(const int32_t clientNum, const std::string &guid) const {
+  if (clientNum == Printer::CONSOLE_CLIENT_NUMBER) {
+    return true;
+  }
+
+  // the guid is not cleared on disconnect, so the slot must be in use too
+  return level.clients[clientNum].pers.connected != CON_DISCONNECTED && clients_[clientNum].guid == guid;
+}
+
 bool Session::Ban(gentity_t *ent, gentity_t *player, unsigned expires, std::string reason) {
   int clientNum = ClientNum(player);
   time_t t;
@@ -422,9 +439,47 @@ bool Session::Ban(gentity_t *ent, gentity_t *player, unsigned expires, std::stri
   std::string::size_type pos = ipport.find(":");
   std::string ip             = ipport.substr(0, pos);
 
-  return database_->BanUser(std::string(player->client->pers.netname), clients_[clientNum].guid,
-                            clients_[clientNum].hwid, ip, std::string(ent ? ent->client->pers.netname : "Console"),
-                            TimeStampToString(static_cast<unsigned>(t)), expires, reason);
+  // the ban is written asynchronously, the replies arrive frames later,
+  // by then another player may have taken over the admin's slot
+  const int32_t adminClientNum = ent ? ClientNum(ent) : Printer::CONSOLE_CLIENT_NUMBER;
+  const std::string adminGuid  = Guid(adminClientNum);
+  const std::string name       = player->client->pers.netname;
+  const std::string guid       = clients_[clientNum].guid;
+  const std::string hwid       = clients_[clientNum].hwid;
+
+  // players are only dropped once the ban is stored. The banned player may
+  // have reconnected to another slot by then, so every connected client the
+  // ban matches is dropped, by the same rules as 'IsBanned'
+  auto onSuccess = [this, adminClientNum, adminGuid, name, guid, hwid](const uint32_t id) {
+    if (isSameClient(adminClientNum, adminGuid)) {
+      Printer::chat(adminClientNum, "^3ban: ^7banned %s ^7(ban id %u)", name, id);
+    }
+
+    for (int32_t i = 0; i < level.maxclients; i++) {
+      if (level.clients[i].pers.connected == CON_DISCONNECTED) {
+        continue;
+      }
+
+      if (clients_[i].guid == guid || (!hwid.empty() && clients_[i].hwid == hwid)) {
+        trap_DropClient(i, "You are banned", 0);
+      }
+    }
+  };
+
+  auto onError = [this, adminClientNum, adminGuid](const std::string &error) {
+    if (isSameClient(adminClientNum, adminGuid)) {
+      Printer::chat(adminClientNum, "^3ban: ^7failed to save ban: %s", error);
+    }
+  };
+
+  if (!database_->BanUser(name, guid, hwid, ip, std::string(ent ? ent->client->pers.netname : "Console"),
+                          TimeStampToString(static_cast<unsigned>(t)), expires, reason, std::move(onSuccess),
+                          std::move(onError))) {
+    message_ = database_->GetMessage();
+    return false;
+  }
+
+  return true;
 }
 
 void Session::PrintFinger(gentity_t *ent, gentity_t *target) {

@@ -60,6 +60,11 @@ public:
   void PrintGreeting(gentity_t *ent);
   void OnClientDisconnect(int clientNum);
   std::string Guid(const gentity_t *ent) const;
+  // empty for the server console
+  std::string Guid(int clientNum) const;
+  // true if 'clientNum' is still connected and still has 'guid',
+  // always true for the server console
+  bool isSameClient(int32_t clientNum, const std::string &guid) const;
   std::bitset<256> Permissions(gentity_t *ent) const;
   int GetLevel(gentity_t *ent) const;
   int GetId(gentity_t *ent) const;
@@ -74,6 +79,8 @@ public:
   void PrintFinger(gentity_t *ent, gentity_t *target);
   bool Ban(gentity_t *ent, gentity_t *player, unsigned expires, std::string reason);
   bool IsIpBanned(int clientNum);
+  // checks the guid and hwid of the client against the ban list
+  bool isBanned(int32_t clientNum);
   void ParsePermissions(int clientNum);
   bool HasPermission(gentity_t *ent, char flag);
   void NewName(gentity_t *ent);

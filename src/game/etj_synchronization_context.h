@@ -50,8 +50,16 @@ public:
   using CallbackFn = std::function<void(std::unique_ptr<ResultBase>)>;
   using ErrorFn    = std::function<void(std::runtime_error)>;
 
+  // what happens to tasks that are still queued when the workers stop
+  enum class PendingTasks {
+    Discard,
+    Run,
+  };
+
   void startWorkerThreads(unsigned numThreads);
-  void stopWorkerThreads();
+  // blocks until the workers have finished, can be called again after
+  // 'startWorkerThreads'
+  void stopWorkerThreads(PendingTasks pendingTasks = PendingTasks::Discard);
   void postTask(TaskFn task, CallbackFn callback, ErrorFn errorCallback);
   void processCompletedTasks();
 
@@ -84,7 +92,9 @@ private:
   std::mutex _completedMutex;
   std::queue<std::unique_ptr<Operation>> _completed;
   std::condition_variable _workAvailable;
-  std::atomic<bool> _running;
+  std::atomic<bool> _running{false};
+  // guarded by '_incompletedMutex'
+  bool _runPendingOnStop = false;
   std::vector<std::thread> _threads;
 };
 } // namespace ETJump
