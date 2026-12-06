@@ -25,17 +25,104 @@
 #include "etj_database.h"
 
 #include <iostream>
+#include <sqlite_modern_cpp.h>
 #include <utility>
 
 #include "etj_filesystem.h"
 #include "etj_printer.h"
 #include "etj_session.h"
 #include "etj_string_utilities.h"
+#include "etj_synchronization_context.h"
 #include "utilities.hpp"
+
+namespace {
+// shared by 'LoadBans' and the ban worker tasks, expired bans are skipped
+constexpr char ACTIVE_BANS_QUERY[] = "SELECT id, name, guid, hwid, ip, banned_by, ban_date, expires, reason FROM bans "
+                                     "WHERE expires = 0 OR expires > STRFTIME('%s','now');";
+
+constexpr char DATABASE_UNAVAILABLE[] = "user database is not available.";
+
+// result of a ban worker task, 'bans' always holds the active bans
+// as they are in the database after the task ran
+class BanTaskResult : public ETJump::SynchronizationContext::ResultBase {
+public:
+  std::vector<Database::Ban> bans;
+  uint32_t insertedId  = 0;
+  int32_t rowsModified = 0;
+};
+
+BanTaskResult *getBanTaskResult(const std::unique_ptr<ETJump::SynchronizationContext::ResultBase> &result) {
+  auto *banResult = dynamic_cast<BanTaskResult *>(result.get());
+
+  if (!banResult) {
+    throw std::runtime_error("ban operation returned no result");
+  }
+
+  return banResult;
+}
+
+// the functions below run on the ban worker thread,
+// they must not call into the engine or touch 'Database' state
+
+sqlite::database openUserDatabase(const std::string &path) {
+  sqlite::database db(path);
+  // set before anything else so the pragma waits for the lock as well,
+  // other writers to the user database run on their own threads
+  sqlite3_busy_timeout(db.connection().get(), AsyncOperation::BUSY_TIMEOUT_MS);
+  db << "PRAGMA journal_mode=WAL;";
+  return db;
+}
+
+std::vector<Database::Ban> queryActiveBans(sqlite::database &db) {
+  std::vector<Database::Ban> bans;
+
+  db << ACTIVE_BANS_QUERY >> [&bans](sqlite3_int64 id, std::string name, std::string guid, std::string hwid,
+                                     std::string ip, std::string bannedBy, std::string banDate, sqlite3_int64 expires,
+                                     std::string reason) {
+    auto ban      = std::make_shared<Ban_s>();
+    ban->id       = static_cast<unsigned>(id);
+    ban->name     = std::move(name);
+    ban->guid     = std::move(guid);
+    ban->hwid     = std::move(hwid);
+    ban->ip       = std::move(ip);
+    ban->bannedBy = std::move(bannedBy);
+    ban->banDate  = std::move(banDate);
+    ban->expires  = static_cast<unsigned>(expires);
+    ban->reason   = std::move(reason);
+    bans.push_back(std::move(ban));
+  };
+
+  return bans;
+}
+} // namespace
 
 Database::Database() {}
 
-Database::~Database() {}
+Database::~Database() {
+  // safety net, the worker is normally stopped in 'CloseDatabase'
+  // on game shutdown, before the engine unloads the module
+  stopWorker();
+}
+
+void Database::stopWorker() {
+  if (!syncContext_) {
+    return;
+  }
+
+  // ban changes that are still queued are written before the module unloads.
+  // Their callbacks never run, so nobody is told and nobody is dropped,
+  // but the next map loads the bans from the database, and 'OnClientConnect'
+  // checks them for clients that reconnect after the map change
+  syncContext_->stopWorkerThreads(ETJump::SynchronizationContext::PendingTasks::Run);
+  syncContext_ = nullptr;
+  pendingBanGuids_.clear();
+}
+
+void Database::runFrame() {
+  if (syncContext_) {
+    syncContext_->processCompletedTasks();
+  }
+}
 
 Database::Users::iterator Database::GetUser(unsigned id) {
   return users_.find(id);
@@ -72,46 +159,6 @@ bool Database::BindString(sqlite3_stmt *stmt, int index, const std::string &val)
     return false;
   }
   return true;
-}
-
-bool Database::AddBanToSQLite(Ban ban) {
-  auto *addBan = new AddBanOperation(std::move(ban));
-  addBan->RunAndDeleteObject();
-  return true;
-  //    int rc = 0;
-  //    sqlite3_stmt *stmt = NULL;
-  //    // TODO: do this once and finalize in game shutdown
-  //    if (!PrepareStatement("INSERT INTO bans (name, guid, hwid, ip,
-  //    banned_by, ban_date, expires, reason) VALUES (?, ?, ?, ?, ?, ?,
-  //    ?, ?);", &stmt))
-  //    {
-  //        return false;
-  //    }
-  //
-  //
-  //    if (!BindString(stmt, 1, ban->name) ||
-  //        !BindString(stmt, 2, ban->guid) ||
-  //        !BindString(stmt, 3, ban->hwid) ||
-  //        !BindString(stmt, 4, ban->ip) ||
-  //        !BindString(stmt, 5, ban->bannedBy) ||
-  //        !BindString(stmt, 6, ban->banDate) ||
-  //        !BindInt(stmt, 7, ban->expires) ||
-  //        !BindString(stmt, 8, ban->reason))
-  //    {
-  //        sqlite3_finalize(stmt);
-  //        return false;
-  //    }
-  //
-  //    rc = sqlite3_step(stmt);
-  //    if (rc != SQLITE_DONE)
-  //    {
-  //        message_ = std::string("SQL error: ") + sqlite3_errmsg(db_);
-  //        sqlite3_finalize(stmt);
-  //        return false;
-  //    }
-  //
-  //    sqlite3_finalize(stmt);
-  //    return true;
 }
 
 bool Database::AddUserToSQLite(User user) {
@@ -277,68 +324,98 @@ bool Database::ListUsers(gentity_t *ent, int page) {
   return true;
 }
 
-bool Database::RemoveBanFromSQLite(unsigned id) {
-  RemoveBanOperation *remove = new RemoveBanOperation(id);
-  remove->RunAndDeleteObject();
-  return true;
-  //    sqlite3_stmt *stmt = NULL;
-  //    if (!PrepareStatement("DELETE FROM bans WHERE id=?;", &stmt))
-  //    {
-  //        return false;
-  //    }
-  //
-  //    if (!BindInt(stmt, 1, id))
-  //    {
-  //        return false;
-  //    }
-  //
-  //    int rc = sqlite3_step(stmt);
-  //    if (rc != SQLITE_DONE)
-  //    {
-  //        message_ = sqlite3_errmsg(db_);
-  //        return false;
-  //    }
-  //    return true;
-}
-
-bool Database::Unban(gentity_t *ent, int id) {
-  for (unsigned i = 0, len = bans_.size(); i < len; i++) {
-    if (bans_[i]->id == (unsigned)id) {
-      bans_.erase(bans_.begin() + i);
-
-      RemoveBanFromSQLite(id);
-
-      //            if (!InstantSync())
-      //            {
-      //                databaseOperations_.push_back(UnbanOperationPtr(new
-      //                UnbanOperation(this, id)));
-      //            }
-      //            else
-      //            {
-      //                RemoveBanFromSQLite(id);
-      //            }
-
-      return true;
-    }
-  }
-  message_ = "no ban with id " + std::to_string(id);
-  return false;
-}
-
-bool Database::ListBans(gentity_t *ent, int page) {
-  const int BANS_PER_PAGE = 10;
-  // 0-19, 20-39
-  int i       = (page - 1) * BANS_PER_PAGE;
-  int printed = 0;
-  int size    = bans_.size();
-  int pages   = (size / BANS_PER_PAGE) + 1;
-
-  if (page > pages) {
-    Printer::chat(ent, "^3listbans: ^7no page #" + std::to_string(page));
+bool Database::Unban(const int32_t clientNum, const int32_t id) {
+  if (!syncContext_) {
+    message_ = DATABASE_UNAVAILABLE;
     return false;
   }
 
-  Printer::chat(ent, "^3listbans: ^7check console for more information.");
+  // the reply arrives frames later, by then another player may have
+  // taken over the slot of the one who asked
+  const std::string requesterGuid = ETJump::session->Guid(clientNum);
+
+  syncContext_->postTask(
+    [path = dbPath_, id] {
+      auto db = openUserDatabase(path);
+      // one transaction, see 'BanUser'
+      db << "BEGIN IMMEDIATE;";
+      db << "DELETE FROM bans WHERE id=?;" << id;
+
+      auto result          = std::make_unique<BanTaskResult>();
+      result->rowsModified = db.rows_modified();
+      result->bans         = queryActiveBans(db);
+      db << "COMMIT;";
+      return result;
+    },
+    [this, clientNum, id, requesterGuid](std::unique_ptr<ETJump::SynchronizationContext::ResultBase> r) {
+      auto *result = getBanTaskResult(r);
+      bans_        = std::move(result->bans);
+
+      if (!ETJump::session->isSameClient(clientNum, requesterGuid)) {
+        return;
+      }
+
+      if (result->rowsModified > 0) {
+        Printer::chat(clientNum, "^3unban: ^7removed ban with id %d", id);
+      } else {
+        Printer::chat(clientNum, "^3unban: ^7no ban with id %d", id);
+      }
+    },
+    [clientNum, requesterGuid](const std::runtime_error &e) {
+      if (ETJump::session->isSameClient(clientNum, requesterGuid)) {
+        Printer::chat(clientNum, "^3unban: ^7failed to remove ban: %s", e.what());
+      }
+    });
+
+  return true;
+}
+
+bool Database::ListBans(const int32_t clientNum, const int32_t page) {
+  if (!syncContext_) {
+    message_ = DATABASE_UNAVAILABLE;
+    return false;
+  }
+
+  // see 'Unban'
+  const std::string requesterGuid = ETJump::session->Guid(clientNum);
+
+  syncContext_->postTask(
+    [path = dbPath_] {
+      auto db      = openUserDatabase(path);
+      auto result  = std::make_unique<BanTaskResult>();
+      result->bans = queryActiveBans(db);
+      return result;
+    },
+    [this, clientNum, page, requesterGuid](std::unique_ptr<ETJump::SynchronizationContext::ResultBase> r) {
+      bans_ = std::move(getBanTaskResult(r)->bans);
+
+      if (ETJump::session->isSameClient(clientNum, requesterGuid)) {
+        printBans(clientNum, page);
+      }
+    },
+    [clientNum, requesterGuid](const std::runtime_error &e) {
+      if (ETJump::session->isSameClient(clientNum, requesterGuid)) {
+        Printer::chat(clientNum, "^3listbans: ^7failed to load bans: %s", e.what());
+      }
+    });
+
+  return true;
+}
+
+void Database::printBans(const int32_t clientNum, const int32_t page) const {
+  const int32_t BANS_PER_PAGE = 10;
+  // 0-19, 20-39
+  int32_t i           = (page - 1) * BANS_PER_PAGE;
+  int32_t printed     = 0;
+  const auto size     = static_cast<int32_t>(bans_.size());
+  const int32_t pages = (size / BANS_PER_PAGE) + 1;
+
+  if (page > pages) {
+    Printer::chat(clientNum, "^3listbans: ^7no page #" + std::to_string(page));
+    return;
+  }
+
+  Printer::chat(clientNum, "^3listbans: ^7check console for more information.");
   std::string msg = StringUtils::format("^7Showing page %d/%d\n", page, pages);
 
   for (; i < size; i++, printed++) {
@@ -351,8 +428,9 @@ bool Database::ListBans(gentity_t *ent, int page) {
       bans_[i]->expires != 0 ? TimeStampToString(bans_[i]->expires) : "PERMANENTLY", bans_[i]->reason);
   }
 
-  Printer::console(ent, msg);
-  return true;
+  // names and reasons may contain '%', so the listing must not be
+  // used as a format string
+  Printer::console(clientNum, "%s", msg);
 }
 
 bool Database::IsBanned(std::string const &guid, std::string const &hwid) {
@@ -375,38 +453,61 @@ bool Database::IsIpBanned(std::string const &ip) {
 }
 
 bool Database::BanUser(std::string const &name, std::string const &guid, std::string const &hwid, std::string const &ip,
-                       std::string const &bannedBy, std::string const &banDate, unsigned expires,
-                       std::string const &reason) {
-  Ban newBan(new Ban_s);
+                       std::string const &bannedBy, std::string const &banDate, const unsigned expires,
+                       std::string const &reason, std::function<void(uint32_t id)> onSuccess,
+                       std::function<void(const std::string &error)> onError) {
+  if (!syncContext_) {
+    message_ = DATABASE_UNAVAILABLE;
+    return false;
+  }
 
-  newBan->name     = name;
-  newBan->guid     = guid;
-  newBan->hwid     = hwid;
-  newBan->ip       = ip;
-  newBan->bannedBy = bannedBy;
-  newBan->banDate  = banDate;
-  newBan->expires  = expires;
-  newBan->reason   = reason;
+  // a second ban for the same player while the first one is still being
+  // written would insert two rows, and unbanning one keeps the player banned
+  if (pendingBanGuids_.count(guid) > 0) {
+    message_ = "a ban for this player is already being processed.";
+    return false;
+  }
 
-  AddBanToSQLite(newBan);
+  Ban_s ban;
+  ban.name     = name;
+  ban.guid     = guid;
+  ban.hwid     = hwid;
+  ban.ip       = ip;
+  ban.bannedBy = bannedBy;
+  ban.banDate  = banDate;
+  ban.expires  = expires;
+  ban.reason   = reason;
 
-  //    // If this is set to 0, we put the bans into a queue and
-  //    // add those bans to database once the server is empty or
-  //    // the map changes
-  //    if (!InstantSync())
-  //    {
-  //        databaseOperations_.push_back(BanUserOperationPtr(new
-  //        BanUserOperation(this, newBan)));
-  //    }
-  //    else
-  //    {
-  //        if (!AddBanToSQLite(newBan))
-  //        {
-  //            return false;
-  //        }
-  //    }
+  pendingBanGuids_.insert(guid);
 
-  bans_.push_back(std::move(newBan));
+  syncContext_->postTask(
+    [path = dbPath_, ban] {
+      auto db = openUserDatabase(path);
+      // the insert and the refreshed ban list are one transaction, so a ban
+      // that is reported as failed was never stored. If anything throws
+      // before the commit, closing the connection rolls the transaction back
+      db << "BEGIN IMMEDIATE;";
+      db << "INSERT INTO bans (name, guid, hwid, ip, banned_by, ban_date, expires, reason) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?);"
+         << ban.name << ban.guid << ban.hwid << ban.ip << ban.bannedBy << ban.banDate << ban.expires << ban.reason;
+
+      auto result        = std::make_unique<BanTaskResult>();
+      result->insertedId = static_cast<uint32_t>(db.last_insert_rowid());
+      result->bans       = queryActiveBans(db);
+      db << "COMMIT;";
+      return result;
+    },
+    [this, guid, onSuccess = std::move(onSuccess)](std::unique_ptr<ETJump::SynchronizationContext::ResultBase> r) {
+      pendingBanGuids_.erase(guid);
+
+      auto *result = getBanTaskResult(r);
+      bans_        = std::move(result->bans);
+      onSuccess(result->insertedId);
+    },
+    [this, guid, onError = std::move(onError)](const std::runtime_error &e) {
+      pendingBanGuids_.erase(guid);
+      onError(e.what());
+    });
 
   return true;
 }
@@ -723,6 +824,9 @@ bool Database::AddUser(std::string const &guid, std::string const &hwid, std::st
 }
 
 bool Database::CloseDatabase() {
+  // must happen before the engine unloads the module, a worker thread
+  // that is still running then would execute unloaded code
+  stopWorker();
   users_.clear();
   bans_.clear();
   return true;
@@ -763,10 +867,7 @@ bool Database::LoadBans() {
 
   // keep bans but ignore expired ones
   void ClearExpiredBans();
-  if (!PrepareStatement("SELECT id, name, guid, hwid, ip, banned_by, ban_date, "
-                        "expires, reason FROM bans WHERE expires = 0 OR "
-                        "expires > STRFTIME('%s','now');",
-                        &stmt)) {
+  if (!PrepareStatement(ACTIVE_BANS_QUERY, &stmt)) {
     return false;
   }
 
@@ -922,7 +1023,10 @@ User_s const *Database::GetUserData(std::string const &guid) const {
 }
 
 bool Database::InitDatabase(char const *config) {
-  int rc = sqlite3_open(FileSystem::Path::getPath(config).c_str(), &db_);
+  stopWorker();
+
+  const std::string path = FileSystem::Path::getPath(config);
+  int rc                 = sqlite3_open(path.c_str(), &db_);
 
   users_.clear();
   bans_.clear();
@@ -945,6 +1049,11 @@ bool Database::InitDatabase(char const *config) {
 
   sqlite3_close(db_);
   db_ = NULL;
+
+  dbPath_      = path;
+  syncContext_ = std::make_unique<ETJump::SynchronizationContext>();
+  // a single worker runs the ban operations in the order they were issued
+  syncContext_->startWorkerThreads(1);
 
   return true;
 }
@@ -1139,69 +1248,6 @@ void Database::AsyncSaveUserOperation::Execute() {
   }
 
   return;
-}
-
-Database::AddBanOperation::AddBanOperation(Ban ban) : ban_(std::move(ban)) {}
-
-Database::AddBanOperation::~AddBanOperation() {}
-
-void Database::AddBanOperation::Execute() {
-  if (!OpenDatabase(g_userConfig.string)) {
-    G_LogPrintf("ERROR: failed to open database on add ban "
-                "operation. %s\n",
-                GetMessage().c_str());
-    return;
-  }
-
-  if (!PrepareStatement("INSERT INTO bans (name, guid, hwid, ip, banned_by, "
-                        "ban_date, "
-                        "expires, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?);")) {
-    G_LogPrintf("ERROR: failed to prepare add ban operation "
-                "statement. %s\n",
-                GetMessage().c_str());
-    return;
-  }
-
-  if (!BindString(1, ban_->name) || !BindString(2, ban_->guid) || !BindString(3, ban_->hwid) ||
-      !BindString(4, ban_->ip) || !BindString(5, ban_->bannedBy) || !BindString(6, ban_->banDate) ||
-      !BindInt(7, ban_->expires) || !BindString(8, ban_->reason)) {
-    G_LogPrintf("ERROR: failed to bind value to add ban "
-                "operation statement. %s\n",
-                GetMessage().c_str());
-    return;
-  }
-
-  if (!ExecuteStatement()) {
-    G_LogPrintf("ERROR: failed to execute add ban operation. %s\n", GetMessage().c_str());
-    return;
-  }
-}
-
-Database::RemoveBanOperation::RemoveBanOperation(int id) : id_(id) {}
-
-Database::RemoveBanOperation::~RemoveBanOperation() {}
-
-void Database::RemoveBanOperation::Execute() {
-  std::string op = "remove ban operation";
-  if (!OpenDatabase(g_userConfig.string)) {
-    PrintOpenError(op);
-    return;
-  }
-
-  if (!PrepareStatement("DELETE FROM bans WHERE id=?;")) {
-    PrintPrepareError(op);
-    return;
-  }
-
-  if (!BindInt(1, id_)) {
-    PrintBindError(op);
-    return;
-  }
-
-  if (!ExecuteStatement()) {
-    PrintExecuteError(op);
-    return;
-  }
 }
 
 Database::UpdateLastSeenOperation::UpdateLastSeenOperation(User user) : user_(std::move(user)) {}
