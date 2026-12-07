@@ -520,7 +520,7 @@ void SessionV2::addNewUser(const int32_t clientNum) {
 
       return std::make_unique<AddUserResult>(userID, "Successfully added new user to the database.");
     },
-    [this, clientNum](std::unique_ptr<SynchronizationContext::ResultBase> addUserResult) {
+    [this, clientNum, guid](std::unique_ptr<SynchronizationContext::ResultBase> addUserResult) {
       const auto *const result = dynamic_cast<AddUserResult *>(addUserResult.get());
 
       if (result == nullptr) {
@@ -530,7 +530,11 @@ void SessionV2::addNewUser(const int32_t clientNum) {
       logger->info(result->message);
 
       if (result->isBanned) {
-        dropBannedClient(clientNum);
+        // the banned client may have left and the slot been reused while the task ran
+        if (!clients[clientNum].guid.empty() && clients[clientNum].guid == guid) {
+          dropBannedClient(clientNum);
+        }
+
         return;
       }
 
@@ -1490,9 +1494,7 @@ bool SessionV2::readSessionData(const int clientNum) {
     return false;
   }
 
-  // optional, session files written before this was stored don't have it
-  if (root.isMember("platform") &&
-      !JsonUtils::parseValue(clients[clientNum].platform, root["platform"], &err, "platform")) {
+  if (!JsonUtils::parseValue(clients[clientNum].platform, root["platform"], &err, "platform")) {
     parsingFailed();
     return false;
   }
