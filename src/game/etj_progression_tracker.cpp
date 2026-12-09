@@ -228,7 +228,8 @@ bool bitIsSet(const int32_t value, const int32_t bit) {
 }
 
 std::string unmetRequirement(const char *key, const int32_t idx, const int32_t required, const int32_t value) {
-  return StringUtils::format("^7Tracker ^3%i^7: ^9%s %i ^7not met, value: ^2%i", idx + 1, key, required, value);
+  return StringUtils::format("^7Index ^3%i^7: condition ^9'%s %i' ^7not met, current value: ^2%i", idx + 1, key,
+                             required, value);
 }
 
 std::vector<std::string> getUnmetRequirements(const int *progression,
@@ -320,7 +321,7 @@ void ProgressionTrackers::printUnmetRequirements(const gentity_t *ent, const gen
 
   last.text = std::move(text);
 
-  Printer::popup(clientNum, StringUtils::format("^7%s ^3%s ^7requirements not met:\n", ent->classname,
+  Printer::popup(clientNum, StringUtils::format("^7%s ^3'%s' ^7requirements not met:\n", ent->classname,
                                                 ent->targetname ? ent->targetname : ""));
 
   for (const auto &msg : unmet) {
@@ -415,8 +416,15 @@ ProgressionTrackers::ProgressionTrackerKeys ProgressionTrackers::ParseTrackerKey
   return keys;
 }
 
-void ProgressionTrackers::saveClientProgression(const gentity_t *ent) {
+void ProgressionTrackers::onClientDisconnect(const gentity_t *ent) {
+  lastUnmetPrint[ClientNum(ent)].clear();
   const std::string guid = session->Guid(ent);
+
+  if (guid.empty()) {
+    G_LogPrintf("Failed to save tracker state for client %i - empty GUID\n", ClientNum(ent));
+    return;
+  }
+
   std::copy(std::begin(ent->client->pers.progression), std::end(ent->client->pers.progression),
             savedProgression[guid].begin());
 }
