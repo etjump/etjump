@@ -4231,9 +4231,6 @@ const char *BG_TeamnameForNumber(team_t teamNum) {
 
 int numVotesAvailable = sizeof(voteToggles) / sizeof(voteType_t);
 
-// consts to offset random reinforcement seeds
-const unsigned int aReinfSeeds[MAX_REINFSEEDS] = {11, 3, 13, 7, 2, 5, 1, 17};
-
 // Weapon full names + headshot capability
 const weap_ws_t aWeaponInfo[WS_MAX] = {
   {qfalse, "KNIF", "Knife"    }, // 0

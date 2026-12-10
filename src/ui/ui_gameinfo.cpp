@@ -95,14 +95,10 @@ static void UI_LoadArenasFromFile(const int handle, char *filename) {
         trap_PC_FreeSource(handle);
         return;
       }
-    } else if (!Q_stricmp(token.string, "axisrespawntime")) {
-      if (!PC_Int_Parse(handle, &uiInfo.mapList[uiInfo.mapCount].AxisRespawnTime)) {
-        trap_Print(va(S_COLOR_RED "unexpected end of file inside: %s\n", filename));
-        trap_PC_FreeSource(handle);
-        return;
-      }
-    } else if (!Q_stricmp(token.string, "alliedrespawntime")) {
-      if (!PC_Int_Parse(handle, &uiInfo.mapList[uiInfo.mapCount].AlliedRespawnTime)) {
+    } else if (!Q_stricmp(token.string, "axisrespawntime") || !Q_stricmp(token.string, "alliedrespawntime")) {
+      int discarded;
+
+      if (!PC_Int_Parse(handle, &discarded)) {
         trap_Print(va(S_COLOR_RED "unexpected end of file inside: %s\n", filename));
         trap_PC_FreeSource(handle);
         return;
