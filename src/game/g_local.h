@@ -926,8 +926,6 @@ typedef struct {
   int voteCount;               // to prevent people from constantly calling votes
   int teamVoteCount;           // to prevent people from constantly calling votes
 
-  int lastReinforceTime; // DHM - Nerve :: last reinforcement
-
   qboolean teamInfo; // send team overlay updates?
 
   qboolean bAutoReloadAux; // TTimo - auxiliary storage for
@@ -1119,8 +1117,6 @@ struct gclient_s {
 
   int dropWeaponTime;                   // JPW NERVE last time a weapon was dropped
   int limboDropWeapon;                  // JPW NERVE weapon to drop in limbo
-  int deployQueueNumber;                // JPW NERVE player order in reinforcement FIFO
-                                        // queue
   int lastBurnTime;                     // JPW NERVE last time index for flamethrower burn
   int PCSpecialPickedUpCount;           // JPW NERVE used to count # of times
                                         // somebody's picked up this LTs ammo (or
@@ -1333,11 +1329,7 @@ typedef struct {
   int bodyQueIndex; // dead bodies
   gentity_t *bodyQue[BODY_QUEUE_SIZE];
 
-  int capturetimes[4]; // red, blue, none, spectator for WOLF_MP_CPH
-  int redReinforceTime,
-    blueReinforceTime; // last time reinforcements arrived in ms
-  int redNumWaiting,
-    blueNumWaiting;                            // number of reinforcements in queue
+  int capturetimes[4];                         // red, blue, none, spectator for WOLF_MP_CPH
   vec3_t spawntargets[MAX_MULTI_SPAWNTARGETS]; // coordinates of spawn
                                                // targets
   int numspawntargets;                         // # spawntargets in this map
@@ -1406,8 +1398,6 @@ typedef struct {
   qboolean ccLayers;
 
   // OSP
-  int dwBlueReinfOffset;
-  int dwRedReinfOffset;
   qboolean fLocalHost;
   qboolean fResetStats;
   int match_pause;       // Paused state of the match
@@ -1954,8 +1944,6 @@ extern vmCvar_t g_userAim;
 extern vmCvar_t g_developer;
 
 // JPW NERVE multiplayer
-extern vmCvar_t g_redlimbotime;
-extern vmCvar_t g_bluelimbotime;
 extern vmCvar_t g_medicChargeTime;
 extern vmCvar_t g_engineerChargeTime;
 extern vmCvar_t g_LTChargeTime;
@@ -1971,8 +1959,6 @@ extern vmCvar_t g_scriptDebugLevel;
 
 // NERVE - SMF
 extern vmCvar_t g_userTimeLimit;
-extern vmCvar_t g_userAlliedRespawnTime;
-extern vmCvar_t g_userAxisRespawnTime;
 extern vmCvar_t g_gamestate;
 extern vmCvar_t g_swapteams;
 // -NERVE - SMF
