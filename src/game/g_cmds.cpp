@@ -4670,8 +4670,6 @@ void Cmd_SwapPlacesWithBot_f(gentity_t *ent, int botNum) {
   client->ps.clientNum = ent->s.number;
   ent->health          = client->ps.stats[STAT_HEALTH];
   SetClientViewAngle(ent, cl.ps.viewangles);
-  // make sure they dont respawn immediately after they die
-  client->pers.lastReinforceTime = 0;
 }
 
 typedef struct {

@@ -2076,14 +2076,13 @@ typedef struct {
   bg_character_t *offscreenCmdr;
 
   // OSP
-  int aviDemoRate;                  // Demo playback recording
-  int aReinfOffset[TEAM_NUM_TEAMS]; // Team reinforcement offsets
-  int cursorUpdate;                 // Timeout for mouse pointer view
-  fileHandle_t dumpStatsFile;       // File to dump stats
-  char *dumpStatsFileName;          // Name of file to dump stats
-  int dumpStatsTime;                // Next stats command that comes back will be
-                                    // written to a logfile
-  int game_versioninfo;             // game base version
+  int aviDemoRate;            // Demo playback recording
+  int cursorUpdate;           // Timeout for mouse pointer view
+  fileHandle_t dumpStatsFile; // File to dump stats
+  char *dumpStatsFileName;    // Name of file to dump stats
+  int dumpStatsTime;          // Next stats command that comes back will be
+                              // written to a logfile
+  int game_versioninfo;       // game base version
   gameStats_t gamestats;
   topshotStats_t topshots;
   qboolean fResize;          // MV window "resize" status
@@ -2259,11 +2258,6 @@ extern vmCvar_t cg_skybox;
 // extern vmCvar_t			cg_gameSkill;
 // done
 
-// JPW NERVE
-extern vmCvar_t cg_redlimbotime;
-extern vmCvar_t cg_bluelimbotime;
-// jpw
-
 extern vmCvar_t cg_animState;
 
 extern vmCvar_t cg_drawCompass;
@@ -2291,7 +2285,6 @@ extern vmCvar_t cg_crosshairAlphaAlt;
 extern vmCvar_t cg_crosshairColor;
 extern vmCvar_t cg_crosshairColorAlt;
 extern vmCvar_t cg_crosshairPulse;
-extern vmCvar_t cg_drawReinforcementTime;
 extern vmCvar_t cg_drawWeaponIconFlash;
 extern vmCvar_t cg_muzzleFlash;
 extern vmCvar_t cg_noAmmoAutoSwitch;
@@ -3011,8 +3004,6 @@ void CG_DrawCursorhint(rectDef_t *rect);
 void CG_DrawWeapStability(rectDef_t *rect);
 void CG_DrawWeapHeat(rectDef_t *rect, int align);
 void CG_DrawPlayerWeaponIcon(rectDef_t *rect, qboolean drawHighlighted, int align, const vec4_t *refcolor);
-int CG_CalculateReinfTime(qboolean menu);
-float CG_CalculateReinfTime_Float(qboolean menu);
 void CG_Fade(int r, int g, int b, int a, int time, int duration);
 int CG_PlayerAmmoValue(int *ammo, int *clips, int *akimboammo);
 
@@ -3432,7 +3423,6 @@ void CG_ParseServerinfo(void);
 void CG_ParseSysteminfo(void);
 void CG_ParseSpawns(void);
 void CG_ParseServerVersionInfo(const char *pszVersionInfo);
-void CG_ParseReinforcementTimes(const char *pszReinfSeedString);
 void CG_SetConfigValues(void);
 void CG_ShaderStateChanged(int32_t index);
 void CG_ChargeTimesChanged(void);

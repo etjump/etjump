@@ -2387,28 +2387,6 @@ static void CG_DrawSpectatorMessage(void) {
 #endif
 }
 
-float CG_CalculateReinfTime_Float(qboolean menu) {
-  team_t team;
-  int dwDeployTime;
-
-  if (menu) {
-    if (cgs.clientinfo[cg.clientNum].team == TEAM_SPECTATOR) {
-      team = cgs.ccSelectedTeam == 0 ? TEAM_AXIS : TEAM_ALLIES;
-    } else {
-      team = cgs.clientinfo[cg.clientNum].team;
-    }
-  } else {
-    team = cgs.clientinfo[cg.snap->ps.clientNum].team;
-  }
-
-  dwDeployTime = (team == TEAM_AXIS) ? cg_redlimbotime.integer : cg_bluelimbotime.integer;
-  return (1 + (dwDeployTime - ((cgs.aReinfOffset[team] + cg.time - cgs.levelStartTime) % dwDeployTime)) * 0.001f);
-}
-
-int CG_CalculateReinfTime(qboolean menu) {
-  return ((int)CG_CalculateReinfTime_Float(menu));
-}
-
 /*
 =================
 CG_DrawLimboMessage
@@ -2447,12 +2425,7 @@ static void CG_DrawLimboMessage(void) {
   ETJump::DrawString(INFOTEXT_STARTX, y, 0.23f, 0.25f, color, qfalse, str.c_str(), 0, 0);
   y += 18;
 
-  str = "Press JUMP to go into reinforcement queue.";
-  ETJump::DrawString(INFOTEXT_STARTX, y, 0.23f, 0.25f, color, qfalse, str.c_str(), 0, 0);
-  y += 18;
-
-  // JPW NERVE
-  str = "Reinforcements deploy in " + StringUtils::getSecondsString(CG_CalculateReinfTime(qfalse)) + ".";
+  str = "Press JUMP to respawn.";
   ETJump::DrawString(INFOTEXT_STARTX, y, 0.23f, 0.25f, color, qfalse, str.c_str(), 0, 0);
 }
 

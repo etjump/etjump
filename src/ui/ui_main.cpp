@@ -3121,24 +3121,6 @@ void UI_RunMenuScript(const char **args) {
       } else {
         trap_Cvar_Set("g_userTimelimit", "0");
       }
-
-      // set axis respawn time
-      val = static_cast<int>(trap_Cvar_VariableValue("ui_userAxisRespawnTime"));
-
-      if (val && val != uiInfo.mapList[ui_mapIndex.integer].AxisRespawnTime) {
-        trap_Cvar_Set("g_userAxisRespawnTime", va("%i", val));
-      } else {
-        trap_Cvar_Set("g_userAxisRespawnTime", "0");
-      }
-
-      // set allied respawn time
-      val = static_cast<int>(trap_Cvar_VariableValue("ui_userAlliedRespawnTime"));
-
-      if (val && val != uiInfo.mapList[ui_mapIndex.integer].AlliedRespawnTime) {
-        trap_Cvar_Set("g_userAlliedRespawnTime", va("%i", val));
-      } else {
-        trap_Cvar_Set("g_userAlliedRespawnTime", "0");
-      }
       // -NERVE - SMF
       return;
     }
@@ -7128,8 +7110,6 @@ vmCvar_t ui_isSpectator;
 vmCvar_t ui_friendlyFire;
 
 vmCvar_t ui_userTimeLimit;
-vmCvar_t ui_userAlliedRespawnTime;
-vmCvar_t ui_userAxisRespawnTime;
 vmCvar_t ui_glCustom; // JPW NERVE missing from q3ta
 // -NERVE - SMF
 
@@ -7199,8 +7179,6 @@ cvarTable_t cvarTable[] = {
   {&ui_friendlyFire,                 "g_friendlyFire",                  "1",                          CVAR_ARCHIVE                  },
 
   {&ui_userTimeLimit,                "ui_userTimeLimit",                "0",                          0                             },
-  {&ui_userAlliedRespawnTime,        "ui_userAlliedRespawnTime",        "0",                          0                             },
-  {&ui_userAxisRespawnTime,          "ui_userAxisRespawnTime",          "0",                          0                             },
   // -NERVE - SMF
 
   // JPW NERVE
@@ -7308,7 +7286,6 @@ cvarTable_t cvarTable[] = {
   {NULL,                             "cg_drawGun",                      "1",                          CVAR_ARCHIVE                  },
   {NULL,                             "cg_drawCompass",                  "1",                          CVAR_ARCHIVE                  },
   {NULL,                             "cg_drawRoundTimer",               "1",                          CVAR_ARCHIVE                  },
-  {NULL,                             "cg_drawReinforcementTime",        "0",                          CVAR_ARCHIVE                  },
   {NULL,                             "cg_cursorHints",                  "1",                          CVAR_ARCHIVE                  },
   {NULL,                             "cg_crosshairPulse",               "0",                          CVAR_ARCHIVE                  },
   {NULL,                             "cg_drawCrosshairNames",           "1",                          CVAR_ARCHIVE                  },
