@@ -9,6 +9,7 @@
  *
  */
 
+#include "etj_hideme_shared.h"
 #include "etj_local.h"
 #include "etj_timerun_v2.h"
 #include "etj_worldspawn.h"
@@ -244,6 +245,7 @@ void G_DropWeapon(gentity_t *ent, weapon_t weapon) {
   VectorCopy(tr.endpos, org);
 
   ent2 = LaunchItem(item, org, velocity, client->ps.clientNum);
+  ETJump::HideMe::setCreator(ent2->s, client->ps.clientNum);
   COM_BitClear(client->ps.weapons, weapon);
 
   if (weapon == WP_KAR98) {
