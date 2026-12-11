@@ -3,7 +3,7 @@
 * ETJump uses [Google Test](https://github.com/google/googletest) framework for unit testing. 
 * Some newer parts of the mod have unit tests. 
 * New features ideally should have unit tests as well, this guarantees code quality. 
-* Basic guide on how to use googletest is [here](https://github.com/google/googletest/blob/master/googletest/docs/primer.md).
+* Basic guide on how to use googletest is [here](https://google.github.io/googletest/primer.html).
 
 ## Invoking tests
 
