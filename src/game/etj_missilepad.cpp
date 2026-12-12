@@ -25,6 +25,7 @@
 #include "etj_missilepad.h"
 
 #include "etj_entity_utilities.h"
+#include "etj_hideme_shared.h"
 
 namespace ETJump {
 void Missilepad::touch(gentity_t *self, gentity_t *other) {
@@ -45,6 +46,7 @@ void Missilepad::touch(gentity_t *self, gentity_t *other) {
 
     const auto te     = soundEvent(noiseOrigin, EV_GENERAL_SOUND_VOLUME, self->noise_index);
     te->s.onFireStart = self->s.onFireStart;
+    HideMe::copyCreator(te->s, other->s);
   }
 }
 

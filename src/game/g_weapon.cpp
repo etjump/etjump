@@ -7,6 +7,7 @@
 
 #include <algorithm>
 
+#include "etj_hideme_shared.h"
 #include "etj_local.h"
 #include "etj_portalgun.h"
 #include "etj_printer.h"
@@ -154,6 +155,7 @@ void Weapon_Knife(gentity_t *ent) {
   tent->s.eventParm      = DirToByte(tr.plane.normal);
   tent->s.weapon         = ent->s.weapon;
   tent->s.clientNum      = ent->r.ownerNum;
+  ETJump::HideMe::setCreator(tent->s, ent->s.number);
 
   if (tr.entityNum == ENTITYNUM_WORLD) // don't worry about doing any damage
   {
@@ -282,6 +284,7 @@ void Weapon_Medic(gentity_t *ent) {
 
   ent2->parent = ent; // JPW NERVE so we can score properly later
                       // ent2->count = 20;
+  ETJump::HideMe::setCreator(ent2->s, ent->s.number);
 }
 
 /*
@@ -444,6 +447,7 @@ void Weapon_MagicAmmo(gentity_t *ent) {
   //	ent2->timestamp = level.time + 31200;
 
   ent2->parent = ent;
+  ETJump::HideMe::setCreator(ent2->s, ent->s.number);
 
   if (ent->client->sess.skill[SK_SIGNALS] >= 1) {
     ent2->count     = 2;
@@ -1731,6 +1735,8 @@ void Weapon_Engineer(gentity_t *ent) {
 
           traceEnt->s.teamNum     = ent->client->sess.sessionTeam;
           traceEnt->s.modelindex2 = 0;
+          // armed explosives affect other players, so they are no longer hidden
+          ETJump::HideMe::clearCreator(traceEnt->s);
 
           traceEnt->nextthink = level.time + 2000;
           traceEnt->think     = G_LandminePrime;
@@ -1922,6 +1928,8 @@ void Weapon_Engineer(gentity_t *ent) {
         traceEnt->s.teamNum = ent->client->sess.sessionTeam;
         // For dynamic light pulsing
         traceEnt->s.effect1Time = level.time;
+        // armed explosives affect other players, so they are no longer hidden
+        ETJump::HideMe::clearCreator(traceEnt->s);
 
         // ARM IT!
         traceEnt->nextthink = level.time + 30000;
@@ -2327,6 +2335,7 @@ void weapon_callSecondPlane(gentity_t *ent) {
   te               = G_TempEntity(ent->s.pos.trBase, EV_GLOBAL_SOUND);
   te->s.eventParm  = G_SoundIndex("sound/weapons/airstrike/airstrike_plane.wav");
   te->r.svFlags   |= SVF_BROADCAST;
+  ETJump::HideMe::copyCreator(te->s, ent->s);
 
   ent->nextthink = level.time + 1000;
   ent->think     = weapon_callAirStrike;
@@ -2431,6 +2440,7 @@ void weapon_callAirStrike(gentity_t *ent) {
     gentity_t *te    = G_TempEntity(ent->s.pos.trBase, EV_GLOBAL_SOUND);
     te->s.eventParm  = G_SoundIndex("sound/weapons/airstrike/airstrike_plane.wav");
     te->r.svFlags   |= SVF_BROADCAST;
+    ETJump::HideMe::copyCreator(te->s, ent->s);
   }
 
   trap_Trace(&tr, ent->s.pos.trBase, NULL, NULL, bomboffset, ent->s.number, MASK_SHOT);
@@ -2513,6 +2523,7 @@ void weapon_callAirStrike(gentity_t *ent) {
       bomb->s.teamNum    = ent->s.teamNum;
       bomb->damage       = 400; // maybe should un-hard-code these?
       bomb->splashDamage = 400;
+      ETJump::HideMe::copyCreator(bomb->s, ent->s);
 
       // Gordon: for explosion type
       bomb->accuracy            = 2;
@@ -2643,6 +2654,7 @@ void artillerySpotterThink(gentity_t *ent) {
                                            // this and drop from height
     bomb->s.pos.trTime       = level.time; // move a bit on the very first frame
     bomb->s.otherEntityNum2  = ent->s.otherEntityNum2;
+    ETJump::HideMe::copyCreator(bomb->s, ent->s);
     VectorCopy(ent->s.pos.trBase, bomb->s.pos.trBase);
     tmpdir[0] = crandom();
     tmpdir[1] = crandom();
@@ -2748,6 +2760,7 @@ void Weapon_Artillery(gentity_t *ent) {
     bomb->s.clientNum = ent->s.number;
     bomb->parent      = ent;
     bomb->s.teamNum   = ent->client->sess.sessionTeam;
+    ETJump::HideMe::setCreator(bomb->s, ent->s.number);
 
     if (i == 0) {
       bomb->nextthink         = level.time + 5000;
@@ -2825,6 +2838,7 @@ void Weapon_Artillery(gentity_t *ent) {
     bomb2->s.pos.trType = TR_STATIONARY; // was TR_GRAVITY,  might wanna go back
                                          // to this and drop from height
     bomb2->s.pos.trTime = level.time;    // move a bit on the very first frame
+    ETJump::HideMe::setCreator(bomb2->s, ent->s.number);
     VectorCopy(bomb->s.pos.trBase, bomb2->s.pos.trBase);
     VectorCopy(bomb->s.pos.trDelta, bomb2->s.pos.trDelta);
     VectorCopy(bomb->s.pos.trBase, bomb2->r.currentOrigin);

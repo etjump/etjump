@@ -1839,7 +1839,7 @@ void CG_Player(centity_t *cent) {
       return;
     }
 
-    if (!cg.demoPlayback && ci->hideMe) {
+    if (ETJump::hideMeCheck(clientNum)) {
       return;
     }
   }
