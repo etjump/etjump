@@ -2617,7 +2617,7 @@ void ClientDisconnect(int clientNum) {
   // OSP
 
   ETJump::saveSystem->savePositionsToDatabase(ent);
-  ETJump::progressionTrackers->saveClientProgression(ent);
+  ETJump::progressionTrackers->onClientDisconnect(ent);
 
   ETJump::EntityUtilities::clearPortals(ent);
 
