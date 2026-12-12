@@ -4,6 +4,13 @@
 * `spawnflag 64` for `func_static_client` to retain state for a disconnected client [#2058](https://github.com/etjump/etjump/pull/2058)
 * `setvisibility` script action to set "visibility" of a entity for a client [#2059](https://github.com/etjump/etjump/pull/2059)
   * currently only works with `func_static_client` entities to force their state to on/off
+* animation support for `func_static_client` models [#2064](https://github.com/etjump/etjump/pull/2064)
+* ETJump settings menu now prompts for `vid_restart` if changing a cvar that requires one [#2075](https://github.com/etjump/etjump/pull/2075)
+* `g_debugTrackers` prints failed conditions when trying to active trackers with unmet requirements [#2071](https://github.com/etjump/etjump/pull/2071)
+
+## Fixed
+* remapped shaders were not reset after `map_restart` [#2067](https://github.com/etjump/etjump/pull/2067)
+* `g_scriptDebug` could crash the server with excessive temp entities when drawing railboxes for entities [#2069](https://github.com/etjump/etjump/pull/2069)
 
 # ETJump 3.7.1
 
