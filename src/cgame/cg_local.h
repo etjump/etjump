@@ -2708,6 +2708,7 @@ extern vmCvar_t etj_jumpSpeedsMaxJumps;
 extern vmCvar_t etj_jumpSpeedsMaxJumpsPerColumn;
 extern vmCvar_t etj_jumpSpeedsMaxJumpsPerRow;
 extern vmCvar_t etj_jumpSpeedsShowUpmove;
+extern vmCvar_t etj_jumpSpeedsLog;
 
 // Strafe quality
 extern vmCvar_t etj_drawStrafeQuality;
