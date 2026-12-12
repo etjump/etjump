@@ -182,8 +182,6 @@ typedef struct {
 
   // NERVE - SMF
   int Timelimit;
-  int AxisRespawnTime;
-  int AlliedRespawnTime;
   // -NERVE - SMF
 
   vec2_t mappos;
@@ -193,14 +191,6 @@ typedef struct {
   const char *objectives;
   const char *author;
 } mapInfo;
-
-// Random reinforcement seed settings
-// FIXME: remove
-inline constexpr int MAX_REINFSEEDS = 8;
-inline constexpr int REINF_RANGE    = 16; // (0 to n-1 second offset)
-inline constexpr int REINF_BLUEDELT = 3;  // Allies shift offset
-inline constexpr int REINF_REDDELT  = 2;  // Axis shift offset
-extern const unsigned int aReinfSeeds[MAX_REINFSEEDS];
 
 // Client flags for server processing
 inline constexpr int CGF_AUTORELOAD      = 1 << 0;
@@ -300,8 +290,8 @@ inline constexpr int CS_VERSIONINFO = 30;
 // to that change would likely not cause any playback issues anyway
 // https://github.com/etjump/svn-dump/commit/2ac1242b1c598959bfe59c5802c00de1cf7594fa
 
-// Reinforcement seeds
-inline constexpr int CS_REINFSEEDS = 31;
+// 31 = unused (reinforcement seeds, still present in old demos)
+
 // Shows current enable/disabled settings (for voting UI)
 inline constexpr int CS_SERVERTOGGLES           = 32;
 inline constexpr int CS_GLOBALFOGVARS           = 33;
@@ -426,7 +416,7 @@ inline constexpr int PMF_FLAILING    = 2048;
 inline constexpr int PMF_FOLLOW = 4096;
 // hold for this time after a load game, and prevent large thinks
 inline constexpr int PMF_TIME_LOAD = 8192;
-// JPW NERVE limbo state, pm_time is time until reinforce
+// JPW NERVE limbo state
 inline constexpr int PMF_LIMBO = 16384;
 // DHM - Nerve :: Lock all movement and view changes
 inline constexpr int PMF_TIME_LOCKPLAYER = 32768;

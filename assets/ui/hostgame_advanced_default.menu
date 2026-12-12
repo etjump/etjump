@@ -39,8 +39,6 @@
 							setcvar g_complaintlimit 6 ;			\
 							setcvar g_ipcomplaintlimit 3 ;			\
 							setcvar ui_userTimeLimit 0 ;			\
-							setcvar ui_userAlliedRespawnTime 0 ;	\
-							setcvar ui_userAxisRespawnTime 0 ;		\
 							setcvar g_alliedmaxlives 0 ;			\
 							setcvar g_axismaxlives 0 ;				\
 							setcvar sv_pure 1 ;						\

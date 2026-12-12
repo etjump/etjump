@@ -15,10 +15,6 @@ void G_initMatch(void) {
 
 // Setting initialization
 void G_loadMatchGame() {
-  unsigned int i, dwBlueOffset, dwRedOffset;
-  unsigned int aRandomValues[MAX_REINFSEEDS];
-  char strReinfSeeds[MAX_STRING_CHARS];
-
   G_Printf("Setting MOTD...\n");
   trap_SetConfigstring(CS_CUSTMOTD + 0, server_motd0.string);
   trap_SetConfigstring(CS_CUSTMOTD + 1, server_motd1.string);
@@ -26,24 +22,6 @@ void G_loadMatchGame() {
   trap_SetConfigstring(CS_CUSTMOTD + 3, server_motd3.string);
   trap_SetConfigstring(CS_CUSTMOTD + 4, server_motd4.string);
   trap_SetConfigstring(CS_CUSTMOTD + 5, server_motd5.string);
-
-  // Set up the random reinforcement seeds for both teams and send to clients
-  dwBlueOffset = rand() % MAX_REINFSEEDS;
-  dwRedOffset  = rand() % MAX_REINFSEEDS;
-  Q_strncpyz(strReinfSeeds,
-             va("%d %d", (dwBlueOffset << REINF_BLUEDELT) + (rand() % (1 << REINF_BLUEDELT)),
-                (dwRedOffset << REINF_REDDELT) + (rand() % (1 << REINF_REDDELT))),
-             sizeof(strReinfSeeds));
-
-  for (i = 0; i < MAX_REINFSEEDS; i++) {
-    aRandomValues[i] = (rand() % REINF_RANGE) * aReinfSeeds[i];
-    Q_strcat(strReinfSeeds, sizeof(strReinfSeeds), va(" %d", aRandomValues[i]));
-  }
-
-  level.dwBlueReinfOffset = static_cast<int>(1000 * aRandomValues[dwBlueOffset] / aReinfSeeds[dwBlueOffset]);
-  level.dwRedReinfOffset  = static_cast<int>(1000 * aRandomValues[dwRedOffset] / aReinfSeeds[dwRedOffset]);
-
-  trap_SetConfigstring(CS_REINFSEEDS, strReinfSeeds);
 }
 
 // Simple alias for sure-fire print :)

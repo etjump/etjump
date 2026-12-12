@@ -480,14 +480,6 @@ void limbo(gentity_t *ent, qboolean makeCorpse) {
     } else {
       ent->client->sess.spectatorState = SPECTATOR_FOLLOW;
     }
-
-    if (ent->client->sess.sessionTeam == TEAM_AXIS) {
-      ent->client->deployQueueNumber = level.redNumWaiting;
-      level.redNumWaiting++;
-    } else if (ent->client->sess.sessionTeam == TEAM_ALLIES) {
-      ent->client->deployQueueNumber = level.blueNumWaiting;
-      level.blueNumWaiting++;
-    }
   }
 }
 
@@ -495,8 +487,6 @@ void limbo(gentity_t *ent, qboolean makeCorpse) {
 ================
 reinforce
 ================
-// -- called when time expires for a team deployment cycle and there is at least
-one guy ready to go
 */
 void reinforce(gentity_t *ent) {
   int p; // numDeployable=0, finished=0; // TTimo unused
