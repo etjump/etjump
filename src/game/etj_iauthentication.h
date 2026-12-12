@@ -24,6 +24,8 @@
 
 #ifndef IAUTHENTICATION_HH
 #define IAUTHENTICATION_HH
+#include <cstdint>
+#include <functional>
 #include <string>
 
 #include "etj_user.h"
@@ -35,12 +37,15 @@
 class IAuthentication {
 public:
   virtual ~IAuthentication() {};
+  // 'BanUser' is asynchronous, see 'Database::BanUser'
   virtual const std::string GetMessage() const                                                          = 0;
   virtual bool AddUser(const std::string &guid, const std::string &hardwareId, const std::string &name) = 0;
   virtual bool AddNewHardwareId(int id, const std::string &hardwareId)                                  = 0;
-  virtual bool BanUser(std::string const &name, std::string const &guid, std::string const &hardwareId,
-                       std::string const &ip, std::string const &bannedBy, std::string const &banDate, unsigned expires,
-                       std::string const &reason)                                                       = 0;
+  [[nodiscard]] virtual bool BanUser(std::string const &name, std::string const &guid, std::string const &hardwareId,
+                                     std::string const &ip, std::string const &bannedBy, std::string const &banDate,
+                                     unsigned expires, std::string const &reason,
+                                     std::function<void(uint32_t id)> onSuccess,
+                                     std::function<void(const std::string &error)> onError)             = 0;
   virtual bool IsBanned(const std::string &guid, const std::string &hardwareId)                         = 0;
   virtual bool IsIpBanned(const std::string &ip)                                                        = 0;
   virtual bool UserExists(unsigned id)                                                                  = 0;

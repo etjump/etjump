@@ -43,14 +43,22 @@ void ETJump::SynchronizationContext::startWorkerThreads(unsigned numThreads) {
   }
 }
 
-void ETJump::SynchronizationContext::stopWorkerThreads() {
-  _running = false;
+void ETJump::SynchronizationContext::stopWorkerThreads(const PendingTasks pendingTasks) {
+  {
+    // must be changed under the lock, otherwise a worker that has just
+    // checked the wait predicate misses the notification and never wakes up
+    std::lock_guard<std::mutex> lock(_incompletedMutex);
+    _running          = false;
+    _runPendingOnStop = pendingTasks == PendingTasks::Run;
+  }
 
   _workAvailable.notify_all();
 
   for (auto &t : _threads) {
     t.join();
   }
+
+  _threads.clear();
 }
 
 void ETJump::SynchronizationContext::postTask(TaskFn task, CallbackFn callback, ErrorFn errorCallback) {
@@ -81,17 +89,16 @@ void ETJump::SynchronizationContext::processCompletedTasks() {
 }
 
 void ETJump::SynchronizationContext::worker() {
-  while (_running) {
+  while (true) {
     std::unique_lock<std::mutex> incompletedLock(_incompletedMutex);
     _workAvailable.wait(incompletedLock, [this]() {
       return !_incompleted.empty() || !_running;
     });
 
-    if (!_running) {
-      // NOTE: we're currently dropping anything that wasn't processed to
-      // technically there's a chance that we lose some information. Should
-      // we instead loop through the existing incomplete list and execute
-      // them?
+    // on stop, queued tasks are either dropped, or still run until the queue
+    // is empty, depending on what was requested in 'stopWorkerThreads'.
+    // Completed tasks are never handed to their callbacks after a stop.
+    if (!_running && (!_runPendingOnStop || _incompleted.empty())) {
       return;
     }
 

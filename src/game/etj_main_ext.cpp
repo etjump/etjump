@@ -122,6 +122,12 @@ void OnClientConnect(int clientNum, qboolean firstTime, qboolean isBot) {
   if (ETJump::session->IsIpBanned(clientNum)) {
     Printer::logAdminLn("authentication: Rejected connection from IP banned client " + std::to_string(clientNum));
     trap_DropClient(clientNum, "You are banned.", 0);
+  } else if (!firstTime && ETJump::session->isBanned(clientNum)) {
+    // clients keep their session over a map change and don't authenticate
+    // again, so a ban stored after they authenticated is only caught here
+    // (e.g. one still being written when the previous map ended)
+    Printer::logAdminLn("authentication: Rejected reconnecting banned client " + std::to_string(clientNum));
+    trap_DropClient(clientNum, "You are banned.", 0);
   }
 }
 
@@ -190,6 +196,10 @@ bool checkCheatCvars(gclient_s *client, int flags) {
 void RunFrame(int levelTime) {
   game.mapStatistics->runFrame(levelTime);
   game.timerunV2->runFrame();
+
+  if (ETJump::database != nullptr) {
+    ETJump::database->runFrame();
+  }
 
   if (game.rtv->checkAutoRtv()) {
     game.rtv->callAutoRtv();
