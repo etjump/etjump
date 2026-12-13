@@ -227,9 +227,6 @@ void CG_NewClientInfo(int clientNum) {
   v              = Info_ValueForKey(configstring, "h");
   newInfo.hideMe = Q_atoi(v);
 
-  v                  = Info_ValueForKey(configstring, "sl");
-  newInfo.specLocked = Q_atoi(v) > 0 ? qtrue : qfalse;
-
   v                     = Info_ValueForKey(configstring, "tr");
   newInfo.timerunActive = Q_atoi(v) > 0 ? qtrue : qfalse;
 

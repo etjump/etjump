@@ -1505,8 +1505,6 @@ void CG_InitConsoleCommands() {
   trap_AddCommand("say_admin");
   trap_AddCommand("ma"); // message-admin
   trap_AddCommand("scores");
-  trap_AddCommand("specinvite");
-  trap_AddCommand("specuninvite");
   trap_AddCommand("speclock");
   trap_AddCommand("specunlock");
   trap_AddCommand("speclist");

@@ -1557,15 +1557,14 @@ bool UpdateClientConfigString(const gentity_t &gent) {
   auto newcs =
     va("n\\%s\\t\\%i\\c\\%i\\r\\%i\\m\\%s\\s\\%s\\dn\\%s\\dr\\%i\\w\\%"
        "i\\lw\\%i\\sw\\%i\\mu\\%i\\pm\\%i\\fps\\%i\\cgaz\\%i\\h\\%"
-       "i\\sl\\%"
        "i\\tr\\%i\\vs\\%i\\i\\%i",
        gent.client->pers.netname, gent.client->sess.sessionTeam, gent.client->sess.playerType, gent.client->sess.rank,
        medalStr, skillStr, gent.client->disguiseNetname, gent.client->disguiseRank, gent.client->sess.playerWeapon,
        gent.client->sess.latchPlayerWeapon, gent.client->sess.latchPlayerWeapon2, gent.client->sess.muted ? 1 : 0,
        gent.client->pers.pmoveFixed ? 1 : 0, gent.client->pers.maxFPS,
        gent.client->pers.cgaz > 0 ? gent.client->pers.cgaz : 0,
-       gent.client->pers.hideMe > 0 ? gent.client->pers.hideMe : 0, gent.client->sess.specLocked ? 1 : 0,
-       gent.client->sess.timerunActive ? 1 : 0, gent.client->pers.snaphud ? 1 : 0, gent.client->sess.inactive ? 1 : 0);
+       gent.client->pers.hideMe > 0 ? gent.client->pers.hideMe : 0, gent.client->sess.timerunActive ? 1 : 0,
+       gent.client->pers.snaphud ? 1 : 0, gent.client->sess.inactive ? 1 : 0);
 
   trap_GetConfigstring(CS_PLAYERS + ClientNum(&gent), oldcs, sizeof(oldcs));
 
@@ -2468,7 +2467,7 @@ void ClientDisconnect(int clientNum) {
       Cmd_FollowCycle_f(flag, 1);
     }
     // invalidate our specinvites
-    COM_BitClear(flag->client->sess.specInvitedClients, clientNum);
+    COM_BitClear(flag->client->sess.specLockExceptions, clientNum);
   }
 
   if (g_landminetimeout.integer) {
@@ -2565,6 +2564,8 @@ void ClientDisconnect(int clientNum) {
   trap_SetConfigstring(CS_PLAYERS + clientNum, "");
 
   CalculateRanks();
+  // the slot may still be marked as locked for other clients
+  G_SendSpecLockStateToAll();
 
   // disconnecting does not trigger vote cancel due to team switch in checkVote
   // note: after CalculateRanks so level.numConnectedClients is up-to-date

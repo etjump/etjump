@@ -4428,10 +4428,13 @@ void Cmd_noCall_f(gentity_t *ent) {
  * Figures out if we are allowed to follow a given client.
  */
 qboolean G_AllowFollow(gentity_t *ent, gentity_t *other) {
-  // Check if target is speclocked, if it is check if we're invited
-  return (!other->client->sess.specLocked || COM_BitCheck(other->client->sess.specInvitedClients, ClientNum(ent)))
-           ? qtrue
-           : qfalse;
+  if (!g_allowSpeclock.integer) {
+    return qtrue;
+  }
+
+  // exceptions flip the default, so locked + exception or unlocked + no exception
+  const bool isException = COM_BitCheck(other->client->sess.specLockExceptions, ClientNum(ent));
+  return other->client->sess.specLocked == isException ? qtrue : qfalse;
 }
 
 /*
@@ -4726,6 +4729,7 @@ static const command_t noIntermissionCommands[] = {
   {"shrug",           qfalse, Cmd_shrug_f            },
   //{ "savereset",          qfalse, Cmd_SaveReset_f },
   {"timerun_status",  qfalse, Cmd_timerunStatus_f    },
+  {"speclock_status", qfalse, Cmd_SpecLockStatus_f   },
   {"setoffset",       qtrue,  ETJump::setPlayerOffset},
   {"interruptRun",    qtrue,  ETJump::interruptRun   },
   {"tracker_print",   qtrue,  ETJump::printTracker   },
@@ -4966,6 +4970,16 @@ void ClientCommand(int clientNum) {
   }
 
   if (G_commandCheck(ent, cmd, qtrue)) {
+    return;
+  }
+
+  if (!Q_stricmp(cmd, "specinvite")) {
+    Printer::console(ent, "^3specinvite ^7was replaced by: ^3specunlock <player>\n");
+    return;
+  }
+
+  if (!Q_stricmp(cmd, "specuninvite")) {
+    Printer::console(ent, "^3specuninvite ^7was replaced by: ^3speclock <player>\n");
     return;
   }
 

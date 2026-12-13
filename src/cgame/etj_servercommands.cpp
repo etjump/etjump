@@ -110,6 +110,12 @@ static void savePrint(const Arguments &args) {
 }
 
 // for !rtv admin command
+static void specLockState(const Arguments &args) {
+  for (size_t i = 0; i < std::size(cg.specLockBlocked); i++) {
+    cg.specLockBlocked[i] = i < args.size() ? Q_atoi(args[i]) : 0;
+  }
+}
+
 static void callvote(const Arguments &args) {
   if (args.empty()) {
     return;
@@ -179,6 +185,13 @@ void registerCommands() {
     "callvote",
     [](const auto &args) {
       callvote(args);
+    },
+    false);
+
+  cgame.core.serverCommands->subscribe(
+    "speclock_state",
+    [](const auto &args) {
+      specLockState(args);
     },
     false);
 }

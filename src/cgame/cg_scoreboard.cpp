@@ -584,7 +584,7 @@ void CG_AddPlayerToList3(float x, float y, float fpsCenterX, float infoX, float 
   const char *clientInfoCGaz     = ci->CGaz ? "^8C" : "";
   const char *clientInfoSnapHUD  = ci->snaphud ? "^5V" : "";
   const char *clientInfoHideMe   = ci->hideMe ? "^bH" : "";
-  const char *clientInfoSpecLock = ci->specLocked ? "^9S" : "";
+  const char *clientInfoSpecLock = COM_BitCheck(cg.specLockBlocked, score->client) ? "^9S" : "";
   const char *clientInfoTimerun  = ci->timerunActive ? "^3T" : "";
   const char *clientInfoTeam     = ci->team == TEAM_ALLIES ? "^4B" : "^1R";
 

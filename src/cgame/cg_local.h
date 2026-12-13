@@ -579,7 +579,6 @@ typedef struct clientInfo_s {
   int weaponState;
   int weaponState_last;
   int hideMe;
-  qboolean specLocked;
   qboolean timerunActive;
   bool snaphud;
   bool clientIsInactive;
@@ -1258,6 +1257,9 @@ typedef struct {
   bool customvoteInfoRequested;
   // -1 if we haven't gotten the amount yet
   int numCustomvotes;
+
+  // clients we can't spectate because of their speclock
+  int specLockBlocked[MAX_CLIENTS / (sizeof(int) * 8)];
   // how many lists we've requested info for so far
   int numCustomvoteInfosRequested;
 

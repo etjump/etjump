@@ -1686,12 +1686,15 @@ void G_UpdateCvars(void) {
               gentity_t *ent = g_entities + level.sortedClients[i];
 
               if (ent->client->sess.specLocked) {
-                ent->client->sess.specLocked = qfalse;
                 Printer::popup(ClientNum(ent), "You are no longer locked from spectators.");
-                ETJump::UpdateClientConfigString(*ent);
               }
+
+              ent->client->sess.specLocked = qfalse;
+              memset(ent->client->sess.specLockExceptions, 0, sizeof(ent->client->sess.specLockExceptions));
             }
           }
+
+          G_SendSpecLockStateToAll();
         } else if (cv->vmCvar == &g_mapScriptDir) {
           // prevent admins from setting this to the directory where the game
           // normally loads mapscripts from (or to the bundled mapscript dir),
