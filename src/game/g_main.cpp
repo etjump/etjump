@@ -1690,7 +1690,7 @@ void G_UpdateCvars(void) {
               }
 
               ent->client->sess.specLocked = qfalse;
-              memset(ent->client->sess.specLockExceptions, 0, sizeof(ent->client->sess.specLockExceptions));
+              ent->client->sess.specLockExceptions.fill(0);
             }
           }
 

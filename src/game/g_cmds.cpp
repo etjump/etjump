@@ -4433,7 +4433,7 @@ qboolean G_AllowFollow(gentity_t *ent, gentity_t *other) {
   }
 
   // exceptions flip the default, so locked + exception or unlocked + no exception
-  const bool isException = COM_BitCheck(other->client->sess.specLockExceptions, ClientNum(ent));
+  const bool isException = COM_BitCheck(other->client->sess.specLockExceptions.data(), ClientNum(ent));
   return other->client->sess.specLocked == isException ? qtrue : qfalse;
 }
 

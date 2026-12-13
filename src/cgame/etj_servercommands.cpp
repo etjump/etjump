@@ -109,13 +109,13 @@ static void savePrint(const Arguments &args) {
   CG_CenterPrint(saveMsg.c_str(), SCREEN_HEIGHT - SCREEN_HEIGHT * 0.2, SMALLCHAR_WIDTH, false);
 }
 
-// for !rtv admin command
 static void specLockState(const Arguments &args) {
-  for (size_t i = 0; i < std::size(cg.specLockBlocked); i++) {
+  for (size_t i = 0; i < cg.specLockBlocked.size(); i++) {
     cg.specLockBlocked[i] = i < args.size() ? Q_atoi(args[i]) : 0;
   }
 }
 
+// for !rtv admin command
 static void callvote(const Arguments &args) {
   if (args.empty()) {
     return;

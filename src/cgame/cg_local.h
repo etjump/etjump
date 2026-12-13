@@ -1259,7 +1259,7 @@ typedef struct {
   int numCustomvotes;
 
   // clients we can't spectate because of their speclock
-  int specLockBlocked[MAX_CLIENTS / (sizeof(int) * 8)];
+  std::array<int, MAX_CLIENTS / (sizeof(int) * 8)> specLockBlocked;
   // how many lists we've requested info for so far
   int numCustomvoteInfosRequested;
 

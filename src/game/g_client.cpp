@@ -2467,7 +2467,7 @@ void ClientDisconnect(int clientNum) {
       Cmd_FollowCycle_f(flag, 1);
     }
     // invalidate our specinvites
-    COM_BitClear(flag->client->sess.specLockExceptions, clientNum);
+    COM_BitClear(flag->client->sess.specLockExceptions.data(), clientNum);
   }
 
   if (g_landminetimeout.integer) {
