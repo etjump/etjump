@@ -77,7 +77,7 @@ private:
   void computeTextOffsets();
 
   void queueReset();
-  void logJumpSpeeds() const;
+  void printJumpSpeeds() const;
   void updateJumpSpeeds();
   void updateCurrentUpmove();
   void setSpeedRelation();
