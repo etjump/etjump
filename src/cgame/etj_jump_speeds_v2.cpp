@@ -67,6 +67,7 @@ JumpSpeedsV2::~JumpSpeedsV2() {
   playerEvents->unsubscribe("respawn");
 
   consoleCommands->unsubscribe("resetJumpSpeeds");
+  consoleCommands->unsubscribe("printJumpSpeeds");
   serverCommands->unsubscribe("resetJumpSpeeds");
 
   cvarUpdate->unsubscribe(&etj_jumpSpeedsColor);
@@ -87,6 +88,10 @@ void JumpSpeedsV2::startListeners() {
 
   consoleCommands->subscribe("resetJumpSpeeds", [this](const std::vector<std::string> &) {
     queueReset();
+  });
+
+  consoleCommands->subscribe("printJumpSpeeds", [this](const std::vector<std::string> &) {
+    printJumpSpeeds();
   });
 
   serverCommands->subscribe("resetJumpSpeeds", [this](const std::vector<std::string> &) {
@@ -153,15 +158,16 @@ void JumpSpeedsV2::computeTextOffsets() {
 }
 
 void JumpSpeedsV2::queueReset() {
-  if (!resetQueued) {
-    logJumpSpeeds();
+  if (!resetQueued && etj_jumpSpeedsLog.integer && !jumpSpeeds.empty()) {
+    printJumpSpeeds();
   }
 
   resetQueued = true;
 }
 
-void JumpSpeedsV2::logJumpSpeeds() const {
-  if (!etj_jumpSpeedsLog.integer || jumpSpeeds.empty()) {
+void JumpSpeedsV2::printJumpSpeeds() const {
+  if (jumpSpeeds.empty()) {
+    CG_Printf("No jump speeds recorded.\n");
     return;
   }
 
@@ -173,7 +179,7 @@ void JumpSpeedsV2::logJumpSpeeds() const {
   if (totalJumps > static_cast<int32_t>(jumpSpeeds.size())) {
     out += StringUtils::format("last %zu of %i jumps)", jumpSpeeds.size(), totalJumps);
   } else {
-    out += StringUtils::format("%zu jump%s)", jumpSpeeds.size(), jumpSpeeds.size() == 1 ? "" : "s");
+    out += StringUtils::getPluralizedString(jumpSpeeds.size(), "jump") + ")";
   }
 
   out += showUpmove ? ", upmove in brackets (ms):\n" : ":\n";

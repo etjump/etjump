@@ -1537,6 +1537,7 @@ void CG_InitConsoleCommands() {
   trap_AddCommand("resetmaxspeed");
   trap_AddCommand("resetStrafeQuality");
   trap_AddCommand("resetJumpSpeeds");
+  trap_AddCommand("printJumpSpeeds");
   trap_AddCommand("resetUpmoveMeter");
   trap_AddCommand("class");
   trap_AddCommand("startTimer");
