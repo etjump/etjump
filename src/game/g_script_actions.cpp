@@ -27,7 +27,7 @@ script should proceed to the next item on the list.
 void script_linkentity(gentity_t *ent);
 int G_RemoveNamedBot(char *name);
 
-qboolean G_ScriptAction_SetModelFromBrushmodel(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetModelFromBrushmodel(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char modelname[MAX_QPATH];
   int i;
@@ -74,7 +74,7 @@ qboolean G_ScriptAction_SetModelFromBrushmodel(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_SetPosition(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetPosition(gentity_t *ent, const char *params) {
   pathCorner_t *pPathCorner;
   const char *pString, *token;
   gentity_t *target;
@@ -109,7 +109,7 @@ qboolean G_ScriptAction_SetPosition(gentity_t *ent, char *params) {
 
 void SetPlayerSpawn(gentity_t *ent, int spawn, qboolean update);
 
-qboolean G_ScriptAction_SetAutoSpawn(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetAutoSpawn(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char spawnname[MAX_QPATH];
   team_t team;
@@ -149,7 +149,7 @@ qboolean G_ScriptAction_SetAutoSpawn(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_ChangeModel(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_ChangeModel(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char tagname[MAX_QPATH];
 
@@ -175,7 +175,7 @@ qboolean G_ScriptAction_ChangeModel(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_ShaderRemap(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_ShaderRemap(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char oldShader[256];
   char newShader[256];
@@ -200,12 +200,12 @@ qboolean G_ScriptAction_ShaderRemap(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_ShaderRemapFlush(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_ShaderRemapFlush(gentity_t *ent, const char *params) {
   ETJump::shaderConfigHandler->updateShaderState();
   return qtrue;
 }
 
-qboolean G_ScriptAction_FollowPath(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_FollowPath(gentity_t *ent, const char *params) {
   const char *pString, *token;
   float speed;
   qboolean wait = qfalse;
@@ -347,7 +347,7 @@ qboolean G_ScriptAction_FollowPath(gentity_t *ent, char *params) {
   return qfalse;
 }
 
-qboolean G_ScriptAction_AttatchToTrain(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_AttatchToTrain(gentity_t *ent, const char *params) {
   const char *pString;
   const char *token;
   gentity_t *target;
@@ -380,19 +380,19 @@ qboolean G_ScriptAction_AttatchToTrain(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_FreezeAnimation(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_FreezeAnimation(gentity_t *ent, const char *params) {
   ent->s.loopSound = 1;
 
   return qtrue;
 }
 
-qboolean G_ScriptAction_UnFreezeAnimation(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_UnFreezeAnimation(gentity_t *ent, const char *params) {
   ent->s.loopSound = 0;
 
   return qtrue;
 }
 
-qboolean G_ScriptAction_StartAnimation(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_StartAnimation(gentity_t *ent, const char *params) {
   const char *pString;
   const char *token;
   qboolean norandom = qfalse;
@@ -460,7 +460,7 @@ qboolean G_ScriptAction_StartAnimation(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_SetSpeed(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetSpeed(gentity_t *ent, const char *params) {
   vec3_t speed;
   const char *pString;
   int i;
@@ -505,7 +505,7 @@ qboolean G_ScriptAction_SetSpeed(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_SetRotation(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetRotation(gentity_t *ent, const char *params) {
   vec3_t angles;
   const char *pString;
   int i;
@@ -534,7 +534,7 @@ qboolean G_ScriptAction_SetRotation(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_StopRotation(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_StopRotation(gentity_t *ent, const char *params) {
   BG_EvaluateTrajectory(&ent->s.apos, level.time, ent->r.currentAngles, qtrue, ent->s.effect2Time);
   VectorCopy(ent->r.currentAngles, ent->s.apos.trBase);
   ent->s.apos.trTime     = level.time;
@@ -556,7 +556,7 @@ G_ScriptAction_FollowSpline
 ===============
 */
 
-qboolean G_ScriptAction_FollowSpline(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_FollowSpline(gentity_t *ent, const char *params) {
   const char *pString, *token;
   float speed;
   qboolean wait = qfalse;
@@ -774,7 +774,7 @@ G_ScriptAction_AbortMove
   syntax: abortmove
 ===============
 */
-qboolean G_ScriptAction_AbortMove(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_AbortMove(gentity_t *ent, const char *params) {
   ent->scriptStatus.scriptFlags &= ~SCFL_GOING_TO_MARKER;
 
   // set the angles at the destination
@@ -810,7 +810,7 @@ G_ScriptAction_SetChargeTimeFactor
   team: 0 = axis, 1 = allies
 ===============
 */
-qboolean G_ScriptAction_SetChargeTimeFactor(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetChargeTimeFactor(gentity_t *ent, const char *params) {
   const char *pString, *token;
   float factor;
   team_t team;
@@ -901,7 +901,7 @@ G_ScriptAction_SpawnRubble
   syntax: spawnrubble <targetname>
 =================
 */
-qboolean G_ScriptAction_SpawnRubble(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SpawnRubble(gentity_t *ent, const char *params) {
   int i;
 
   for (i = 0; i < MAX_DEBRISCHUNKS; i++) {
@@ -922,7 +922,7 @@ G_ScriptAction_AllowTankExit
   syntax: allowtankexit <yes|on|no|off>
 =================
 */
-qboolean G_ScriptAction_AllowTankExit(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_AllowTankExit(gentity_t *ent, const char *params) {
   const char *pString, *token;
   pString = params;
 
@@ -941,7 +941,7 @@ qboolean G_ScriptAction_AllowTankExit(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_AllowTankEnter(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_AllowTankEnter(gentity_t *ent, const char *params) {
   const char *pString, *token;
   pString = params;
 
@@ -960,7 +960,7 @@ qboolean G_ScriptAction_AllowTankEnter(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_SetTankAmmo(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetTankAmmo(gentity_t *ent, const char *params) {
   const char *pString, *token;
   gentity_t *tank;
 
@@ -992,7 +992,7 @@ qboolean G_ScriptAction_SetTankAmmo(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_AddTankAmmo(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_AddTankAmmo(gentity_t *ent, const char *params) {
   const char *pString, *token;
   gentity_t *tank;
 
@@ -1031,7 +1031,7 @@ qboolean G_ScriptAction_AddTankAmmo(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_DisableMessage(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_DisableMessage(gentity_t *ent, const char *params) {
   const char *pString, *token;
   gentity_t *target = NULL;
 
@@ -1055,7 +1055,7 @@ qboolean G_ScriptAction_DisableMessage(gentity_t *ent, char *params) {
 G_ScriptAction_Kill
 =================
 */
-qboolean G_ScriptAction_Kill(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_Kill(gentity_t *ent, const char *params) {
   const char *pString, *token;
 
   pString = params;
@@ -1077,7 +1077,7 @@ G_ScriptAction_SetGlobalFog
 [float:b] [float:depthForOpaque]
 =================
 */
-qboolean G_ScriptAction_SetGlobalFog(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetGlobalFog(gentity_t *ent, const char *params) {
   const char *pString, *token;
   qboolean restore;
   int duration;
@@ -1137,7 +1137,7 @@ G_ScriptAction_GotoMarker
   transitions
 ===============
 */
-qboolean G_ScriptAction_GotoMarker(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_GotoMarker(gentity_t *ent, const char *params) {
   const char *pString, *token;
   gentity_t *target = NULL;
   vec3_t vec;
@@ -1375,7 +1375,7 @@ G_ScriptAction_Wait
             wait random <min> <max>
 =================
 */
-qboolean G_ScriptAction_Wait(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_Wait(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int duration;
 
@@ -1440,7 +1440,7 @@ G_ScriptAction_Trigger
   Calls the specified trigger for the given ai character or script entity
 =================
 */
-qboolean G_ScriptAction_Trigger(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_Trigger(gentity_t *ent, const char *params) {
   gentity_t *trent;
   const char *pString, *token;
   char name[MAX_QPATH], trigger[MAX_QPATH];
@@ -1560,7 +1560,7 @@ script.
 channel.
 ================
 */
-qboolean G_ScriptAction_PlaySound(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_PlaySound(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char sound[MAX_QPATH];
   qboolean looping   = qfalse;
@@ -1635,7 +1635,7 @@ G_ScriptAction_FadeAllSounds
 
 ================
 */
-qboolean G_ScriptAction_FadeAllSounds(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_FadeAllSounds(gentity_t *ent, const char *params) {
   const char *pString, *token;
   qboolean up = qfalse;
   int time;
@@ -1678,7 +1678,7 @@ AICast_ScriptAction_MusicStart
 
 ==================
 */
-qboolean G_ScriptAction_MusicStart(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_MusicStart(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char cvarName[MAX_QPATH];
   int fadeupTime = 0;
@@ -1707,7 +1707,7 @@ AICast_ScriptAction_MusicPlay
 
 ==================
 */
-qboolean G_ScriptAction_MusicPlay(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_MusicPlay(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char cvarName[MAX_QPATH];
   int fadeupTime = 0;
@@ -1730,7 +1730,7 @@ qboolean G_ScriptAction_MusicPlay(gentity_t *ent, char *params) {
 AICast_ScriptAction_MusicStop
 ==================
 */
-qboolean G_ScriptAction_MusicStop(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_MusicStop(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int fadeoutTime = 0;
 
@@ -1750,7 +1750,7 @@ qboolean G_ScriptAction_MusicStop(gentity_t *ent, char *params) {
 G_ScriptAction_MusicQueue
 ==================
 */
-qboolean G_ScriptAction_MusicQueue(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_MusicQueue(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char cvarName[MAX_QPATH];
 
@@ -1771,7 +1771,7 @@ qboolean G_ScriptAction_MusicQueue(gentity_t *ent, char *params) {
 G_ScriptAction_MusicFade
 ==================
 */
-qboolean G_ScriptAction_MusicFade(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_MusicFade(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int fadeoutTime = 0;
   float targetVol = 0.0;
@@ -1810,7 +1810,7 @@ G_ScriptAction_PlayAnim
   NOTE: all source animations must be at 20fps
 =================
 */
-qboolean G_ScriptAction_PlayAnim(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_PlayAnim(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char tokens[2][MAX_QPATH];
   int i;
@@ -1926,7 +1926,7 @@ G_ScriptAction_AlertEntity
  Arnout: modified to target multiple entities with the same targetname
 =================
 */
-qboolean G_ScriptAction_AlertEntity(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_AlertEntity(gentity_t *ent, const char *params) {
   gentity_t *alertent    = NULL;
   qboolean foundalertent = qfalse;
   int hash;
@@ -1982,7 +1982,7 @@ G_ScriptAction_ToggleSpeaker
   syntax: togglespeaker <targetname>
 =================
 */
-qboolean G_ScriptAction_ToggleSpeaker(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_ToggleSpeaker(gentity_t *ent, const char *params) {
   int i;
   long hash;
   gentity_t *tent;
@@ -2018,7 +2018,7 @@ G_ScriptAction_DisableSpeaker
   syntax: disablespeaker <targetname>
 =================
 */
-qboolean G_ScriptAction_DisableSpeaker(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_DisableSpeaker(gentity_t *ent, const char *params) {
   int i;
   long hash;
   gentity_t *tent;
@@ -2054,7 +2054,7 @@ G_ScriptAction_EnableSpeaker
   syntax: enablespeaker <targetname>
 =================
 */
-qboolean G_ScriptAction_EnableSpeaker(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_EnableSpeaker(gentity_t *ent, const char *params) {
   int i;
   long hash;
   gentity_t *tent;
@@ -2111,7 +2111,7 @@ G_ScriptAction_Accum
 =================
 */
 
-qboolean G_ScriptAction_Accum(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_Accum(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char lastToken[MAX_QPATH], name[MAX_QPATH];
   int bufferIndex;
@@ -2323,7 +2323,7 @@ G_ScriptAction_GlobalAccum
     globalAccum <n> wait_while_equal <m>
 =================
 */
-qboolean G_ScriptAction_GlobalAccum(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_GlobalAccum(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char lastToken[MAX_QPATH], name[MAX_QPATH];
   int bufferIndex;
@@ -2514,7 +2514,7 @@ G_ScriptAction_Print
   Mostly for debugging purposes
 =================
 */
-qboolean G_ScriptAction_Print(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_Print(gentity_t *ent, const char *params) {
   // Default to printing whole string
   const char *printThis = params;
 
@@ -2557,7 +2557,7 @@ G_ScriptAction_FaceAngles
 the last gotomarker command will be used instead.
 =================
 */
-qboolean G_ScriptAction_FaceAngles(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_FaceAngles(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int duration, i;
   vec3_t diff;
@@ -2659,7 +2659,7 @@ G_ScriptAction_ResetScript
 script
 ===================
 */
-qboolean G_ScriptAction_ResetScript(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_ResetScript(gentity_t *ent, const char *params) {
   if (level.time == ent->scriptStatus.scriptStackChangeTime) {
     return qfalse;
   }
@@ -2676,7 +2676,7 @@ G_ScriptAction_TagConnect
     connect this entity onto the tag of another entity
 ===================
 */
-qboolean G_ScriptAction_TagConnect(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_TagConnect(gentity_t *ent, const char *params) {
   const char *pString, *token;
   gentity_t *parent;
 
@@ -2732,7 +2732,7 @@ G_ScriptAction_Halt
   Stop moving.
 ====================
 */
-qboolean G_ScriptAction_Halt(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_Halt(gentity_t *ent, const char *params) {
   if (level.time == ent->scriptStatus.scriptStackChangeTime) {
     ent->scriptStatus.scriptFlags &= ~SCFL_GOING_TO_MARKER;
 
@@ -2771,7 +2771,7 @@ G_ScriptAction_StopSound
   Stops any looping sounds for this entity.
 ===================
 */
-qboolean G_ScriptAction_StopSound(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_StopSound(gentity_t *ent, const char *params) {
   ent->s.loopSound = 0;
   return qtrue;
 }
@@ -2781,7 +2781,7 @@ qboolean G_ScriptAction_StopSound(gentity_t *ent, char *params) {
 G_ScriptAction_EntityScriptName
 =================
 */
-qboolean G_ScriptAction_EntityScriptName(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_EntityScriptName(gentity_t *ent, const char *params) {
   trap_Cvar_Set("g_scriptName", params);
   return qtrue;
 }
@@ -2791,7 +2791,7 @@ qboolean G_ScriptAction_EntityScriptName(gentity_t *ent, char *params) {
 G_ScriptAction_AIScriptName
 =================
 */
-qboolean G_ScriptAction_AIScriptName(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_AIScriptName(gentity_t *ent, const char *params) {
   return qtrue;
 }
 
@@ -2804,7 +2804,7 @@ G_ScriptAction_AxisRespawntime
   syntax: wm_axis_respawntime <seconds>
 ===================
 */
-qboolean G_ScriptAction_AxisRespawntime(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_AxisRespawntime(gentity_t *ent, const char *params) {
   const char *pString, *token;
 
   pString = params;
@@ -2830,7 +2830,7 @@ G_ScriptAction_AlliedRespawntime
   syntax: wm_allied_respawntime <seconds>
 ===================
 */
-qboolean G_ScriptAction_AlliedRespawntime(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_AlliedRespawntime(gentity_t *ent, const char *params) {
   const char *pString, *token;
 
   pString = params;
@@ -2856,7 +2856,7 @@ G_ScriptAction_NumberofObjectives
   syntax: wm_number_of_objectives <number>
 ===================
 */
-qboolean G_ScriptAction_NumberofObjectives(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_NumberofObjectives(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char cs[MAX_STRING_CHARS];
 
@@ -2891,7 +2891,7 @@ G_ScriptAction_SetMainObjective
   syntax: wm_set_main_objective <objective_number> <team>
 ===================
 */
-qboolean G_ScriptAction_SetMainObjective(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetMainObjective(gentity_t *ent, const char *params) {
   /*	const char *pString, *token;
       char	cs[MAX_STRING_CHARS];
       char*	parm;
@@ -2937,7 +2937,7 @@ G_ScriptAction_ObjectiveStatus
   syntax: wm_objective_status <objective_number> <team> <status>
 ===================
 */
-qboolean G_ScriptAction_ObjectiveStatus(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_ObjectiveStatus(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char cs[MAX_STRING_CHARS];
   const char *parm;
@@ -2983,7 +2983,7 @@ qboolean G_ScriptAction_ObjectiveStatus(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_SetDebugLevel(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetDebugLevel(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int debugLevel = 0;
 
@@ -3008,7 +3008,7 @@ qboolean G_ScriptAction_SetDebugLevel(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_VoiceAnnounce(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_VoiceAnnounce(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int num, sysmsg;
 
@@ -3054,7 +3054,7 @@ G_ScriptAction_SetWinner
   team: 0==AXIS, 1==ALLIED
 ===================
 */
-qboolean G_ScriptAction_SetWinner(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetWinner(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char cs[MAX_STRING_CHARS];
   int num;
@@ -3095,7 +3095,7 @@ G_ScriptAction_SetDefendingTeam
   NERVE - SMF - sets defending team for stopwatch mode
 ===================
 */
-qboolean G_ScriptAction_SetDefendingTeam(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetDefendingTeam(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char cs[MAX_STRING_CHARS];
   int num;
@@ -3133,7 +3133,7 @@ G_ScriptAction_AddTeamVoiceAnnounce
   syntax: wm_addteamvoiceannounce
 ===================
 */
-qboolean G_ScriptAction_AddTeamVoiceAnnounce(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_AddTeamVoiceAnnounce(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int team, i, index;
 
@@ -3179,7 +3179,7 @@ qboolean G_ScriptAction_AddTeamVoiceAnnounce(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean G_ScriptAction_RemoveTeamVoiceAnnounce(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_RemoveTeamVoiceAnnounce(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int team;
   int index, i;
@@ -3222,7 +3222,7 @@ G_ScriptAction_TeamVoiceAnnounce
   syntax: wm_teamvoiceannounce <team> <soundname>
 ===================
 */
-qboolean G_ScriptAction_TeamVoiceAnnounce(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_TeamVoiceAnnounce(gentity_t *ent, const char *params) {
   const char *pString, *token;
   team_t team;
   gentity_t *tent;
@@ -3266,7 +3266,7 @@ G_ScriptAction_Announce
   syntax: wm_announce_icon <icon number> <"text to send to all clients">
 ===================
 */
-qboolean G_ScriptAction_Announce_Icon(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_Announce_Icon(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int iconnumber;
 
@@ -3306,7 +3306,7 @@ G_ScriptAction_Announce
   syntax: wm_announce <"text to send to all clients">
 ===================
 */
-qboolean G_ScriptAction_Announce(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_Announce(gentity_t *ent, const char *params) {
   const char *pString, *token;
 
   if (g_gamestate.integer == GS_INTERMISSION) {
@@ -3342,7 +3342,7 @@ G_ScriptAction_EndRound
 
 extern void LogExit(const char *string);
 
-qboolean G_ScriptAction_EndRound(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_EndRound(gentity_t *ent, const char *params) {
   return qfalse;
 }
 
@@ -3353,7 +3353,7 @@ G_ScriptAction_SetRoundTimelimit
   syntax: wm_set_round_timelimit <number>
 ===================
 */
-qboolean G_ScriptAction_SetRoundTimelimit(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetRoundTimelimit(gentity_t *ent, const char *params) {
   trap_Cvar_Set("timelimit", 0);
   return qtrue;
 }
@@ -3365,7 +3365,7 @@ G_ScriptAction_RemoveEntity
   syntax: remove
 ===================
 */
-qboolean G_ScriptAction_RemoveEntity(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_RemoveEntity(gentity_t *ent, const char *params) {
   // keep track of removed bmodels for 'entitylist' cmd
   if (ent->model && ent->model[0] == '*') {
     level.numRemovedBModels++;
@@ -3386,7 +3386,7 @@ qboolean G_ScriptAction_RemoveEntity(gentity_t *ent, char *params) {
 G_ScriptAction_SetDamagable
 ===================
 */
-qboolean G_ScriptAction_SetDamagable(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetDamagable(gentity_t *ent, const char *params) {
   gentity_t *target;
   const char *pString, *token;
   char name[MAX_QPATH], state[MAX_QPATH];
@@ -3427,7 +3427,7 @@ G_ScriptAction_SetState
   syntax: remove
 ===================
 */
-qboolean G_ScriptAction_SetState(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetState(gentity_t *ent, const char *params) {
   gentity_t *target;
   const char *pString, *token;
   char name[MAX_QPATH], state[MAX_QPATH];
@@ -3493,7 +3493,7 @@ G_ScriptAction_StartCam
   syntax: startcam <camera filename> <black>
 ===================
 */
-qboolean G_ScriptAction_StartCam(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_StartCam(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char camfile[256];
 
@@ -3529,7 +3529,7 @@ G_ScriptAction_SetInitialCamera
   syntax: SetInitialCamera <camera filename> <black>
 ===================
 */
-qboolean G_ScriptAction_SetInitialCamera(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetInitialCamera(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char camfile[256];
 
@@ -3566,7 +3566,7 @@ G_ScriptAction_StopCam
   syntax: stopcam
 ===================
 */
-qboolean G_ScriptAction_StopCam(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_StopCam(gentity_t *ent, const char *params) {
   if (!ent->client) {
     return qfalse;
   }
@@ -3583,7 +3583,7 @@ G_ScriptAction_RepairMG42
   syntax: repairmg42 <target>
 ===================
 */
-qboolean G_ScriptAction_RepairMG42(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_RepairMG42(gentity_t *ent, const char *params) {
   gentity_t *target;
   const char *pString, *token;
   char name[MAX_QPATH];
@@ -3629,7 +3629,7 @@ G_ScriptAction_SetHQStatus
   syntax: sethqstatus <team> <status>
 ===================
 */
-qboolean G_ScriptAction_SetHQStatus(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_SetHQStatus(gentity_t *ent, const char *params) {
   const char *pString, *token;
   team_t team;
   qboolean exists = qfalse;
@@ -3676,7 +3676,7 @@ G_ScriptAction_PrintAccum
   prints out the value of  accum 'accumNumber'
 ===================
 */
-qboolean G_ScriptAction_PrintAccum(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_PrintAccum(gentity_t *ent, const char *params) {
   const char *token, *pString;
   int bufferIndex;
 
@@ -3715,7 +3715,7 @@ G_ScriptAction_PrintGlobalAccum
   prints out the value of global accum 'globalaccumnumber'
 ===================
 */
-qboolean G_ScriptAction_PrintGlobalAccum(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_PrintGlobalAccum(gentity_t *ent, const char *params) {
   const char *token, *pString;
   int bufferIndex;
 
@@ -3746,7 +3746,7 @@ qboolean G_ScriptAction_PrintGlobalAccum(gentity_t *ent, char *params) {
 
 void AutoBuildConstruction(gentity_t *constructible);
 
-qboolean G_ScriptAction_Construct(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_Construct(gentity_t *ent, const char *params) {
   const char *pString, *token;
   gentity_t *constructible;
 
@@ -3775,7 +3775,7 @@ G_ScriptAction_ConstructibleClass
   syntax: constructible_class <int:class>
 ===================
 */
-qboolean G_ScriptAction_ConstructibleClass(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_ConstructibleClass(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int value;
 
@@ -3810,7 +3810,7 @@ G_ScriptAction_ConstructibleChargeBarReq
   syntax: constructible_chargebarreq <float:fraction>
 ===================
 */
-qboolean G_ScriptAction_ConstructibleChargeBarReq(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_ConstructibleChargeBarReq(gentity_t *ent, const char *params) {
   const char *pString, *token;
   float value;
 
@@ -3842,7 +3842,7 @@ G_ScriptAction_ConstructibleConstructXPBonus
   syntax: constructible_constructxpbonus <int:xppoints>
 ===================
 */
-qboolean G_ScriptAction_ConstructibleConstructXPBonus(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_ConstructibleConstructXPBonus(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int value;
 
@@ -3874,7 +3874,7 @@ G_ScriptAction_ConstructibleDestructXPBonus
   syntax: constructible_destructxpbonus <int:xppoints>
 ===================
 */
-qboolean G_ScriptAction_ConstructibleDestructXPBonus(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_ConstructibleDestructXPBonus(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int value;
 
@@ -3906,7 +3906,7 @@ G_ScriptAction_ConstructibleHealth
   syntax: constructible_health <int:health>
 ===================
 */
-qboolean G_ScriptAction_ConstructibleHealth(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_ConstructibleHealth(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int value;
 
@@ -3938,7 +3938,7 @@ G_ScriptAction_ConstructibleWeaponclass
   syntax: constructible_weaponclass <int:class>
 ===================
 */
-qboolean G_ScriptAction_ConstructibleWeaponclass(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_ConstructibleWeaponclass(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int value;
 
@@ -3971,7 +3971,7 @@ G_ScriptAction_ConstructibleDuration
   syntax: constructible_duration <int:duration>
 ===================
 */
-qboolean G_ScriptAction_ConstructibleDuration(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_ConstructibleDuration(gentity_t *ent, const char *params) {
   const char *pString, *token;
   int value;
 
@@ -4002,7 +4002,7 @@ G_ScriptAction_Cvar
   syntax: cvar <cvarName> <operation> <value>
 ===================
 */
-qboolean G_ScriptAction_Cvar(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_Cvar(gentity_t *ent, const char *params) {
   const char *pString, *token;
   char lastToken[MAX_QPATH], name[MAX_QPATH], cvarName[MAX_QPATH];
   int cvarValue;
@@ -4155,7 +4155,7 @@ qboolean G_ScriptAction_Cvar(gentity_t *ent, char *params) {
 G_ScriptAction_AbortIfWarmup
 =====================
 */
-qboolean G_ScriptAction_AbortIfWarmup(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_AbortIfWarmup(gentity_t *ent, const char *params) {
   if (level.warmupTime) {
     // abort the current script
     ent->scriptStatus.scriptStackHead = ent->scriptEvents[ent->scriptStatus.scriptEventIndex].stack.numItems;
@@ -4169,7 +4169,7 @@ qboolean G_ScriptAction_AbortIfWarmup(gentity_t *ent, char *params) {
 G_ScriptAction_AbortIfNotSinglePlayer
 ====================
 */
-qboolean G_ScriptAction_AbortIfNotSinglePlayer(gentity_t *ent, char *params) {
+qboolean G_ScriptAction_AbortIfNotSinglePlayer(gentity_t *ent, const char *params) {
   ent->scriptStatus.scriptStackHead = ent->scriptEvents[ent->scriptStatus.scriptEventIndex].stack.numItems;
 
   return qtrue;
@@ -4261,7 +4261,7 @@ available fields can be found in field_t of g_spawn.c, it is quite simple to add
 new ones
 ===================
 */
-qboolean etpro_ScriptAction_SetValues(gentity_t *ent, char *params) {
+qboolean etpro_ScriptAction_SetValues(gentity_t *ent, const char *params) {
   const char *token, *p;
   char key[MAX_TOKEN_CHARS], value[MAX_TOKEN_CHARS];
   bool classchanged = false;
@@ -4453,7 +4453,7 @@ static qboolean scriptSetPlayerSpawn(gentity_t *ent, const char *params, ScriptS
  * usage: 'setplayerautospawn <objective description>'
  * must be called with a valid client as activator
  */
-qboolean setPlayerAutoSpawn(gentity_t *ent, char *params) {
+qboolean setPlayerAutoSpawn(gentity_t *ent, const char *params) {
   return scriptSetPlayerSpawn(ent, params, ScriptSpawnType::PLAYER_AUTOSPAWN, __func__);
 }
 
@@ -4461,7 +4461,7 @@ qboolean setPlayerAutoSpawn(gentity_t *ent, char *params) {
  * usage: 'setplayerspawn <objective description>'
  * must be called with a valid client as activator
  */
-qboolean setPlayerSpawn(gentity_t *ent, char *params) {
+qboolean setPlayerSpawn(gentity_t *ent, const char *params) {
   return scriptSetPlayerSpawn(ent, params, ScriptSpawnType::PLAYER_SPAWN, __func__);
 }
 
@@ -4469,7 +4469,7 @@ qboolean setPlayerSpawn(gentity_t *ent, char *params) {
  * usage: 'damageplayer <damage>'
  * must be called with a valid client as activator
  */
-qboolean damagePlayer(gentity_t *ent, char *params) {
+qboolean damagePlayer(gentity_t *ent, const char *params) {
   auto *const activator = ent->activator;
 
   if (!activator || !activator->client) {
@@ -4477,8 +4477,7 @@ qboolean damagePlayer(gentity_t *ent, char *params) {
     return qfalse;
   }
 
-  const char *constparams = params;
-  const auto *const token = COM_ParseExt(&constparams, qfalse);
+  const auto *const token = COM_ParseExt(&params, qfalse);
 
   if (!token[0]) {
     G_Error("%s: required parameter 'damage' was not provided\n\n%s\n", FORMAT_FUNC_NAME(__func__), damagePlayerUsage);
@@ -4494,7 +4493,7 @@ qboolean damagePlayer(gentity_t *ent, char *params) {
  * usage: 'killplayer'
  * must be called with a valid client as activator
  */
-qboolean killPlayer(gentity_t *ent, char *params) {
+qboolean killPlayer(gentity_t *ent, const char *params) {
   auto *const activator = ent->activator;
 
   if (!activator || !activator->client) {
@@ -4515,7 +4514,7 @@ qboolean killPlayer(gentity_t *ent, char *params) {
 /*
  * usage: 'create { "key1" "value1" "key2" "value2" .. }'
  */
-qboolean create(gentity_t *ent, char *params) {
+qboolean create(gentity_t *ent, const char *params) {
   const char *token = nullptr;
   const char *p     = nullptr;
   char key[MAX_TOKEN_CHARS];
@@ -4563,7 +4562,7 @@ inline constexpr char deleteFuncStr[] = "delete";
 /*
  * usage: 'delete { "key1" "value1" "key2" "value2" .. }'
  */
-qboolean deleteAction(gentity_t *ent, char *params) {
+qboolean deleteAction(gentity_t *ent, const char *params) {
   char key[MAX_TOKEN_CHARS]{};
   char value[MAX_TOKEN_CHARS]{};
   const char *p = params;
@@ -4645,7 +4644,7 @@ qboolean deleteAction(gentity_t *ent, char *params) {
  * usage: 'usetarget <targetname'
  * same as 'alertentity' except passes the activator data to the targeted entity
  */
-qboolean useTarget(gentity_t *ent, char *params) {
+qboolean useTarget(gentity_t *ent, const char *params) {
   if (!ent || !ent->activator) {
     G_Error("%s: activator must be a client, consider using 'alertentity' "
             "instead\n",
@@ -4687,7 +4686,7 @@ qboolean useTarget(gentity_t *ent, char *params) {
  * usage: 'wm_announce_private <message>'
  * must be called with a valid client as activator
  */
-qboolean wmAnnouncePrivate(gentity_t *ent, char *params) {
+qboolean wmAnnouncePrivate(gentity_t *ent, const char *params) {
   const char *pString = nullptr;
   const char *token   = nullptr;
 
@@ -4720,7 +4719,7 @@ qboolean wmAnnouncePrivate(gentity_t *ent, char *params) {
  * usage: 'tracker [index] <command> <value>'
  * must be called with a valid client as activator
  */
-qboolean tracker(gentity_t *ent, char *params) {
+qboolean tracker(gentity_t *ent, const char *params) {
   const auto *const activator = ent->activator;
 
   if (!activator || !activator->client) {
@@ -4823,7 +4822,7 @@ qboolean tracker(gentity_t *ent, char *params) {
 /*
  * usage: 'changeskin <skinfile>'
  */
-qboolean changeSkin(gentity_t *ent, char *params) {
+qboolean changeSkin(gentity_t *ent, const char *params) {
   const char *pString = params;
   const char *token   = COM_ParseExt(&pString, qfalse);
 
@@ -4842,7 +4841,7 @@ qboolean changeSkin(gentity_t *ent, char *params) {
   return qtrue;
 }
 
-qboolean editEntity([[maybe_unused]] gentity_t *ent, char *params) {
+qboolean editEntity([[maybe_unused]] gentity_t *ent, const char *params) {
   const char *p = params;
   std::string key;
   std::string value;
@@ -4963,7 +4962,7 @@ qboolean editEntity([[maybe_unused]] gentity_t *ent, char *params) {
 // in the future to work on other entities, should we add support for more entities with per-client state
 // NOTE: this is strictly different from 'setstate', as that links/unlinks the entity - this only calls
 // an entity-specific function that handles its own internal state, not a global state
-qboolean setVisibility(gentity_t *ent, char *params) {
+qboolean setVisibility(gentity_t *ent, const char *params) {
   if (!ent->activator || !ent->activator->client) {
     G_Error(S_COLOR_RED "%s: activator must be a client\n", FORMAT_FUNC_NAME(__func__));
   }
