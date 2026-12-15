@@ -2846,7 +2846,7 @@ qboolean ScoreIsTied(void) {
   return a == -1 ? qtrue : qfalse;
 }
 
-qboolean G_ScriptAction_SetWinner(gentity_t *ent, char *params);
+qboolean G_ScriptAction_SetWinner(gentity_t *ent, const char *params);
 
 /*
 =================

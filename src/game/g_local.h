@@ -172,7 +172,7 @@ typedef struct g_serverEntity_s g_serverEntity_t;
 
 typedef struct {
   const char *actionString;
-  qboolean (*actionFunc)(gentity_t *ent, char *params);
+  qboolean (*actionFunc)(gentity_t *ent, const char *params);
   int hash;
 } g_script_stack_action_t;
 
@@ -215,8 +215,8 @@ typedef struct {
   int scriptId; // incremented each time the script changes
   int scriptFlags;
   int actionEndTime;     // time to end the current action
-  char *animatingParams; // Gordon: read 8 lines up for why i love this
-                         // code ;)
+  const char *animatingParams; // Gordon: read 8 lines up for why i love this
+                               // code ;)
 } g_script_status_t;
 
 inline constexpr int MAX_SCRIPT_ACCUM_BUFFERS = 10;
