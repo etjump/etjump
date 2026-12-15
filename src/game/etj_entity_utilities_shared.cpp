@@ -272,4 +272,18 @@ bool EntityUtilsShared::funcStaticClientIsHidden(const entityState_t *es, const 
 
   return COM_BitCheck((clientNum < MAX_CLIENTS / 2) ? &es->effect1Time : &es->effect2Time, clientNum);
 }
+
+PlayerStance EntityUtilsShared::getPlayerStance(const playerState_t &ps) {
+  // prone also implies crouch, so it must be checked first
+  if (ps.eFlags & (EF_PRONE | EF_PRONE_MOVING)) {
+    return PlayerStance::PRONE;
+  }
+
+  // dead players have crouch bbox
+  if (ps.eFlags & (EF_CROUCHING | EF_DEAD)) {
+    return PlayerStance::CROUCH;
+  }
+
+  return PlayerStance::STAND;
+}
 } // namespace ETJump

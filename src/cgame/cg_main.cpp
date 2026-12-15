@@ -552,6 +552,23 @@ vmCvar_t etj_tjlMarkerEndColor;
 vmCvar_t etj_tjlNearestInterval;
 vmCvar_t etj_tjlAlwaysLoadTJL;
 
+vmCvar_t etj_drawRoutes;
+vmCvar_t etj_routes_drawLine;
+vmCvar_t etj_routes_drawMarkers;
+vmCvar_t etj_routes_drawDistance;
+vmCvar_t etj_routes_lineThickness;
+vmCvar_t etj_routes_markerSize;
+vmCvar_t etj_routes_markerDrawLabels;
+vmCvar_t etj_routes_lineColorAir;
+vmCvar_t etj_routes_lineColorGround;
+vmCvar_t etj_routes_lineColorFromSpeed;
+vmCvar_t etj_routes_lineAlpha;
+vmCvar_t etj_routes_markerColorStart;
+vmCvar_t etj_routes_markerColorEnd;
+vmCvar_t etj_routes_markerColorJump;
+vmCvar_t etj_routes_markerColorTeleport;
+vmCvar_t etj_routes_autoRecordMode;
+
 vmCvar_t etj_enableTimeruns;
 
 vmCvar_t etj_playerOpacity;
@@ -1179,6 +1196,23 @@ cvarTable_t cvarTable[] = {
   {&etj_tjlMarkerEndColor,             "etj_tjlMarkerEndColor",             "red",                    CVAR_ARCHIVE             },
   {&etj_tjlNearestInterval,            "etj_tjlNearestInterval",            "0",                      CVAR_ARCHIVE             },
   {&etj_tjlAlwaysLoadTJL,              "etj_tjlAlwaysLoadTJL",              "1",                      CVAR_ARCHIVE             },
+
+  {&etj_drawRoutes,                    "etj_drawRoutes",                    "3",                      CVAR_ARCHIVE             },
+  {&etj_routes_drawLine,               "etj_routes_drawLine",               "1",                      CVAR_ARCHIVE             },
+  {&etj_routes_drawMarkers,            "etj_routes_drawMarkers",            "1",                      CVAR_ARCHIVE             },
+  {&etj_routes_drawDistance,           "etj_routes_drawDistance",           "1536",                   CVAR_ARCHIVE             },
+  {&etj_routes_lineThickness,          "etj_routes_lineThickness",          "4",                      CVAR_ARCHIVE             },
+  {&etj_routes_markerSize,             "etj_routes_markerSize",             "16",                     CVAR_ARCHIVE             },
+  {&etj_routes_markerDrawLabels,       "etj_routes_markerDrawLabels",       "13",                     CVAR_ARCHIVE             },
+  {&etj_routes_lineColorAir,           "etj_routes_lineColorAir",           "0.0 1.0 0.0",            CVAR_ARCHIVE             },
+  {&etj_routes_lineColorGround,        "etj_routes_lineColorGround",        "0.0 1.0 0.8",            CVAR_ARCHIVE             },
+  {&etj_routes_lineColorFromSpeed,     "etj_routes_lineColorFromSpeed",     "0",                      CVAR_ARCHIVE             },
+  {&etj_routes_lineAlpha,              "etj_routes_lineAlpha",              "1.0",                    CVAR_ARCHIVE             },
+  {&etj_routes_markerColorStart,       "etj_routes_markerColorStart",       "1.0 0.0 1.0 1.0",        CVAR_ARCHIVE             },
+  {&etj_routes_markerColorEnd,         "etj_routes_markerColorEnd",         "0.0 0.0 1.0 1.0",        CVAR_ARCHIVE             },
+  {&etj_routes_markerColorJump,        "etj_routes_markerColorJump",        "1.0 0.0 0.0 1.0",        CVAR_ARCHIVE             },
+  {&etj_routes_markerColorTeleport,    "etj_routes_markerColorTeleport",    "1.0 1.0 0.0 1.0",        CVAR_ARCHIVE             },
+  {&etj_routes_autoRecordMode,         "etj_routes_autoRecordMode",         "0",                      CVAR_ARCHIVE             },
 
   {&etj_enableTimeruns,                "etj_enableTimeruns",                "1",                      CVAR_ARCHIVE             },
   {&etj_playerOpacity,                 "etj_playerOpacity",                 "1.0",                    CVAR_ARCHIVE             },

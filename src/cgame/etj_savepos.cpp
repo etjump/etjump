@@ -29,6 +29,7 @@
 #include "etj_local.h"
 #include "etj_timerun.h"
 
+#include "../game/etj_entity_utilities_shared.h"
 #include "../game/etj_filesystem.h"
 #include "../game/etj_json_utilities.h"
 
@@ -98,7 +99,7 @@ void SavePos::createSaveposData(const std::string &file, const int flags) {
     VectorCopy(ps->velocity, data.pos.velocity);
   }
 
-  data.pos.stance = getStance(ps);
+  data.pos.stance = EntityUtilsShared::getPlayerStance(*ps);
 
   if (timerun && cgs.clientinfo[ps->clientNum].timerunActive) {
     const auto currentRun = timerun->getTimerunInformationFor(ps->clientNum);
@@ -290,17 +291,5 @@ std::vector<std::string> SavePos::getSaveposNames() {
   }
 
   return saveposNames;
-}
-
-PlayerStance SavePos::getStance(const playerState_t *ps) {
-  if (ps->eFlags & (EF_PRONE | EF_PRONE_MOVING)) {
-    return PlayerStance::Prone;
-  }
-
-  if (ps->eFlags & (EF_CROUCHING | EF_DEAD)) {
-    return PlayerStance::Crouch;
-  }
-
-  return PlayerStance::Stand;
 }
 } // namespace ETJump

@@ -60,6 +60,7 @@
 #include "etj_player_events_handler.h"
 #include "etj_portal_prediction.h"
 #include "etj_quick_follow_drawable.h"
+#include "etj_route_handler.h"
 #include "etj_rtv_drawable.h"
 #include "etj_savepos.h"
 #include "etj_servercommands.h"
@@ -345,6 +346,9 @@ static void initVisuals() {
   cgame.visuals.leavesRemapper = std::make_unique<LeavesRemapper>(cgame.core.cvarUpdate);
   cgame.visuals.playerBBox     = std::make_unique<PlayerBBox>(cgame.core.cvarUpdate);
   initTrickjumpLines();
+
+  cgame.visuals.routeHandler = std::make_unique<RouteHandler>(cgame.core.cvarUpdate, cgame.core.consoleCommands,
+                                                              cgame.core.entityEvents, cgame.core.playerEvents);
 }
 
 static void initHUDData() {

@@ -2586,6 +2586,23 @@ extern vmCvar_t etj_tjlMarkerEndColor;
 extern vmCvar_t etj_tjlNearestInterval;
 extern vmCvar_t etj_tjlAlwaysLoadTJL;
 
+extern vmCvar_t etj_drawRoutes;
+extern vmCvar_t etj_routes_drawLine;
+extern vmCvar_t etj_routes_drawMarkers;
+extern vmCvar_t etj_routes_drawDistance;
+extern vmCvar_t etj_routes_lineThickness;
+extern vmCvar_t etj_routes_markerSize;
+extern vmCvar_t etj_routes_markerDrawLabels;
+extern vmCvar_t etj_routes_lineColorAir;
+extern vmCvar_t etj_routes_lineColorGround;
+extern vmCvar_t etj_routes_lineColorFromSpeed;
+extern vmCvar_t etj_routes_lineAlpha;
+extern vmCvar_t etj_routes_markerColorStart;
+extern vmCvar_t etj_routes_markerColorEnd;
+extern vmCvar_t etj_routes_markerColorJump;
+extern vmCvar_t etj_routes_markerColorTeleport;
+extern vmCvar_t etj_routes_autoRecordMode;
+
 extern vmCvar_t etj_playerOpacity;
 extern vmCvar_t etj_simplePlayersColor;
 extern vmCvar_t etj_hideFadeRange;
