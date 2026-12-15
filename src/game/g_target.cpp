@@ -1761,44 +1761,6 @@ void SP_target_decay(gentity_t *self) {
   self->use = target_decay_use;
 }
 
-// target_displaytjl
-// # Keys
-// linenumber : indicate the line number.
-// or
-// linename : indicate the line string name.
-
-void target_tjldisplay_use(gentity_t *self, gentity_t *other, gentity_t *activator) {
-  if (self->tjlLineNumber > -1) {
-    trap_SendServerCommand((activator - g_entities), va("tjl_displaybynumber %d", self->tjlLineNumber));
-  } else {
-    trap_SendServerCommand(-1, va("tjl_displaybyname %s", self->tjlLineName));
-  }
-}
-
-void SP_target_tjldisplay(gentity_t *self) {
-  G_SpawnInt("linenumber", "-1", &self->tjlLineNumber);
-
-  // Check if player used linenumber or not.
-  if (self->tjlLineNumber == -1) {
-    char *str;
-    G_SpawnString("linename", "default", &str);
-    if (*str) {
-      self->tjlLineName = G_NewString(str);
-    }
-  }
-
-  self->use = target_tjldisplay_use;
-}
-
-// target_cleartjl
-void target_tjlclear_use(gentity_t *self, gentity_t *other, gentity_t *activator) {
-  trap_SendServerCommand((activator - g_entities), "tjl_clearrender");
-}
-
-void SP_target_tjlclear(gentity_t *self) {
-  self->use = target_tjlclear_use;
-}
-
 // target_activate_if_velocity
 // # Keys
 // lower_limit: if velocity is under lower_limit, nothing

@@ -600,9 +600,6 @@ struct gentity_s {
 
   TokenInformation *tokenInformation;
 
-  int tjlLineNumber;
-  char *tjlLineName;
-
   float scaleTime;
 
   int entityOwner; // Owner data for etj_touchPickupWeapons

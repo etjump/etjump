@@ -461,10 +461,6 @@ void SP_target_set_health(gentity_t *self);
 void SP_target_deathrun_start(gentity_t *self);
 void SP_target_deathrun_checkpoint(gentity_t *self);
 
-// TJL trigger
-void SP_target_tjlclear(gentity_t *self);
-void SP_target_tjldisplay(gentity_t *self);
-
 spawn_t spawns[] = {
   // info entities don't do anything at all, but provide positional
   // information for things controlled by other processes
@@ -715,8 +711,6 @@ spawn_t spawns[] = {
   {"target_set_health",           SP_target_set_health                            },
   {"target_deathrun_start",       SP_target_deathrun_start                        },
   {"target_deathrun_checkpoint",  SP_target_deathrun_checkpoint                   },
-  {"target_displaytjl",           SP_target_tjldisplay                            },
-  {"target_cleartjl",             SP_target_tjlclear                              },
   {"target_init",                 ETJump::TargetInit::spawn                       },
   {"func_missilepad",             ETJump::Missilepad::spawn                       },
   {"trigger_teleport_client",     ETJump::TriggerTeleportClient::spawn            },

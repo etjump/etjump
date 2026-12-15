@@ -13,7 +13,6 @@
 #include "etj_route_handler.h"
 #include "etj_snaphud_data.h"
 #include "etj_trace_utils.h"
-#include "etj_trickjump_lines.h"
 #include "etj_upmove_meter_data.h"
 #include "etj_utilities.h"
 
@@ -2120,7 +2119,6 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 
       DEBUGTIME
 
-      ETJump::cgame.visuals.trickjumpLines->runFrame();
       ETJump::cgame.visuals.routeHandler->runFrame();
 
       DEBUGTIME

@@ -103,13 +103,11 @@ struct UI {
 
 class LeavesRemapper;
 class PlayerBBox;
-class TrickjumpLines;
 class RouteHandler;
 
 struct Visuals {
   std::unique_ptr<LeavesRemapper> leavesRemapper;
   std::unique_ptr<PlayerBBox> playerBBox;
-  std::unique_ptr<TrickjumpLines> trickjumpLines;
   std::unique_ptr<RouteHandler> routeHandler;
 };
 

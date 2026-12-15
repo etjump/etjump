@@ -72,7 +72,6 @@
 #include "etj_timerun.h"
 #include "etj_timerun_view.h"
 #include "etj_trace_utils.h"
-#include "etj_trickjump_lines.h"
 #include "etj_upmove_meter_data.h"
 #include "etj_upmove_meter_v2.h"
 #include "etj_upper_right_drawable.h"
@@ -318,37 +317,11 @@ static void initUserInterface() {
     std::make_unique<CustomCommandMenuDrawable>(cgame.core.consoleCommands, cgame.core.cvarUpdate));
 }
 
-static void initTrickjumpLines() {
-  cgame.visuals.trickjumpLines =
-    std::make_unique<TrickjumpLines>(cgame.core.serverCommands, cgame.core.consoleCommands);
-
-  // Check if load TJL on connection is enable
-  if (etj_tjlAlwaysLoadTJL.integer == 1) {
-    // CG_Printf("All mapper Trickjump lines will be loaded due
-    // to your cvar : etj_tjlAlwaysLoadTJL. \n");
-    cgame.visuals.trickjumpLines->loadRoutes(nullptr);
-  }
-
-  if (etj_tjlEnableLine.integer == 1) {
-    cgame.visuals.trickjumpLines->toggleRoutes(true);
-  } else {
-    cgame.visuals.trickjumpLines->toggleRoutes(false);
-  }
-
-  if (etj_tjlEnableMarker.integer == 1) {
-    cgame.visuals.trickjumpLines->toggleMarker(true);
-  } else {
-    cgame.visuals.trickjumpLines->toggleMarker(false);
-  }
-}
-
 static void initVisuals() {
   cgame.visuals.leavesRemapper = std::make_unique<LeavesRemapper>(cgame.core.cvarUpdate);
   cgame.visuals.playerBBox     = std::make_unique<PlayerBBox>(cgame.core.cvarUpdate);
-  initTrickjumpLines();
-
-  cgame.visuals.routeHandler = std::make_unique<RouteHandler>(cgame.core.cvarUpdate, cgame.core.consoleCommands,
-                                                              cgame.core.entityEvents, cgame.core.playerEvents);
+  cgame.visuals.routeHandler   = std::make_unique<RouteHandler>(cgame.core.cvarUpdate, cgame.core.consoleCommands,
+                                                                cgame.core.entityEvents, cgame.core.playerEvents);
 }
 
 static void initHUDData() {
