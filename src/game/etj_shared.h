@@ -28,6 +28,11 @@
 
 namespace ETJump {
 namespace Constants {
+
+// for jump delay bug detection
+inline constexpr const char *SOLSTICE_BSP_HASH    = "8DD197F9C15CDA9B930318B1B35E9F8B7AA11F62";
+inline constexpr const char *STONEHALLS2_BSP_HASH = "AF64ED7F1665930CE61B2320D94A1D912CFB40F7";
+
 namespace Authentication {
 const std::string GUID_REQUEST = "guid_request";
 const std::string AUTHENTICATE = "authenticate";

@@ -3576,7 +3576,10 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum, qbo
     ETJump::execFile(va("%sautoexec_default", path), ETJump::ExecFileType::MAP_AUTOEXEC);
   }
 
-  if (!Q_stricmp(cgs.rawmapname, "solstice") || !Q_stricmp(cgs.rawmapname, "stonehalls2")) {
+  const char *bspHash = Info_ValueForKey(CG_ConfigString(CS_ETJUMP_MAPINFO), "bsph");
+
+  if (!Q_stricmp(bspHash, ETJump::Constants::SOLSTICE_BSP_HASH) ||
+      !Q_stricmp(bspHash, ETJump::Constants::STONEHALLS2_BSP_HASH)) {
     cg.jumpDelayBug = true;
   }
 

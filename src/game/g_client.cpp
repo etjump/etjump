@@ -2007,7 +2007,12 @@ void ClientBegin(int clientNum) {
   // clear out last jump speed
   client->ps.persistant[PERS_JUMP_SPEED] = 0;
 
-  if (!Q_stricmp(level.rawmapname, "solstice") || !Q_stricmp(level.rawmapname, "stonehalls2")) {
+  char buf[MAX_STRING_CHARS]{};
+  trap_GetConfigstring(CS_ETJUMP_MAPINFO, buf, sizeof(buf));
+  const char *bspHash = Info_ValueForKey(buf, "bsph");
+
+  if (!Q_stricmp(bspHash, ETJump::Constants::SOLSTICE_BSP_HASH) ||
+      !Q_stricmp(bspHash, ETJump::Constants::STONEHALLS2_BSP_HASH)) {
     client->pers.jumpDelayBug = true;
   }
 }
