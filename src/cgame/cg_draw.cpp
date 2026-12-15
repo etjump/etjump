@@ -8,6 +8,7 @@
 #include "etj_crosshair.h"
 #include "etj_cvar_parser.h"
 #include "etj_demo_compatibility.h"
+#include "etj_onscreen_text.h"
 #include "etj_trace_utils.h"
 #include "etj_utilities.h"
 
@@ -3998,6 +3999,8 @@ static void CG_Draw2D() {
     CG_DrawIntermission();
     return;
   }
+
+  ETJump::OnScreenTextRenderer::draw();
 
   if (cg.editingSpeakers) {
     CG_SpeakerEditorDraw();

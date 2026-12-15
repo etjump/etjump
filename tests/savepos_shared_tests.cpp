@@ -65,7 +65,7 @@ public:
       data.pos.velocity[i] = 3;
     }
 
-    data.pos.stance = PlayerStance::Stand;
+    data.pos.stance = PlayerStance::STAND;
 
     data.timerunInfo.runName                   = "samplerun";
     data.timerunInfo.currentRunTimer           = 100;
@@ -118,7 +118,7 @@ TEST_F(SavePosSharedTests, deserialize_ShouldDeserialize) {
   ASSERT_EQ(data.pos.velocity[1], 3);
   ASSERT_EQ(data.pos.velocity[2], 3);
 
-  ASSERT_EQ(data.pos.stance, PlayerStance::Stand);
+  ASSERT_EQ(data.pos.stance, PlayerStance::STAND);
 
   ASSERT_EQ(data.timerunInfo.runName, "samplerun");
   ASSERT_EQ(data.timerunInfo.currentRunTimer, 100);
@@ -146,7 +146,7 @@ TEST_F(SavePosSharedTests, deserialize_ShouldDeserializeWithMultipartRunName) {
   ASSERT_EQ(data.pos.velocity[1], 3);
   ASSERT_EQ(data.pos.velocity[2], 3);
 
-  ASSERT_EQ(data.pos.stance, PlayerStance::Stand);
+  ASSERT_EQ(data.pos.stance, PlayerStance::STAND);
 
   ASSERT_EQ(data.timerunInfo.runName, "foo bar");
   ASSERT_EQ(data.timerunInfo.currentRunTimer, 100);
@@ -174,7 +174,7 @@ TEST_F(SavePosSharedTests, deserialize_ShouldDeserializeWithoutTimerunData) {
   ASSERT_EQ(data.pos.velocity[1], 3);
   ASSERT_EQ(data.pos.velocity[2], 3);
 
-  ASSERT_EQ(data.pos.stance, PlayerStance::Stand);
+  ASSERT_EQ(data.pos.stance, PlayerStance::STAND);
 
   ASSERT_EQ(data.timerunInfo.runName, "");
   ASSERT_EQ(data.timerunInfo.currentRunTimer, 0);

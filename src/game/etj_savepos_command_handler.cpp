@@ -58,17 +58,18 @@ void SavePosHandler::saveposTeleport(gentity_t *ent, const SavePosData &data) {
   VectorCopy(data.pos.velocity, ent->client->ps.velocity);
 
   switch (data.pos.stance) {
-    case PlayerStance::Stand:
+    default:
+    case PlayerStance::STAND:
       ent->client->ps.eFlags   &= ~EF_PRONE;
       ent->client->ps.eFlags   &= ~EF_PRONE_MOVING;
       ent->client->ps.pm_flags &= ~PMF_DUCKED;
       break;
-    case PlayerStance::Crouch:
+    case PlayerStance::CROUCH:
       ent->client->ps.eFlags   &= ~EF_PRONE;
       ent->client->ps.eFlags   &= ~EF_PRONE_MOVING;
       ent->client->ps.pm_flags |= PMF_DUCKED;
       break;
-    case PlayerStance::Prone:
+    case PlayerStance::PRONE:
       ent->client->ps.eFlags |= EF_PRONE;
       break;
   }

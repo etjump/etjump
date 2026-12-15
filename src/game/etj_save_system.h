@@ -42,7 +42,7 @@ public:
 
   struct SavePosition {
     SavePosition()
-      : isValid(false), isLatest(false), origin{0, 0, 0}, vangles{0, 0, 0}, stance(PlayerStance::Stand),
+      : isValid(false), isLatest(false), origin{0, 0, 0}, vangles{0, 0, 0}, stance(PlayerStance::STAND),
         isTimerunSave(false) {}
 
     bool isValid;

@@ -24,6 +24,7 @@
 
 #include "etj_save_system.h"
 
+#include "etj_entity_utilities_shared.h"
 #include "etj_printer.h"
 #include "etj_session.h"
 #include "etj_worldspawn.h"
@@ -253,7 +254,7 @@ void SaveSystem::load(gentity_t *ent) {
   const auto pos = getValidTeamSaveForSlot(ent, client->sess.sessionTeam, slot);
 
   if (pos) {
-    if (pos->stance == PlayerStance::Prone && client->ps.weapon == WP_MORTAR_SET) {
+    if (pos->stance == PlayerStance::PRONE && client->ps.weapon == WP_MORTAR_SET) {
       Printer::center(ent, "You cannot ^3load ^7to this position while using a mortar set.");
       return;
     }
@@ -320,17 +321,10 @@ void SaveSystem::forceSave(const gentity_t *location, gentity_t *ent) {
 
   VectorCopy(location->s.origin, pos->origin);
   VectorCopy(location->s.angles, pos->vangles);
-  pos->isValid  = true;
-  pos->isLatest = true;
 
-  if (client->ps.eFlags & EF_PRONE) {
-    pos->stance = PlayerStance::Prone;
-  } else if (client->ps.eFlags & (EF_CROUCHING | EF_DEAD)) {
-    pos->stance = PlayerStance::Crouch;
-  } else {
-    pos->stance = PlayerStance::Stand;
-  }
-
+  pos->isValid       = true;
+  pos->isLatest      = true;
+  pos->stance        = EntityUtilsShared::getPlayerStance(client->ps);
   pos->isTimerunSave = ent->client->sess.timerunActive;
 
   trap_SendServerCommand(clientNum, "savePrint");
@@ -407,7 +401,7 @@ void SaveSystem::loadBackupPosition(gentity_t *ent) {
     pos = &_clients[guid].axisBackups[slot];
   }
 
-  if (pos->stance == PlayerStance::Prone && client->ps.weapon == WP_MORTAR_SET) {
+  if (pos->stance == PlayerStance::PRONE && client->ps.weapon == WP_MORTAR_SET) {
     Printer::center(ent, "You cannot ^3load ^7to this position while using a mortar set.");
     return;
   }
@@ -470,7 +464,7 @@ void SaveSystem::unload(gentity_t *ent) {
   const auto pos = getValidTeamUnloadPos(ent, client->sess.sessionTeam);
 
   if (pos) {
-    if (pos->stance == PlayerStance::Prone && client->ps.weapon == WP_MORTAR_SET) {
+    if (pos->stance == PlayerStance::PRONE && client->ps.weapon == WP_MORTAR_SET) {
       Printer::center(ent, "You cannot ^3unload ^7to this position while using a mortar set.");
       return;
     }
@@ -786,11 +780,11 @@ void SaveSystem::restoreStanceFromSave(gentity_t *ent, const SavePosition *pos) 
 
   const auto client = ent->client;
 
-  if (pos->stance == PlayerStance::Crouch) {
+  if (pos->stance == PlayerStance::CROUCH) {
     client->ps.eFlags   &= ~EF_PRONE;
     client->ps.eFlags   &= ~EF_PRONE_MOVING;
     client->ps.pm_flags |= PMF_DUCKED;
-  } else if (pos->stance == PlayerStance::Prone) {
+  } else if (pos->stance == PlayerStance::PRONE) {
     client->ps.eFlags |= EF_PRONE;
     SetClientViewAngle(ent, pos->vangles);
   } else {
@@ -835,17 +829,10 @@ void SaveSystem::saveBackupPosition(gentity_t *ent, const SavePosition *pos) {
 void SaveSystem::storePosition(const gclient_s *client, SavePosition *pos) {
   VectorCopy(client->ps.origin, pos->origin);
   VectorCopy(client->ps.viewangles, pos->vangles);
-  pos->isValid  = true;
-  pos->isLatest = true;
 
-  if (client->ps.eFlags & EF_PRONE) {
-    pos->stance = PlayerStance::Prone;
-  } else if (client->ps.eFlags & (EF_CROUCHING | EF_DEAD)) {
-    pos->stance = PlayerStance::Crouch;
-  } else {
-    pos->stance = PlayerStance::Stand;
-  }
-
+  pos->isValid       = true;
+  pos->isLatest      = true;
+  pos->stance        = EntityUtilsShared::getPlayerStance(client->ps);
   pos->isTimerunSave = client->sess.timerunActive;
 }
 

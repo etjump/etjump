@@ -961,3 +961,27 @@ ui/assets/et_clouds_noflash
 		tcMod stretch sin 1.1 0.1 0 0.0125
 	}
 }
+
+gfx/misc/route_line
+{
+	cull none
+	nopicmip
+	{
+		map gfx/misc/route_line.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		alphaGen vertex
+		rgbGen vertex
+	}
+}
+
+gfx/misc/route_marker
+{
+	cull none
+	nopicmip
+	{
+		map gfx/misc/route_marker.tga
+		blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
+		alphaGen vertex
+		rgbGen vertex
+	}
+}

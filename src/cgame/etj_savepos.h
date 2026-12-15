@@ -50,8 +50,6 @@ class SavePos {
 
   std::shared_ptr<Timerun> timerun = nullptr;
 
-  static PlayerStance getStance(const playerState_t *ps);
-
   std::string errors;
 
 public:
