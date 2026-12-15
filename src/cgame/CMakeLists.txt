@@ -117,7 +117,6 @@ add_library(cgame MODULE
 	"etj_upmove_meter_v2.cpp"
 	"etj_timerun.cpp"
 	"etj_timerun_view.cpp"
-	"etj_trickjump_lines.cpp"
 	"etj_utilities.cpp"
 	"../game/bg_animation.cpp"
 	"../game/bg_animgroup.cpp"

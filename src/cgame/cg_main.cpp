@@ -540,14 +540,6 @@ vmCvar_t etj_highlightSound;
 
 vmCvar_t etj_drawTokens;
 
-vmCvar_t etj_tjlEnableLine;
-vmCvar_t etj_tjlEnableMarker;
-vmCvar_t etj_tjlLineColor;
-vmCvar_t etj_tjlMarkerColor;
-vmCvar_t etj_tjlMarkerEndColor;
-vmCvar_t etj_tjlNearestInterval;
-vmCvar_t etj_tjlAlwaysLoadTJL;
-
 vmCvar_t etj_drawRoutes;
 vmCvar_t etj_routes_drawLine;
 vmCvar_t etj_routes_drawMarkers;
@@ -1182,14 +1174,6 @@ cvarTable_t cvarTable[] = {
   {&etj_highlightText,                 "etj_highlightText",                 "^3> ^z",                 CVAR_ARCHIVE             },
   {&etj_highlightSound,                "etj_highlightSound",                "sound/world/beeper.wav", CVAR_ARCHIVE             },
   {&etj_drawTokens,                    "etj_drawTokens",                    "1",                      CVAR_ARCHIVE             },
-
-  {&etj_tjlEnableLine,                 "etj_tjlEnableLine",                 "0",                      CVAR_ARCHIVE             },
-  {&etj_tjlEnableMarker,               "etj_tjlEnableMarker",               "0",                      CVAR_ARCHIVE             },
-  {&etj_tjlLineColor,                  "etj_tjlLineColor",                  "green",                  CVAR_ARCHIVE             },
-  {&etj_tjlMarkerColor,                "etj_tjlMarkerColor",                "green",                  CVAR_ARCHIVE             },
-  {&etj_tjlMarkerEndColor,             "etj_tjlMarkerEndColor",             "red",                    CVAR_ARCHIVE             },
-  {&etj_tjlNearestInterval,            "etj_tjlNearestInterval",            "0",                      CVAR_ARCHIVE             },
-  {&etj_tjlAlwaysLoadTJL,              "etj_tjlAlwaysLoadTJL",              "1",                      CVAR_ARCHIVE             },
 
   {&etj_drawRoutes,                    "etj_drawRoutes",                    "3",                      CVAR_ARCHIVE             },
   {&etj_routes_drawLine,               "etj_routes_drawLine",               "1",                      CVAR_ARCHIVE             },
