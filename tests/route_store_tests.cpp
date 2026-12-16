@@ -145,27 +145,7 @@ TEST_F(RouteStoreTests, DeleteRouteByName_RemovesLocalRouteAndReturnsIt) {
   EXPECT_FALSE(store.deleteRouteByName("Alpha").has_value());
 }
 
-TEST_F(RouteStoreTests, DeleteRouteByIndex_UsesOneBasedIndex) {
-  RouteStore store;
-  store.addRoute(makeRoute("Alpha"));
-  store.addRoute(makeRoute("Beta"));
-
-  EXPECT_FALSE(store.deleteRouteByIndex(0).has_value());
-  EXPECT_FALSE(store.deleteRouteByIndex(3).has_value());
-  EXPECT_EQ(store.getRoutes().size(), 2);
-
-  const auto removed = store.deleteRouteByIndex(2);
-  ASSERT_TRUE(removed.has_value());
-  EXPECT_EQ(removed->name, "Beta");
-  EXPECT_EQ(routeNames(store), (std::vector<std::string>{"Alpha"}));
-
-  const auto remaining = store.deleteRouteByIndex(1);
-  ASSERT_TRUE(remaining.has_value());
-  EXPECT_EQ(remaining->name, "Alpha");
-  EXPECT_TRUE(store.getRoutes().empty());
-}
-
-TEST_F(RouteStoreTests, DeleteRoute_BundledRouteIsReturnedButNotRemoved) {
+TEST_F(RouteStoreTests, DeleteRouteByName_BundledRouteIsReturnedButNotRemoved) {
   RouteStore store;
   store.addRoute(makeRoute("Bundled", RouteSystem::Source::BUNDLED));
 
@@ -174,12 +154,69 @@ TEST_F(RouteStoreTests, DeleteRoute_BundledRouteIsReturnedButNotRemoved) {
   EXPECT_EQ(removedByName->name, "Bundled");
   EXPECT_EQ(removedByName->source, RouteSystem::Source::BUNDLED);
   EXPECT_EQ(store.getRoutes().size(), 1);
+}
 
-  const auto removedByIndex = store.deleteRouteByIndex(1);
-  ASSERT_TRUE(removedByIndex.has_value());
-  EXPECT_EQ(removedByIndex->name, "Bundled");
-  EXPECT_EQ(removedByIndex->source, RouteSystem::Source::BUNDLED);
-  EXPECT_EQ(routeNames(store), (std::vector<std::string>{"Bundled"}));
+TEST_F(RouteStoreTests, DeleteRoutesByIndices_UsesOriginalIndices) {
+  RouteStore store;
+  store.addRoute(makeRoute("Alpha"));
+  store.addRoute(makeRoute("Beta"));
+  store.addRoute(makeRoute("Gamma"));
+  store.addRoute(makeRoute("Delta"));
+
+  const auto result = store.deleteRoutesByIndices({2, 4});
+  EXPECT_EQ(result.error, RouteStore::DeleteResult::Error::NONE);
+  ASSERT_EQ(result.removed.size(), 2);
+  EXPECT_EQ(result.removed[0].name, "Beta");
+  EXPECT_EQ(result.removed[1].name, "Delta");
+  EXPECT_EQ(routeNames(store), (std::vector<std::string>{"Alpha", "Gamma"}));
+}
+
+TEST_F(RouteStoreTests, DeleteRoutesByIndices_IgnoresDuplicateIndices) {
+  RouteStore store;
+  store.addRoute(makeRoute("Alpha"));
+  store.addRoute(makeRoute("Beta"));
+  store.addRoute(makeRoute("Gamma"));
+
+  const auto result = store.deleteRoutesByIndices({3, 1, 3});
+  EXPECT_EQ(result.error, RouteStore::DeleteResult::Error::NONE);
+  ASSERT_EQ(result.removed.size(), 2);
+  EXPECT_EQ(result.removed[0].name, "Alpha");
+  EXPECT_EQ(result.removed[1].name, "Gamma");
+  EXPECT_EQ(routeNames(store), (std::vector<std::string>{"Beta"}));
+}
+
+TEST_F(RouteStoreTests, DeleteRoutesByIndices_OutOfRangeDoesNotMutateStore) {
+  RouteStore store;
+  store.addRoute(makeRoute("Alpha"));
+  store.addRoute(makeRoute("Beta"));
+
+  const auto result = store.deleteRoutesByIndices({1, 3});
+  EXPECT_EQ(result.error, RouteStore::DeleteResult::Error::OUT_OF_RANGE);
+  EXPECT_EQ(result.badIndex, 3u);
+  EXPECT_TRUE(result.removed.empty());
+  EXPECT_EQ(routeNames(store), (std::vector<std::string>{"Alpha", "Beta"}));
+
+  const auto zero = store.deleteRoutesByIndices({0});
+  EXPECT_EQ(zero.error, RouteStore::DeleteResult::Error::OUT_OF_RANGE);
+  EXPECT_EQ(zero.badIndex, 0u);
+  EXPECT_EQ(routeNames(store), (std::vector<std::string>{"Alpha", "Beta"}));
+}
+
+TEST_F(RouteStoreTests, DeleteRoutesByIndices_BundledRouteDoesNotMutateStore) {
+  RouteStore store;
+  store.addRoute(makeRoute("Alpha"));
+  store.addRoute(makeRoute("Bundled", RouteSystem::Source::BUNDLED));
+
+  const auto result = store.deleteRoutesByIndices({1, 2});
+  EXPECT_EQ(result.error, RouteStore::DeleteResult::Error::BUNDLED);
+  EXPECT_EQ(result.badIndex, 2u);
+  EXPECT_TRUE(result.removed.empty());
+  EXPECT_EQ(routeNames(store), (std::vector<std::string>{"Alpha", "Bundled"}));
+
+  const auto empty = store.deleteRoutesByIndices({});
+  EXPECT_EQ(empty.error, RouteStore::DeleteResult::Error::NONE);
+  EXPECT_TRUE(empty.removed.empty());
+  EXPECT_EQ(routeNames(store), (std::vector<std::string>{"Alpha", "Bundled"}));
 }
 
 TEST_F(RouteStoreTests, RenameRouteByName_RenamesLocalRoute) {

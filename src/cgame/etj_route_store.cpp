@@ -80,13 +80,55 @@ std::optional<RouteSystem::Route> RouteStore::deleteRouteByName(const std::strin
   return eraseAt(pos.value());
 }
 
-std::optional<RouteSystem::Route> RouteStore::deleteRouteByIndex(const size_t index) {
-  // the user-facing index is 1-based and matches the storage order
-  if (index == 0 || index > routes.size()) {
-    return std::nullopt;
+RouteStore::DeleteResult RouteStore::deleteRoutesByIndices(const std::vector<size_t> &indices) {
+  DeleteResult result{};
+
+  // mask indices by the original route positions
+  // duplicate indices simply mark the same position twice
+  std::vector<int8_t> removeMask(routes.size(), 0);
+
+  for (const auto index : indices) {
+    const auto pos = findByIndex(index);
+
+    if (!pos.has_value()) {
+      result.error    = DeleteResult::Error::OUT_OF_RANGE;
+      result.badIndex = index;
+      return result;
+    }
+
+    if (routes[pos.value()].source == RouteSystem::Source::BUNDLED) {
+      result.error    = DeleteResult::Error::BUNDLED;
+      result.badIndex = index;
+      return result;
+    }
+
+    removeMask[pos.value()] = 1;
   }
 
-  return eraseAt(index - 1);
+  result.removed.reserve(indices.size());
+
+  // Compact kept routes in place: 'readPos' scans the original positions while 'writePos'
+  // is the destination for the next kept route. 'writePos' trails 'readPos' by the number of
+  // removed routes so far, so moving a kept route down never overwrites an entry that has not been read yet.
+  // After the loop, the final size of the vector is the size of 'writePos',
+  // as it only gets incremented when we read an index we are going to keep.
+  size_t writePos = 0;
+
+  for (size_t readPos = 0; readPos < routes.size(); readPos++) {
+    if (removeMask[readPos] != 0) {
+      result.removed.push_back(std::move(routes[readPos]));
+      continue;
+    }
+
+    if (writePos != readPos) {
+      routes[writePos] = std::move(routes[readPos]);
+    }
+
+    writePos++;
+  }
+
+  routes.resize(writePos);
+  return result;
 }
 
 RouteStore::RenameResult RouteStore::renameRouteByName(const std::string_view oldName, const std::string_view newName) {
