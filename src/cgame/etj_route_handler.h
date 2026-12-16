@@ -82,6 +82,9 @@ private:
 
   static void printHelp(const std::vector<std::string> &args);
 
+  [[nodiscard]] bool canStartRecording(const playerState_t *ps) const;
+  [[nodiscard]] bool validStateForRecording() const;
+
   RouteSystem::RecorderInput buildInput();
   void setMarkerNormal(RouteSystem::RecorderInput &input) const;
   void setTeleportMarkerNormal(RouteSystem::RecorderInput &input, bool in);
@@ -93,6 +96,7 @@ private:
   float renderDistance{};
   const playerState_t *ps{};
   int32_t lastTeleportBit{};
+  team_t team{};
   RouteSystem::RecorderInput previousInput{};
 
   EnumBitset<RouteRenderMode> renderMode;

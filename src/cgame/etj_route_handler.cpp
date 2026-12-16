@@ -107,13 +107,17 @@ void RouteHandler::runFrame() {
   ps = getValidPlayerState();
 
   if (recorder->isRecording()) {
-    RouteSystem::RecorderInput input = buildInput();
+    if (!validStateForRecording()) {
+      recorder->cancel();
+    } else {
+      RouteSystem::RecorderInput input = buildInput();
 
-    if (!splitRecordingOnTeleport(input) && recorder->isReady(cg.time)) {
-      recorder->point(input);
+      if (!splitRecordingOnTeleport(input) && recorder->isReady(cg.time)) {
+        recorder->point(input);
+      }
+
+      previousInput = input;
     }
-
-    previousInput = input;
   }
 
   auto &routes = store->getRoutes();
@@ -371,18 +375,7 @@ bool RouteHandler::segmentInRange(const RouteSystem::RouteSegment &segment, cons
 }
 
 void RouteHandler::record(const std::vector<std::string> &args) {
-  if (recorder->isRecording()) {
-    CG_Printf("Already recording a route.\n");
-    return;
-  }
-
-  if (!isPlaying(cg.clientNum)) {
-    CG_Printf("Cannot record a route while spectating.\n");
-    return;
-  }
-
-  if (cg.predictedPlayerState.eFlags & EF_DEAD) {
-    CG_Printf("Cannot record a route while dead.\n");
+  if (!canStartRecording(ps)) {
     return;
   }
 
@@ -433,6 +426,7 @@ void RouteHandler::record(const std::vector<std::string> &args) {
 
   recorder->start(name, input);
   lastTeleportBit = ps->eFlags & EF_TELEPORT_BIT;
+  team            = cgs.clientinfo[cg.clientNum].team;
   previousInput   = input;
 }
 
@@ -756,5 +750,54 @@ void RouteHandler::printHelp(const std::vector<std::string> &args) {
               "Reloads the local route file for the current map. You must execute this command if you are installing\n"
               "a new route file during a map, for the changes to take effect.\n");
   }
+}
+
+bool RouteHandler::canStartRecording(const playerState_t *ps) const {
+  // this should only be possible in theory
+  if (!ps) {
+    CG_Printf("Cannot start recording without a valid playerstate.\n");
+    return false;
+  }
+
+  if (recorder->isRecording()) {
+    CG_Printf("Already recording a route.\n");
+    return false;
+  }
+
+  if (!isPlaying(cg.clientNum)) {
+    CG_Printf("Cannot record a route while spectating.\n");
+    return false;
+  }
+
+  if (ps->eFlags & EF_DEAD) {
+    CG_Printf("Cannot record a route while dead.\n");
+    return false;
+  }
+
+  if (ps->pm_type == PM_NOCLIP) {
+    CG_Printf("Cannot record a route while noclipping.\n");
+    return false;
+  }
+
+  return true;
+}
+
+bool RouteHandler::validStateForRecording() const {
+  if (!isPlaying(cg.clientNum)) {
+    CG_Printf("Route recording canceled due to joining spectators.\n");
+    return false;
+  }
+
+  if (team != cgs.clientinfo[cg.clientNum].team) {
+    CG_Printf("Route recording canceled due to team switch.\n");
+    return false;
+  }
+
+  if (ps->pm_type == PM_NOCLIP) {
+    CG_Printf("Route recording canceled due to noclip.\n");
+    return false;
+  }
+
+  return true;
 }
 }; // namespace ETJump
