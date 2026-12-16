@@ -4854,7 +4854,7 @@ qboolean editEntity([[maybe_unused]] gentity_t *ent, const char *params) {
   for (int i = MAX_CLIENTS + BODY_QUEUE_SIZE; i < ENTITYNUM_MAX_NORMAL; i++) {
     if (matches[i].numMatched == count) {
       numChanged++;
-      etpro_ScriptAction_SetValues(&g_entities[i], setParams.data());
+      etpro_ScriptAction_SetValues(&g_entities[i], setParams.c_str());
     }
   }
 
