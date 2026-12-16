@@ -74,7 +74,7 @@ private:
   void cancelRecord();
   void deleteRoute(const std::vector<std::string> &args);
   void renameRoute(const std::vector<std::string> &args);
-  void listRoutes();
+  void listRoutes(const std::vector<std::string> &args);
   void reloadRoutes(bool silent);
 
   void loadRoutes(bool silent);
