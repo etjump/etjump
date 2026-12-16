@@ -183,8 +183,8 @@ void RouteHandler::startListeners() {
     reloadRoutes(true);
   });
 
-  consoleCommands->subscribe("route_list", [this](const std::vector<std::string> &) {
-    listRoutes();
+  consoleCommands->subscribe("route_list", [this](const std::vector<std::string> &args) {
+    listRoutes(args);
   });
 
   consoleCommands->subscribe("route_reload", [this](const std::vector<std::string> &) {
@@ -600,7 +600,7 @@ void RouteHandler::renameRoute(const std::vector<std::string> &args) {
   }
 }
 
-void RouteHandler::listRoutes() {
+void RouteHandler::listRoutes(const std::vector<std::string> &args) {
   const auto &routes = store->getRoutes();
 
   if (routes.empty()) {
@@ -608,7 +608,19 @@ void RouteHandler::listRoutes() {
     return;
   }
 
-  std::string msg = "Routes for the current map\n\n";
+  std::string msg;
+  std::optional<RouteSystem::Source> printSource{};
+
+  if (args.empty()) {
+    msg = "Routes for the current map\n\n";
+  } else if (StringUtils::iEqual(args[0], "bundled") || StringUtils::iEqual(args[0], "b")) {
+    printSource = RouteSystem::Source::BUNDLED;
+    msg         = "Bundled routes for the current map\n\n";
+  } else if (StringUtils::iEqual(args[0], "local") || StringUtils::iEqual(args[0], "l")) {
+    printSource = RouteSystem::Source::LOCAL;
+    msg         = "Local routes for the current map\n\n";
+  }
+
   msg += StringUtils::format(" ^2%s ^g| ^2%-*s ^g| ^2%s\n", "Idx", RouteSystem::MAX_ROUTE_NAME_LEN, "Name", "Source");
   msg += "^g--------------------------------------------------------\n";
 
@@ -630,8 +642,20 @@ void RouteHandler::listRoutes() {
   static constexpr auto NAME_PAD = static_cast<int32_t>(RouteSystem::MAX_ROUTE_NAME_LEN);
 
   for (size_t i = 0; i < routes.size(); i++) {
-    msg = StringUtils::format(" ^7%3i ^g| ^7%-*s ^g| ^7%s\n", i + 1, NAME_PAD, routes[i].name,
-                              routeSourceStr(routes[i].source));
+    const auto &route = routes[i];
+
+    if (printSource.has_value()) {
+      if (route.source == RouteSystem::Source::BUNDLED) {
+        if (printSource.value() != RouteSystem::Source::BUNDLED) {
+          continue;
+        }
+      } else if (printSource.value() == RouteSystem::Source::BUNDLED) {
+        continue;
+      }
+    }
+
+    msg =
+      StringUtils::format(" ^7%3i ^g| ^7%-*s ^g| ^7%s\n", i + 1, NAME_PAD, route.name, routeSourceStr(route.source));
     CG_Printf("%s", msg.c_str());
   }
 }
@@ -668,7 +692,7 @@ void RouteHandler::printHelp(const std::vector<std::string> &args) {
               " ^3route_cancel                         ^7- stops current route recording without saving\n"
               " ^3route_delete <name|index>            ^7- deletes a route, either by name or index\n"
               " ^3route_rename <name|index> <new name> ^7- renames a route to a given name\n"
-              " ^3route_list                           ^7- list all saved routes for the current map\n"
+              " ^3route_list [b|bundled|l|local]       ^7- list all saved routes for the current map\n"
               " ^3route_reload                         ^7- reload routes from a file\n\n"
               "See detailed help for a command with ^3'route_help [command]'\n"
               "^7You may omit the ^3'route_' ^7prefix when doing this (e.g. ^3'route_help record'^7)\n");
@@ -721,10 +745,11 @@ void RouteHandler::printHelp(const std::vector<std::string> &args) {
   } else if (StringUtils::iEqual(arg, "route_list") || StringUtils::iEqual(arg, "list")) {
     CG_Printf(
       "^7Usage:\n"
-      "route_list\n\n"
+      "route_list [b|bundled|l|local]\n\n"
       "Lists all loaded routes for the current map. The ^3'source' ^7column indicates whether the route was loaded from\n"
       "the local route file, or from a file bundled with the current map. ^7A route marked with ^3'local override' ^7means\n"
-      "your local route file contains a route with the same name as the bundled route file, and is taking precedence.\n");
+      "your local route file contains a route with the same name as the bundled route file, and is taking precedence.\n"
+      "If ^3'bundled' ^7or ^3'local' ^7is given as an argument, only routes from those sources will be listed.\n");
   } else if (StringUtils::iEqual(arg, "route_reload") || StringUtils::iEqual(arg, "reload")) {
     CG_Printf("^7Usage:\n"
               "route_reload\n\n"
