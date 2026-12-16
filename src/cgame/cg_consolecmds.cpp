@@ -1592,6 +1592,7 @@ void CG_InitConsoleCommands() {
   trap_AddCommand("generateMotd");
 
   trap_AddCommand("dumpEntities");
+  trap_AddCommand("script_event");
 
   trap_AddCommand("m");
   trap_AddCommand("enc_m");

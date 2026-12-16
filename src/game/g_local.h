@@ -1883,6 +1883,8 @@ void longRangeActivate(gentity_t *ent);
 void G_Script_ScriptParse(gentity_t *ent);
 qboolean G_Script_ScriptRun(gentity_t *ent);
 void G_Script_ScriptEvent(gentity_t *ent, const char *eventStr, const char *params);
+extern g_script_event_define_t gScriptEvents[];
+int G_Script_EventForString(const char *string);
 void G_Script_ScriptLoad(void);
 void G_Script_EventStringInit(void);
 
