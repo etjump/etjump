@@ -940,23 +940,33 @@ int G_Script_GetEventIndex(gentity_t *ent, const char *eventStr, const char *par
     return -1;
   }
 
-  // show debugging info
-  if (g_scriptDebug.integer) {
-    G_Printf("%i : (%s) GScript event: %s %s\n", level.time, ent->scriptName ? ent->scriptName : "n/a", eventStr,
-             params ? params : "");
-  }
+  int matched = -1; // event not found/matched in this ent
 
   // see if this entity has this event
   for (i = 0; i < ent->numScriptEvents; i++) {
     if (ent->scriptEvents[i].eventNum == eventNum) {
       if ((!ent->scriptEvents[i].params) ||
           (!gScriptEvents[eventNum].eventMatch || gScriptEvents[eventNum].eventMatch(&ent->scriptEvents[i], params))) {
-        return i;
+        matched = i;
+        break;
       }
     }
   }
 
-  return -1; // event not found/matched in this ent
+  // show debugging info
+  if (g_scriptDebug.integer) {
+    G_Printf("%i : (%s) GScript event: %s %s -> ", level.time, ent->scriptName ? ent->scriptName : "n/a", eventStr,
+             params ? params : "");
+
+    if (matched < 0) {
+      G_Printf("no matching block\n");
+    } else {
+      const char *blockParams = ent->scriptEvents[matched].params;
+      G_Printf("matched block: %s %s\n", eventStr, blockParams ? blockParams : "");
+    }
+  }
+
+  return matched;
 }
 
 /*

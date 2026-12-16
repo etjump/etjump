@@ -1130,6 +1130,78 @@ static void dumpEntities(gentity_t *ent) {
     Printer::console(ent, "Failed to write file ^3'%s'\n", e.what());
   }
 }
+
+static void listScriptEvents(gentity_t *ent, const gentity_t *target) {
+  if (!target->numScriptEvents) {
+    Printer::console(ent, "No event blocks found for ^3'%s'\n", target->scriptName);
+    return;
+  }
+
+  std::string blocks = StringUtils::format("Event blocks of ^3'%s'^7:\n", target->scriptName);
+
+  for (int i = 0; i < target->numScriptEvents; i++) {
+    const g_script_event_t &block = target->scriptEvents[i];
+    blocks +=
+      StringUtils::format("  %s %s\n", gScriptEvents[block.eventNum].eventStr, block.params ? block.params : "");
+  }
+
+  Printer::console(ent, "%s", blocks);
+}
+
+// fires the event on every entity with the given scriptname, with the caller as the activator
+static void fireScriptEvent(gentity_t *ent, const char *name) {
+  char event[MAX_QPATH];
+  char param[MAX_QPATH];
+  trap_Argv(2, event, sizeof(event));
+  Q_strlwr(event);
+  trap_Argv(3, param, sizeof(param)); // empty if not given
+
+  if (G_Script_EventForString(event) < 0) {
+    Printer::console(ent, "Unknown script event ^3'%s'\n", event);
+    return;
+  }
+
+  gentity_t *target = nullptr;
+
+  while ((target = G_Find(target, FOFS(scriptName), name)) != nullptr) {
+    target->activator = ent;
+    G_Script_ScriptEvent(target, event, param);
+  }
+}
+
+static void runScriptEvent(gentity_t *ent) {
+  if (!g_cheats.integer) {
+    Printer::console(ent, "Cheats are not enabled on this server.\n");
+    return;
+  }
+
+  const int argc = trap_Argc();
+
+  if (argc < 2 || argc > 4) {
+    Printer::console(ent, "^3Usage: ^7script_event <scriptname> [event] [parameter]\n"
+                          "Runs the matching event block of every entity with the given scriptname.\n"
+                          "Lists the available event blocks if no event is given.\n"
+                          "Only the script runs, e.g. 'death' does not kill the entity.\n");
+    return;
+  }
+
+  char name[MAX_QPATH];
+  trap_Argv(1, name, sizeof(name));
+
+  const gentity_t *target = G_Find(nullptr, FOFS(scriptName), name);
+
+  if (!target) {
+    Printer::console(ent, "No entity found with scriptname ^3'%s'\n", name);
+    return;
+  }
+
+  if (argc == 2) {
+    // entities sharing a scriptname run the same script, so listing the first one is enough
+    listScriptEvents(ent, target);
+  } else {
+    fireScriptEvent(ent, name);
+  }
+}
 } // namespace ETJump
 
 /*
@@ -4732,6 +4804,7 @@ static const command_t noIntermissionCommands[] = {
   {"tracker_set",     qtrue,  ETJump::setTracker     },
   {"clearsaves",      qtrue,  ETJump::clearSaves     },
   {"dumpEntities",    qtrue,  ETJump::dumpEntities   },
+  {"script_event",    qfalse, ETJump::runScriptEvent },
 };
 
 qboolean ClientIsFlooding(gentity_t *ent) {
