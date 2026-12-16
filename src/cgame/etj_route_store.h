@@ -33,6 +33,18 @@
 namespace ETJump {
 class RouteStore {
 public:
+  struct DeleteResult {
+    enum class Error {
+      NONE,
+      OUT_OF_RANGE,
+      BUNDLED,
+    };
+
+    Error error{Error::NONE};
+    size_t badIndex{};
+    std::vector<RouteSystem::Route> removed;
+  };
+
   struct RenameResult {
     std::optional<RouteSystem::Route> route;
     std::string oldName;
@@ -45,10 +57,15 @@ public:
   // local overrides are added in place of the bundled route, they are never loaded simultaneously
   void addRoute(RouteSystem::Route route);
 
-  // If targeting a bundled route, these functions don't mutate the store, but still return the targeted route.
+  // If targeting a bundled route, this function doesn't mutate the store, but still returns the targeted route.
   // The caller is responsible for checking this and acting accordingly, if trying to delete a bundled route.
   std::optional<RouteSystem::Route> deleteRouteByName(std::string_view name);
-  std::optional<RouteSystem::Route> deleteRouteByIndex(size_t index);
+
+  // Deletes all routes matching the given 1-based indices, which are resolved against
+  // the store's ordering before any route is removed. Duplicate indices are ignored.
+  // If any index is out of range or targets a bundled route, no routes are removed
+  // and the offending index is returned in badIndex.
+  [[nodiscard]] DeleteResult deleteRoutesByIndices(const std::vector<size_t> &indices);
 
   // If targeting a bundled route, these functions don't mutate the store, but still return the targeted route.
   // The caller is responsible for checking this and acting accordingly, if trying to rename a bundled route.

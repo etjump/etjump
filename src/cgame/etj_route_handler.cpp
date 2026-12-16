@@ -474,28 +474,58 @@ void RouteHandler::deleteRoute(const std::vector<std::string> &args) {
     return;
   }
 
-  std::optional<RouteSystem::Route> removed;
-
   // negative numbers are not numbers according to this but whatever, good enough
-  if (isNumber(args[0])) {
-    removed = store->deleteRouteByIndex(static_cast<size_t>(Q_atoi(args[0])));
+  if (std::all_of(args.cbegin(), args.cend(), [](const std::string_view arg) {
+        return isNumber(arg);
+      })) {
+    std::vector<size_t> indices;
+    indices.reserve(args.size());
 
-    if (!removed.has_value()) {
-      CG_Printf("No route found by index ^3'%s'\n", args[0].c_str());
+    for (const auto &arg : args) {
+      indices.push_back(static_cast<size_t>(Q_atoi(arg)));
+    }
+
+    const auto result = store->deleteRoutesByIndices(indices);
+
+    if (result.error == RouteStore::DeleteResult::Error::OUT_OF_RANGE) {
+      CG_Printf("No route found by index ^3'%u'\n", static_cast<uint32_t>(result.badIndex));
+
+      if (args.size() > 1) {
+        CG_Printf("No routes were deleted, re-run the command with only valid indices\n");
+      }
+
       return;
     }
-  } else {
-    const std::string name = StringUtils::join(args, " ");
-    removed                = store->deleteRouteByName(name);
 
-    if (!removed.has_value()) {
-      CG_Printf("No route found by name ^3'%s'\n", name.c_str());
+    if (result.error == RouteStore::DeleteResult::Error::BUNDLED) {
+      const auto &route = store->getRoutes()[result.badIndex - 1];
+      CG_Printf("Route ^3'%s' ^7is a bundled route and cannot be deleted\n", route.name.c_str());
+
+      if (args.size() > 1) {
+        CG_Printf("No routes were deleted, re-run the command and target only local routes\n");
+      }
+
       return;
     }
+
+    if (saveRoutes()) {
+      for (const auto &route : result.removed) {
+        CG_Printf("Deleted route ^3'%s'\n", route.name.c_str());
+      }
+    } else {
+      CG_Printf(S_COLOR_YELLOW "WARNING: could not save changes to route file, rolling back the changes\n");
+    }
+
+    return;
   }
 
-  // we should not reach this point without a value
-  assert(removed.has_value());
+  const std::string name = StringUtils::join(args, " ");
+  const auto removed     = store->deleteRouteByName(name);
+
+  if (!removed.has_value()) {
+    CG_Printf("No route found by name ^3'%s'\n", name.c_str());
+    return;
+  }
 
   if (removed.value().source == RouteSystem::Source::BUNDLED) {
     CG_Printf("Route ^3'%s' ^7is a bundled route and cannot be deleted\n", removed.value().name.c_str());
@@ -681,13 +711,13 @@ void RouteHandler::reloadRoutes(const bool silent) {
 void RouteHandler::printHelp(const std::vector<std::string> &args) {
   if (args.empty()) {
     CG_Printf("Available commands for managing routes\n\n"
-              " ^3route_record [name]                  ^7- starts recording a route, optionally with a specific name\n"
-              " ^3route_stoprecord                     ^7- stops and saves current active route recording to a file\n"
-              " ^3route_cancel                         ^7- stops current route recording without saving\n"
-              " ^3route_delete <name|index>            ^7- deletes a route, either by name or index\n"
-              " ^3route_rename <name|index> <new name> ^7- renames a route to a given name\n"
-              " ^3route_list [b|bundled|l|local]       ^7- list all saved routes for the current map\n"
-              " ^3route_reload                         ^7- reload routes from a file\n\n"
+              " ^3route_record [name]                   ^7- starts recording a route, optionally with a specific name\n"
+              " ^3route_stoprecord                      ^7- stops and saves current active route recording to a file\n"
+              " ^3route_cancel                          ^7- stops current route recording without saving\n"
+              " ^3route_delete <name|index> [index ...] ^7- deletes a route by name, or one or more routes by index\n"
+              " ^3route_rename <name|index> <new name>  ^7- renames a route to a given name\n"
+              " ^3route_list [b|bundled|l|local]        ^7- list all saved routes for the current map\n"
+              " ^3route_reload                          ^7- reload routes from a file\n\n"
               "See detailed help for a command with ^3'route_help [command]'\n"
               "^7You may omit the ^3'route_' ^7prefix when doing this (e.g. ^3'route_help record'^7)\n");
 
@@ -723,8 +753,10 @@ void RouteHandler::printHelp(const std::vector<std::string> &args) {
   } else if (StringUtils::iEqual(arg, "route_delete") || StringUtils::iEqual(arg, "delete")) {
     CG_Printf(
       "^7Usage:\n"
-      "route_delete <name|index>\n\n"
-      "Deletes a route with the given name or index. Use ^3'route_list' ^7to see the names and indices of routes.\n"
+      "route_delete <name|index> [index ...]\n\n"
+      "Deletes a route with the given name or index, or multiple routes if given multiple indices. Use\n"
+      "^3'route_list' ^7to see the names and indices of routes. When given multiple indices, they are matched\n"
+      "against the route list as it was before deleting, so ^3'route_delete 1 2 3' ^7deletes the first three routes.\n"
       "You may only delete routes that are present in your local routes file. These are marked in the route list\n"
       "as ^3'local' ^7or ^3'local override'^7. Deleting a route is permanent and cannot be undone.\n"
       "The name is automatically concatenated from the arguments given to the command.\n");
