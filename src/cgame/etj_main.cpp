@@ -422,8 +422,6 @@ void init() {
 
   // get the timerun status from the server so we know if there's a timerun
   trap_SendClientCommand("timerun_status");
-  // and the players we can't spectate, for the scoreboard
-  trap_SendClientCommand("speclock_status");
 
   CG_Printf(S_COLOR_LTGREY GAME_NAME " " S_COLOR_GREEN GAME_VERSION " " S_COLOR_LTGREY GAME_BINARY_NAME
                                      " init... " S_COLOR_GREEN "DONE\n");

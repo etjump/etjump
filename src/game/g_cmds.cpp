@@ -4729,7 +4729,6 @@ static const command_t noIntermissionCommands[] = {
   {"shrug",           qfalse, Cmd_shrug_f            },
   //{ "savereset",          qfalse, Cmd_SaveReset_f },
   {"timerun_status",  qfalse, Cmd_timerunStatus_f    },
-  {"speclock_status", qfalse, Cmd_SpecLockStatus_f   },
   {"setoffset",       qtrue,  ETJump::setPlayerOffset},
   {"interruptRun",    qtrue,  ETJump::interruptRun   },
   {"tracker_print",   qtrue,  ETJump::printTracker   },

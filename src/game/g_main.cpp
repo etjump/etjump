@@ -1691,10 +1691,9 @@ void G_UpdateCvars(void) {
 
               ent->client->sess.specLocked = qfalse;
               ent->client->sess.specLockExceptions.fill(0);
+              ETJump::UpdateClientConfigString(*ent);
             }
           }
-
-          G_SendSpecLockStateToAll();
         } else if (cv->vmCvar == &g_mapScriptDir) {
           // prevent admins from setting this to the directory where the game
           // normally loads mapscripts from (or to the bundled mapscript dir),

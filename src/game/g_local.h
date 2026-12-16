@@ -1512,8 +1512,6 @@ void Cmd_noGoto_f(gentity_t *ent);
 void Cmd_noCall_f(gentity_t *ent);
 qboolean G_AllowFollow(gentity_t *ent, gentity_t *other);
 qboolean G_DesiredFollow(gentity_t *ent, gentity_t *other);
-void Cmd_SpecLockStatus_f(gentity_t *ent);
-void G_SendSpecLockStateToAll();
 void Cmd_FollowCycle_f(gentity_t *ent, int dir);
 qboolean ClientIsFlooding(gentity_t *ent);
 char *ConcatArgs(int start);

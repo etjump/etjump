@@ -584,9 +584,20 @@ void CG_AddPlayerToList3(float x, float y, float fpsCenterX, float infoX, float 
   const char *clientInfoCGaz     = ci->CGaz ? "^8C" : "";
   const char *clientInfoSnapHUD  = ci->snaphud ? "^5V" : "";
   const char *clientInfoHideMe   = ci->hideMe ? "^bH" : "";
-  const char *clientInfoSpecLock = COM_BitCheck(cg.specLockBlocked.data(), score->client) ? "^9S" : "";
   const char *clientInfoTimerun  = ci->timerunActive ? "^3T" : "";
   const char *clientInfoTeam     = ci->team == TEAM_ALLIES ? "^4B" : "^1R";
+
+  // our own row shows if we're using speclock, other rows if we can't spectate that player
+  const char *clientInfoSpecLock = "";
+  const vec4_t specLockColor     = {0.9f, 0.45f, 0.9f, textColor[3]};
+
+  if (score->client == cg.clientNum) {
+    if (ci->specLocked || ci->specLockExceptions[0] || ci->specLockExceptions[1]) {
+      clientInfoSpecLock = "^9S";
+    }
+  } else if (ci->specLocked != COM_BitCheck(ci->specLockExceptions.data(), cg.clientNum)) {
+    clientInfoSpecLock = "S";
+  }
 
   CG_Text_Paint_Centred_Ext(infoX + 5, y, 0.15f, 0.15f, textColor, clientInfoPmove, 0, 0, ITEM_TEXTSTYLE_SHADOWED,
                             font);
@@ -596,8 +607,8 @@ void CG_AddPlayerToList3(float x, float y, float fpsCenterX, float infoX, float 
                             font);
   CG_Text_Paint_Centred_Ext(infoX + 26, y, 0.15f, 0.15f, textColor, clientInfoHideMe, 0, 0, ITEM_TEXTSTYLE_SHADOWED,
                             font);
-  CG_Text_Paint_Centred_Ext(infoX + 33, y, 0.15f, 0.15f, textColor, clientInfoSpecLock, 0, 0, ITEM_TEXTSTYLE_SHADOWED,
-                            font);
+  CG_Text_Paint_Centred_Ext(infoX + 33, y, 0.15f, 0.15f, specLockColor, clientInfoSpecLock, 0, 0,
+                            ITEM_TEXTSTYLE_SHADOWED, font);
   CG_Text_Paint_Centred_Ext(infoX + 40, y, 0.15f, 0.15f, textColor, clientInfoTimerun, 0, 0, ITEM_TEXTSTYLE_SHADOWED,
                             font);
   CG_Text_Paint_Centred_Ext(infoX + 47, y, 0.15f, 0.15f, textColor, clientInfoTeam, 0, 0, ITEM_TEXTSTYLE_SHADOWED,

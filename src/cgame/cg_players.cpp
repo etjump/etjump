@@ -227,6 +227,13 @@ void CG_NewClientInfo(int clientNum) {
   v              = Info_ValueForKey(configstring, "h");
   newInfo.hideMe = Q_atoi(v);
 
+  v                  = Info_ValueForKey(configstring, "sl");
+  newInfo.specLocked = Q_atoi(v) > 0 ? qtrue : qfalse;
+
+  // only sent if there are any, and never present in old demos
+  v = Info_ValueForKey(configstring, "sx");
+  sscanf(v, "%i %i", &newInfo.specLockExceptions[0], &newInfo.specLockExceptions[1]);
+
   v                     = Info_ValueForKey(configstring, "tr");
   newInfo.timerunActive = Q_atoi(v) > 0 ? qtrue : qfalse;
 

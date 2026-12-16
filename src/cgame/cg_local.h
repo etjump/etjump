@@ -579,6 +579,9 @@ typedef struct clientInfo_s {
   int weaponState;
   int weaponState_last;
   int hideMe;
+  qboolean specLocked;
+  // clients whose access is the opposite of specLocked
+  std::array<int, MAX_CLIENTS / (sizeof(int) * 8)> specLockExceptions;
   qboolean timerunActive;
   bool snaphud;
   bool clientIsInactive;
@@ -1257,9 +1260,6 @@ typedef struct {
   bool customvoteInfoRequested;
   // -1 if we haven't gotten the amount yet
   int numCustomvotes;
-
-  // clients we can't spectate because of their speclock
-  std::array<int, MAX_CLIENTS / (sizeof(int) * 8)> specLockBlocked;
   // how many lists we've requested info for so far
   int numCustomvoteInfosRequested;
 

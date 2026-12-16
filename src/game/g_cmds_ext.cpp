@@ -665,21 +665,6 @@ static void stopDisallowedFollowers(gentity_t *target) {
   }
 }
 
-// tells the client which players it can't follow, for the scoreboard
-static void sendSpecLockState(gentity_t *ent) {
-  std::array<int, MAX_CLIENTS / (sizeof(int) * 8)> blocked{};
-
-  for (int i = 0; i < level.numConnectedClients; i++) {
-    gentity_t *other = g_entities + level.sortedClients[i];
-
-    if (other != ent && !G_AllowFollow(ent, other)) {
-      COM_BitSet(blocked.data(), ClientNum(other));
-    }
-  }
-
-  trap_SendServerCommand(ClientNum(ent), va("speclock_state %i %i", blocked[0], blocked[1]));
-}
-
 static void setSpecLockForAll(gentity_t *ent, const qboolean lock) {
   const int clientNum = ClientNum(ent);
 
@@ -737,16 +722,6 @@ static void setSpecLockForPlayer(gentity_t *ent, const char *arg, const qboolean
 }
 } // namespace ETJump
 
-void G_SendSpecLockStateToAll() {
-  for (int i = 0; i < level.numConnectedClients; i++) {
-    ETJump::sendSpecLockState(g_entities + level.sortedClients[i]);
-  }
-}
-
-void Cmd_SpecLockStatus_f(gentity_t *ent) {
-  ETJump::sendSpecLockState(ent);
-}
-
 /*
  * speclock/specunlock: locks/unlocks everybody, or the given players.
  */
@@ -767,7 +742,7 @@ static void Cmd_SpecLock_f(gentity_t *ent, unsigned int dwCommand, qboolean lock
   }
 
   ETJump::stopDisallowedFollowers(ent);
-  G_SendSpecLockStateToAll();
+  ETJump::UpdateClientConfigString(*ent);
 }
 
 /*

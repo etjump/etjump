@@ -109,12 +109,6 @@ static void savePrint(const Arguments &args) {
   CG_CenterPrint(saveMsg.c_str(), SCREEN_HEIGHT - SCREEN_HEIGHT * 0.2, SMALLCHAR_WIDTH, false);
 }
 
-static void specLockState(const Arguments &args) {
-  for (size_t i = 0; i < cg.specLockBlocked.size(); i++) {
-    cg.specLockBlocked[i] = i < args.size() ? Q_atoi(args[i]) : 0;
-  }
-}
-
 // for !rtv admin command
 static void callvote(const Arguments &args) {
   if (args.empty()) {
@@ -185,13 +179,6 @@ void registerCommands() {
     "callvote",
     [](const auto &args) {
       callvote(args);
-    },
-    false);
-
-  cgame.core.serverCommands->subscribe(
-    "speclock_state",
-    [](const auto &args) {
-      specLockState(args);
     },
     false);
 }
