@@ -1151,7 +1151,7 @@ static void listScriptEvents(gentity_t *ent, const gentity_t *target) {
 // fires the event on every entity with the given scriptname, with the caller as the activator
 static void fireScriptEvent(gentity_t *ent, const char *name) {
   char event[MAX_QPATH];
-  char param[MAX_QPATH];
+  char param[MAX_STRING_TOKENS];
   trap_Argv(2, event, sizeof(event));
   Q_strlwr(event);
   trap_Argv(3, param, sizeof(param)); // empty if not given
@@ -1185,7 +1185,7 @@ static void runScriptEvent(gentity_t *ent) {
     return;
   }
 
-  char name[MAX_QPATH];
+  char name[MAX_STRING_TOKENS];
   trap_Argv(1, name, sizeof(name));
 
   const gentity_t *target = G_Find(nullptr, FOFS(scriptName), name);
