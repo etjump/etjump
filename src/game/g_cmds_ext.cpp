@@ -731,6 +731,11 @@ static void Cmd_SpecLock_f(gentity_t *ent, unsigned int dwCommand, qboolean lock
     return;
   }
 
+  if (ClientIsFlooding(ent)) {
+    Printer::console(ent, "^1Spam Protection:^7 command %s ignored\n", lock ? "speclock" : "specunlock");
+    return;
+  }
+
   if (const int argc = trap_Argc(); argc < 2) {
     ETJump::setSpecLockForAll(ent, lock);
   } else {
