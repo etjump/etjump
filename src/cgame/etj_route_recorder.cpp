@@ -65,6 +65,10 @@ void RouteRecorder::start(std::string_view name, const RouteSystem::RecorderInpu
   recordMarker(input, RouteSystem::MarkerType::START);
   recordPoint(input);
   nextNodeTime = input.time + NODE_RECORD_STEP;
+
+  status.name      = name;
+  status.startTime = input.time;
+  status.segments++;
 }
 
 std::optional<RouteSystem::Route> RouteRecorder::stop(const RouteSystem::RecorderInput &input) {
@@ -77,6 +81,7 @@ std::optional<RouteSystem::Route> RouteRecorder::stop(const RouteSystem::Recorde
 
   recording    = false;
   nextNodeTime = 0;
+  status       = {};
 
   return std::move(currentRoute);
 }
@@ -86,6 +91,7 @@ void RouteRecorder::cancel() {
     recording    = false;
     nextNodeTime = 0;
     currentRoute = {};
+    status       = {};
   }
 }
 
@@ -128,14 +134,22 @@ void RouteRecorder::teleport(const RouteSystem::RecorderInput &source, const Rou
   recordMarker(destination, RouteSystem::MarkerType::TELEPORT_OUT);
   recordPoint(destination);
   nextNodeTime = destination.time + NODE_RECORD_STEP;
+
+  status.segments++;
+}
+
+const RouteRecorder::RecorderStatus &RouteRecorder::getStatus() const {
+  return status;
 }
 
 void RouteRecorder::recordPoint(const RouteSystem::RecorderInput &input) {
   currentSegment().points.push_back(makeNode<RouteSystem::Point>(input, getPointType(input)));
+  status.numPoints++;
 }
 
 void RouteRecorder::recordMarker(const RouteSystem::RecorderInput &input, RouteSystem::MarkerType type) {
   currentSegment().markers.push_back(makeNode<RouteSystem::Marker>(input, type));
+  status.numMarkers++;
 }
 
 RouteSystem::RouteSegment &RouteRecorder::currentSegment() {

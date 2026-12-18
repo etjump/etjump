@@ -68,6 +68,11 @@ menuDef {
         COMBO               (SETTINGS_COMBO_POS(14), "Jump marker color:", 0.2, SETTINGS_ITEM_H, "etj_routes_markerColorJump", COLOR_LIST, uiScript uiPreviousMenu MENU_NAME, "Sets color of a jump marker on a route\netj_routes_markerColorJump")
         COMBO               (SETTINGS_COMBO_POS(15), "Teleport marker color:", 0.2, SETTINGS_ITEM_H, "etj_routes_markerColorTeleport", COLOR_LIST, uiScript uiPreviousMenu MENU_NAME, "Sets color of a teleport marker on a route\netj_routes_markerColorTeleport")
         COMBO_BIT           (SETTINGS_COMBO_POS(16), "Auto record mode:", 0.2, SETTINGS_ITEM_H, "etj_routes_autoRecordMode", cvarFloatlist { "On load" 1 "On respawn" 2 }, none, "Automatically (re)start route recording on the specified events\nRoutes are not automatically saved, you must execute\n'route_stoprecord' manually to save the route\netj_routes_autoRecordMode")
+        MULTI               (SETTINGS_ITEM_POS(17), "Draw recording status:", 0.2, SETTINGS_ITEM_H, "etj_routes_drawRecordingStatus", cvarFloatlist { "No" 0 "Simple" 1 "Detailed" 2 }, "Draw route recording status\netj_routes_drawRecordingStatus")
+        CVARFLOATLABEL      (SETTINGS_ITEM_POS(18), "etj_routes_recordingStatusX", 0.2, ITEM_ALIGN_RIGHT, $evalfloat(SLIDER_LABEL_X), SETTINGS_ITEM_H)
+        SLIDER              (SETTINGS_ITEM_POS(18), "Recording status X:", 0.2, SETTINGS_ITEM_H, etj_routes_recordingStatusX 2 0 640 10, "Sets the X position of route recording status line\netj_routes_recordingStatusX")
+        CVARFLOATLABEL      (SETTINGS_ITEM_POS(19), "etj_routes_recordingStatusY", 0.2, ITEM_ALIGN_RIGHT, $evalfloat(SLIDER_LABEL_X), SETTINGS_ITEM_H)
+        SLIDER              (SETTINGS_ITEM_POS(19), "Recording status Y:", 0.2, SETTINGS_ITEM_H, etj_routes_recordingStatusY 19 0 480 10, "Sets the Y position of route recording status line\netj_routes_recordingStatusY")
 
     LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)

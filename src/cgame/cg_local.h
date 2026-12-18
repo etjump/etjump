@@ -2594,6 +2594,9 @@ extern vmCvar_t etj_routes_markerColorEnd;
 extern vmCvar_t etj_routes_markerColorJump;
 extern vmCvar_t etj_routes_markerColorTeleport;
 extern vmCvar_t etj_routes_autoRecordMode;
+extern vmCvar_t etj_routes_drawRecordingStatus;
+extern vmCvar_t etj_routes_recordingStatusX;
+extern vmCvar_t etj_routes_recordingStatusY;
 
 extern vmCvar_t etj_playerOpacity;
 extern vmCvar_t etj_simplePlayersColor;

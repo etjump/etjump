@@ -51,6 +51,7 @@ public:
   ~RouteHandler();
 
   void runFrame();
+  void drawStatus() const;
 
 private:
   enum class RouteRenderMode {
@@ -61,6 +62,11 @@ private:
   enum class AutoRecordMode {
     LOAD    = 1 << 0,
     RESPAWN = 1 << 1,
+  };
+
+  enum class StatusStyle {
+    SIMPLE   = 1,
+    DETAILED = 2,
   };
 
   void startListeners();

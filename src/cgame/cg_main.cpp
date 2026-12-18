@@ -560,6 +560,9 @@ vmCvar_t etj_routes_markerColorEnd;
 vmCvar_t etj_routes_markerColorJump;
 vmCvar_t etj_routes_markerColorTeleport;
 vmCvar_t etj_routes_autoRecordMode;
+vmCvar_t etj_routes_drawRecordingStatus;
+vmCvar_t etj_routes_recordingStatusX;
+vmCvar_t etj_routes_recordingStatusY;
 
 vmCvar_t etj_enableTimeruns;
 
@@ -1197,6 +1200,9 @@ cvarTable_t cvarTable[] = {
   {&etj_routes_markerColorJump,        "etj_routes_markerColorJump",        "1.0 0.0 0.0 1.0",        CVAR_ARCHIVE             },
   {&etj_routes_markerColorTeleport,    "etj_routes_markerColorTeleport",    "1.0 1.0 0.0 1.0",        CVAR_ARCHIVE             },
   {&etj_routes_autoRecordMode,         "etj_routes_autoRecordMode",         "0",                      CVAR_ARCHIVE             },
+  {&etj_routes_drawRecordingStatus,    "etj_routes_drawRecordingStatus",    "1",                      CVAR_ARCHIVE             },
+  {&etj_routes_recordingStatusX,       "etj_routes_recordingStatusX",       "2",                      CVAR_ARCHIVE             },
+  {&etj_routes_recordingStatusY,       "etj_routes_recordingStatusY",       "19",                     CVAR_ARCHIVE             },
 
   {&etj_enableTimeruns,                "etj_enableTimeruns",                "1",                      CVAR_ARCHIVE             },
   {&etj_playerOpacity,                 "etj_playerOpacity",                 "1.0",                    CVAR_ARCHIVE             },

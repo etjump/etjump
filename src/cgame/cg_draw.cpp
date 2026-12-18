@@ -9,6 +9,7 @@
 #include "etj_cvar_parser.h"
 #include "etj_demo_compatibility.h"
 #include "etj_onscreen_text.h"
+#include "etj_route_handler.h"
 #include "etj_trace_utils.h"
 #include "etj_utilities.h"
 
@@ -4157,6 +4158,7 @@ static void CG_Draw2D() {
     }
 
     ETJump_DrawDrawables();
+    ETJump::cgame.visuals.routeHandler->drawStatus();
   }
 
   if (cg.showFireteamMenu) {
