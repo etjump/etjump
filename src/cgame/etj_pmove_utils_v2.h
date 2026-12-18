@@ -85,7 +85,11 @@ public:
   [[nodiscard]] bool check() const;
   void runFrame();
 
+  // based on 'cg.predictedPlayerState', interpolated in spec/demo playback
   [[nodiscard]] const State &getState() const;
+  // based on 'cg.snap->ps' if it holds every physics frame in spec/demo
+  // playback, otherwise same as 'getState', for HUDs that never lerp
+  [[nodiscard]] const State &getAccurateState() const;
 
   static PmoveSingleResult pmoveSingle(pmove_t &pm, pml_t &pml, const EnumBitset<PmoveDefaultInput> &defaultInput);
 
@@ -109,10 +113,12 @@ public:
 
   bool skipUpdate(int32_t &lastUpdateTime, std::optional<HUDLerpFlags> flag, const pmove_t &pm);
 
-  // 'cg.predictedPlayerState' is considered accurate if:
-  // - we are not following anyone
-  // - we are in demo playback (not following), and the snapshot cadence
-  //   matches 'pmove_msec', meaning demo was recorded at 'sv_fps/snaps 125'
+  // the playerstate is considered accurate if:
+  // - we are playing and not following anyone (predicted every frame)
+  // - we are following someone or in demo playback, and the snapshot cadence
+  //   matches 'pmove_msec' ('sv_fps/snaps 125'), in which case 'runFrame'
+  //   provides 'getAccurateState' from 'cg.snap->ps' instead of the
+  //   interpolated 'cg.predictedPlayerState'
   //
   // In any other scenario, we cannot fully trust it, because it has some form
   // of interpolation applied to it - most notably, velocity isn't snapped,
@@ -127,11 +133,12 @@ private:
   void setupCallbacks();
   void setPmoveStatus();
 
-  void updateState(float wishspeed, float accel);
+  static void runPmove(State &s, const playerState_t &ps);
+  static void updateState(State &s, float wishspeed, float accel);
 
-  void walkMove();
-  void airMove();
-  void accelerate(float wishspeed, float accel);
+  static void walkMove(State &s);
+  static void airMove(State &s);
+  static void accelerate(State &s, float wishspeed, float accel);
 
   static bool canProne(const pmove_t &pm);
   static void groundTraceMissed(pmove_t &pm, pml_t &pml);
@@ -143,10 +150,16 @@ private:
   // true if snapshots arrive at physics framerate ('sv_fps 125' & 'snaps 125')
   bool snapCadenceMatchesPmove();
 
-  State s{};
+  State ppsState{};
+  State snapState{};
+  bool useSnapState{};
+
+  // a single late or dropped snapshot shouldn't turn off HUDs that need
+  // accurate data, so cadence only mismatches after this many in a row
+  static constexpr int32_t SNAP_CADENCE_MAX_MISSES = 3;
 
   int32_t prevSnapTime{};
-  int32_t snapInterval{};
+  int32_t snapCadenceMisses = SNAP_CADENCE_MAX_MISSES;
 
   bool doPmove{};
   std::vector<const vmCvar_t *> hudCvars;
