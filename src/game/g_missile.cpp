@@ -1,3 +1,4 @@
+#include "etj_hideme_shared.h"
 #include "etj_printer.h"
 #include "etj_trace_utils.h"
 #include "g_local.h"
@@ -218,6 +219,7 @@ void G_MissileImpact(gentity_t *ent, trace_t *trace, int impactDamage) {
   temp->s.eventParm      = param;
   temp->s.weapon         = ent->s.weapon;
   temp->s.clientNum      = ent->r.ownerNum;
+  ETJump::HideMe::copyCreator(temp->s, ent->s);
 
   if (ent->s.weapon == WP_MORTAR_SET) {
     temp->s.legsAnim  = ent->s.legsAnim; // need this one as well
@@ -421,6 +423,7 @@ void G_ExplodeMissile(gentity_t *ent) {
       gentity_t *tent      = G_TempEntity(ent->r.currentOrigin, EV_SHAKE);
       tent->s.onFireStart  = ent->splashDamage * 4;
       tent->r.svFlags     |= SVF_BROADCAST;
+      ETJump::HideMe::copyCreator(tent->s, ent->s);
 
       // map entities have no clientNum, so send -1 instead
       if (!ent->parent || !ent->parent->client) {
@@ -603,6 +606,7 @@ void G_RunMissile(gentity_t *ent) {
         tent->s.clientNum  = ent->r.ownerNum;
         tent->r.svFlags   |= SVF_BROADCAST;
         tent->s.density    = 1; // angular
+        ETJump::HideMe::copyCreator(tent->s, ent->s);
 
         G_FreeEntity(ent);
         return;
@@ -616,6 +620,7 @@ void G_RunMissile(gentity_t *ent) {
           tent->s.clientNum  = ent->r.ownerNum;
           tent->r.svFlags   |= SVF_BROADCAST;
           tent->s.density    = 0; // direct
+          ETJump::HideMe::copyCreator(tent->s, ent->s);
 
           G_FreeEntity(ent);
           return;
@@ -676,6 +681,7 @@ void G_RunMissile(gentity_t *ent) {
         tent               = G_TempEntity(impactpos, EV_MORTAR_IMPACT);
         tent->s.clientNum  = ent->r.ownerNum;
         tent->r.svFlags   |= SVF_BROADCAST;
+        ETJump::HideMe::copyCreator(tent->s, ent->s);
 
         ent->count2     = 2;
         ent->s.legsAnim = 1;
@@ -736,6 +742,7 @@ void G_RunMissile(gentity_t *ent) {
       gentity_t *tent      = G_TempEntity(ent->r.currentOrigin, EV_SHAKE);
       tent->s.onFireStart  = ent->splashDamage * 4;
       tent->r.svFlags     |= SVF_BROADCAST;
+      ETJump::HideMe::copyCreator(tent->s, ent->s);
       return; // exploded
     }
   } else if (VectorLengthSquared(ent->s.pos.trDelta) != 0.0f) {
@@ -1772,6 +1779,7 @@ gentity_t *fire_grenade(gentity_t *self, const vec3_t start, const vec3_t dir, i
   // no self->client for shooter_grenade's
   if (self->client) {
     bolt->s.teamNum = self->client->sess.sessionTeam;
+    ETJump::HideMe::setCreator(bolt->s, self->s.number);
   }
 
   // JPW NERVE -- commented out bolt->damage and bolt->splashdamage,
@@ -1970,6 +1978,7 @@ gentity_t *fire_rocket(gentity_t *self, vec3_t start, vec3_t dir) {
 
   if (self->client) {
     bolt->s.teamNum = self->client->sess.sessionTeam;
+    ETJump::HideMe::setCreator(bolt->s, self->s.number);
   }
 
   return bolt;
