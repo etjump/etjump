@@ -35,6 +35,7 @@
 #include "../game/etj_filesystem.h"
 #include "../game/etj_json_utilities.h"
 #include "../game/etj_string_utilities.h"
+#include "../game/etj_time_utilities.h"
 
 namespace ETJump {
 namespace {
@@ -271,6 +272,33 @@ bool nameExists(const std::vector<RouteSystem::Route> &routes, const std::string
   return it != routes.cend();
 }
 
+bool backupUnreadableRouteFile(const std::string &file) {
+  const TimeUtils::Time tm = TimeUtils::getCurrentTime(true);
+  const std::string backup = StringUtils::format("%s.bak.%i-%02i-%02i_%02i-%02i-%02i", file, tm.date.year, tm.date.mon,
+                                                 tm.date.day, tm.clock.hours, tm.clock.min, tm.clock.sec);
+
+  if (!FileSystem::safeCopy(file, backup)) {
+    CG_Printf("^1ERROR: ^7failed to backup route file ^3'%s'^7, refusing to overwrite it\n"
+              "Your previous route recording was not saved!\n",
+              file.c_str());
+    return false;
+  }
+
+  CG_Printf("^3WARNING: ^7existing route file is not a valid JSON file!\n"
+            "A backup was saved to ^3'%s'\n",
+            backup.c_str());
+  return true;
+}
+
+bool routeFileIsValid(const std::string &file) {
+  if (!FileSystem::exists(file)) {
+    return true;
+  }
+
+  Json::Value root;
+  return readJsonFile(file, root);
+}
+
 std::vector<RouteSystem::Route> readRouteFile(const std::string &file, const RouteSystem::Source source,
                                               const size_t maxRoutes) {
   std::vector<RouteSystem::Route> routes;
@@ -455,6 +483,13 @@ bool RouteIO::saveRoutes(const std::string &mapName, const std::vector<RouteSyst
 
   const std::string file = routeFilePath(RouteSystem::ROUTE_DIR_LOCAL, mapName);
   std::string errors;
+
+  // do not let the user nuke their own route file, if it is not a valid JSON file
+  if (!routeFileIsValid(file)) {
+    if (!backupUnreadableRouteFile(file)) {
+      return false;
+    }
+  }
 
   if (!JsonUtils::writeFile(file, root, &errors)) {
     CG_Printf("^1ERROR: ^7failed to save routes to ^3'%s'^7: %s\n", file.c_str(), errors.c_str());
