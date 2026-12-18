@@ -1397,11 +1397,36 @@ qboolean G_ScriptAction_Wait(gentity_t *ent, const char *params) {
   return (ent->scriptStatus.scriptStackChangeTime + duration < level.time) ? qtrue : qfalse;
 }
 
+namespace ETJump {
+// 'trigger self run 1' fires the 'trigger run 1' block if 'ent' has one,
+// otherwise only the first word, as unquoted names always worked
+static const char *resolveTriggerName(const gentity_t *ent, const char *firstWord, const char *allWords) {
+  if (!Q_stricmp(firstWord, allWords)) {
+    return firstWord;
+  }
+
+  const int triggerEvent = G_Script_EventForString("trigger");
+
+  for (int i = 0; i < ent->numScriptEvents; i++) {
+    const g_script_event_t &event = ent->scriptEvents[i];
+
+    if (event.eventNum == triggerEvent && event.params && !Q_stricmp(event.params, allWords)) {
+      return allWords;
+    }
+  }
+
+  return firstWord;
+}
+} // namespace ETJump
+
 /*
 =================
 G_ScriptAction_Trigger
 
   syntax: trigger <aiName/scriptName> <trigger>
+
+  <trigger> can be several words, 'trigger self run 1' fires 'trigger run 1'
+  if it exists, otherwise 'trigger run'
 
   Calls the specified trigger for the given ai character or script entity
 =================
@@ -1409,7 +1434,7 @@ G_ScriptAction_Trigger
 qboolean G_ScriptAction_Trigger(gentity_t *ent, const char *params) {
   gentity_t *trent;
   const char *pString, *token;
-  char name[MAX_QPATH], trigger[MAX_QPATH];
+  char name[MAX_QPATH], trigger[MAX_QPATH], allWords[MAX_STRING_CHARS];
   int oldId, i;
   qboolean terminate, found;
 
@@ -1431,10 +1456,16 @@ qboolean G_ScriptAction_Trigger(gentity_t *ent, const char *params) {
             params);
   }
 
+  Q_strncpyz(allWords, trigger, sizeof(allWords));
+
+  for (token = COM_ParseExt(&pString, qfalse); token[0]; token = COM_ParseExt(&pString, qfalse)) {
+    Q_strcat(allWords, sizeof(allWords), va(" %s", token));
+  }
+
   if (!Q_stricmp(name, "self")) {
     trent = ent;
     oldId = trent->scriptStatus.scriptId;
-    G_Script_ScriptEvent(trent, "trigger", trigger);
+    G_Script_ScriptEvent(trent, "trigger", ETJump::resolveTriggerName(trent, trigger, allWords));
     // if the script changed, return false so we don't muck with
     // it's variables
     return ((trent != ent) || (oldId == trent->scriptStatus.scriptId)) ? qtrue : qfalse;
@@ -1456,7 +1487,7 @@ qboolean G_ScriptAction_Trigger(gentity_t *ent, const char *params) {
       found = qtrue;
       if (!(trent->r.svFlags & SVF_BOT)) {
         oldId = trent->scriptStatus.scriptId;
-        G_Script_ScriptEvent(trent, "trigger", trigger);
+        G_Script_ScriptEvent(trent, "trigger", ETJump::resolveTriggerName(trent, trigger, allWords));
         // if the script changed, return false
         // so we don't muck with it's variables
         if ((trent == ent) && (oldId != trent->scriptStatus.scriptId)) {
@@ -1476,7 +1507,7 @@ qboolean G_ScriptAction_Trigger(gentity_t *ent, const char *params) {
       if (level.clients[i].pers.connected != CON_CONNECTED) {
         continue;
       }
-      G_Script_ScriptEvent(&g_entities[i], "trigger", trigger);
+      G_Script_ScriptEvent(&g_entities[i], "trigger", ETJump::resolveTriggerName(&g_entities[i], trigger, allWords));
     }
     return qtrue; // always true, as players aren't always there
   } else if (!Q_stricmp(name, "activator")) {
@@ -1490,7 +1521,7 @@ qboolean G_ScriptAction_Trigger(gentity_t *ent, const char *params) {
       found = qtrue;
       if (!(trent->r.svFlags & SVF_BOT)) {
         oldId = trent->scriptStatus.scriptId;
-        G_Script_ScriptEvent(trent, "trigger", trigger);
+        G_Script_ScriptEvent(trent, "trigger", ETJump::resolveTriggerName(trent, trigger, allWords));
         // if the script changed, return false
         // so we don't muck with it's variables
         if ((trent == ent) && (oldId != trent->scriptStatus.scriptId)) {
