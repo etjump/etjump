@@ -6,6 +6,8 @@
 // Tab Size:		4 (real tabs)
 //===========================================================================
 
+#include <functional>
+
 #include "etj_entity_utilities.h"
 #include "etj_func_static_client.h"
 #include "etj_printer.h"
@@ -1395,11 +1397,36 @@ qboolean G_ScriptAction_Wait(gentity_t *ent, const char *params) {
   return (ent->scriptStatus.scriptStackChangeTime + duration < level.time) ? qtrue : qfalse;
 }
 
+namespace ETJump {
+// 'trigger self run 1' fires the 'trigger run 1' block if 'ent' has one,
+// otherwise only the first word, as unquoted names always worked
+static const char *resolveTriggerName(const gentity_t *ent, const char *firstWord, const char *allWords) {
+  if (!Q_stricmp(firstWord, allWords)) {
+    return firstWord;
+  }
+
+  const int triggerEvent = G_Script_EventForString("trigger");
+
+  for (int i = 0; i < ent->numScriptEvents; i++) {
+    const g_script_event_t &event = ent->scriptEvents[i];
+
+    if (event.eventNum == triggerEvent && event.params && !Q_stricmp(event.params, allWords)) {
+      return allWords;
+    }
+  }
+
+  return firstWord;
+}
+} // namespace ETJump
+
 /*
 =================
 G_ScriptAction_Trigger
 
   syntax: trigger <aiName/scriptName> <trigger>
+
+  <trigger> can be several words, 'trigger self run 1' fires 'trigger run 1'
+  if it exists, otherwise 'trigger run'
 
   Calls the specified trigger for the given ai character or script entity
 =================
@@ -1407,7 +1434,7 @@ G_ScriptAction_Trigger
 qboolean G_ScriptAction_Trigger(gentity_t *ent, const char *params) {
   gentity_t *trent;
   const char *pString, *token;
-  char name[MAX_QPATH], trigger[MAX_QPATH];
+  char name[MAX_QPATH], trigger[MAX_QPATH], allWords[MAX_STRING_CHARS];
   int oldId, i;
   qboolean terminate, found;
 
@@ -1429,10 +1456,16 @@ qboolean G_ScriptAction_Trigger(gentity_t *ent, const char *params) {
             params);
   }
 
+  Q_strncpyz(allWords, trigger, sizeof(allWords));
+
+  for (token = COM_ParseExt(&pString, qfalse); token[0]; token = COM_ParseExt(&pString, qfalse)) {
+    Q_strcat(allWords, sizeof(allWords), va(" %s", token));
+  }
+
   if (!Q_stricmp(name, "self")) {
     trent = ent;
     oldId = trent->scriptStatus.scriptId;
-    G_Script_ScriptEvent(trent, "trigger", trigger);
+    G_Script_ScriptEvent(trent, "trigger", ETJump::resolveTriggerName(trent, trigger, allWords));
     // if the script changed, return false so we don't muck with
     // it's variables
     return ((trent != ent) || (oldId == trent->scriptStatus.scriptId)) ? qtrue : qfalse;
@@ -1454,7 +1487,7 @@ qboolean G_ScriptAction_Trigger(gentity_t *ent, const char *params) {
       found = qtrue;
       if (!(trent->r.svFlags & SVF_BOT)) {
         oldId = trent->scriptStatus.scriptId;
-        G_Script_ScriptEvent(trent, "trigger", trigger);
+        G_Script_ScriptEvent(trent, "trigger", ETJump::resolveTriggerName(trent, trigger, allWords));
         // if the script changed, return false
         // so we don't muck with it's variables
         if ((trent == ent) && (oldId != trent->scriptStatus.scriptId)) {
@@ -1474,7 +1507,7 @@ qboolean G_ScriptAction_Trigger(gentity_t *ent, const char *params) {
       if (level.clients[i].pers.connected != CON_CONNECTED) {
         continue;
       }
-      G_Script_ScriptEvent(&g_entities[i], "trigger", trigger);
+      G_Script_ScriptEvent(&g_entities[i], "trigger", ETJump::resolveTriggerName(&g_entities[i], trigger, allWords));
     }
     return qtrue; // always true, as players aren't always there
   } else if (!Q_stricmp(name, "activator")) {
@@ -1488,7 +1521,7 @@ qboolean G_ScriptAction_Trigger(gentity_t *ent, const char *params) {
       found = qtrue;
       if (!(trent->r.svFlags & SVF_BOT)) {
         oldId = trent->scriptStatus.scriptId;
-        G_Script_ScriptEvent(trent, "trigger", trigger);
+        G_Script_ScriptEvent(trent, "trigger", ETJump::resolveTriggerName(trent, trigger, allWords));
         // if the script changed, return false
         // so we don't muck with it's variables
         if ((trent == ent) && (oldId != trent->scriptStatus.scriptId)) {
@@ -1510,6 +1543,46 @@ qboolean G_ScriptAction_Trigger(gentity_t *ent, const char *params) {
   G_Printf("G_Scripting: trigger has unknown name: %s\n", name);
   return qtrue; // shutup the compiler
 }
+
+namespace ETJump {
+struct TriggerCondition {
+  const char *name;
+  std::function<bool(int, int)> isMet;
+};
+
+static const TriggerCondition TRIGGER_CONDITIONS[] = {
+  {"trigger_if_equal",        std::equal_to<>()    },
+  {"trigger_if_not_equal",    std::not_equal_to<>()},
+  {"trigger_if_less_than",    std::less<>()        },
+  {"trigger_if_greater_than", std::greater<>()     },
+};
+
+// returns nullptr if 'command' is not a 'trigger_if_*' condition
+static const TriggerCondition *findTriggerCondition(const char *command) {
+  for (const auto &condition : TRIGGER_CONDITIONS) {
+    if (!Q_stricmp(command, condition.name)) {
+      return &condition;
+    }
+  }
+
+  return nullptr;
+}
+
+// shared 'trigger_if_*' handling for accum, globalaccum and cvar
+// 'triggerParams' is the rest of the line: <target> <trigger>
+static qboolean triggerIfConditionMet(gentity_t *ent, const TriggerCondition &condition, const int value,
+                                      const char *operand, const char *triggerParams) {
+  if (!operand[0]) {
+    G_Error("G_Scripting: %s requires a parameter\n", condition.name);
+  }
+
+  if (!condition.isMet(value, Q_atoi(operand))) {
+    return qtrue;
+  }
+
+  return G_ScriptAction_Trigger(ent, triggerParams);
+}
+} // namespace ETJump
 
 /*
 ================
@@ -2062,6 +2135,9 @@ G_ScriptAction_Accum
 
 // Gordon: added (12/06/02)
     accum <n> trigger_if_equal <m> <s> <t>
+    accum <n> trigger_if_not_equal <m> <s> <t>
+    accum <n> trigger_if_less_than <m> <s> <t>
+    accum <n> trigger_if_greater_than <m> <s> <t>
 
 // Gordon: added (12/06/02)
     accum <n> wait_while_equal <m>
@@ -2070,9 +2146,8 @@ G_ScriptAction_Accum
 
 qboolean G_ScriptAction_Accum(gentity_t *ent, const char *params) {
   const char *pString, *token;
-  char lastToken[MAX_QPATH], name[MAX_QPATH];
+  char lastToken[MAX_QPATH];
   int bufferIndex;
-  qboolean terminate, found;
 
   pString = params;
 
@@ -2184,59 +2259,8 @@ qboolean G_ScriptAction_Accum(gentity_t *ent, const char *params) {
     }
 
     ent->scriptAccumBuffer[bufferIndex] = rand() % randomValue;
-  } else if (!Q_stricmp(lastToken, "trigger_if_equal")) {
-    if (!token[0]) {
-      G_Error("Scripting: accum %s requires a parameter\n", lastToken);
-    }
-
-    if (ent->scriptAccumBuffer[bufferIndex] == Q_atoi(token)) {
-      gentity_t *trent;
-      int oldId;
-
-      token = COM_ParseExt(&pString, qfalse);
-      Q_strncpyz(lastToken, token, sizeof(lastToken));
-
-      if (!*lastToken) {
-        G_Error("G_Scripting: trigger must have a name and an identifier: %s\n", params);
-      }
-
-      token = COM_ParseExt(&pString, qfalse);
-      Q_strncpyz(name, token, sizeof(name));
-
-      if (!*name) {
-        G_Error("G_Scripting: trigger must have a name and an identifier: %s\n", params);
-      }
-
-      terminate = qfalse;
-      found     = qfalse;
-      // for all entities/bots with this scriptName
-      trent = G_Find(nullptr, FOFS(scriptName), lastToken);
-
-      while (trent) {
-        found = qtrue;
-        oldId = trent->scriptStatus.scriptId;
-        G_Script_ScriptEvent(trent, "trigger", name);
-
-        // if the script changed, return false,
-        // so we don't muck with its variables
-        if ((trent == ent) && (oldId != trent->scriptStatus.scriptId)) {
-          terminate = qtrue;
-        }
-
-        trent = G_Find(trent, FOFS(scriptName), lastToken);
-      }
-
-      if (terminate) {
-        return qfalse;
-      }
-
-      if (found) {
-        return qtrue;
-      }
-
-      G_Printf("G_Scripting: trigger has unknown name: %s\n", name);
-      return qtrue;
-    }
+  } else if (const auto *condition = ETJump::findTriggerCondition(lastToken)) {
+    return ETJump::triggerIfConditionMet(ent, *condition, ent->scriptAccumBuffer[bufferIndex], token, pString);
   } else if (!Q_stricmp(lastToken, "wait_while_equal")) {
     if (!token[0]) {
       G_Error("Scripting: accum %s requires a parameter\n", lastToken);
@@ -2275,6 +2299,9 @@ G_ScriptAction_GlobalAccum
 
 // Gordon: added (12/06/02)
     globalAccum <n> trigger_if_equal <m> <s> <t>
+    globalAccum <n> trigger_if_not_equal <m> <s> <t>
+    globalAccum <n> trigger_if_less_than <m> <s> <t>
+    globalAccum <n> trigger_if_greater_than <m> <s> <t>
 
 // Gordon: added (12/06/02)
     globalAccum <n> wait_while_equal <m>
@@ -2282,9 +2309,8 @@ G_ScriptAction_GlobalAccum
 */
 qboolean G_ScriptAction_GlobalAccum(gentity_t *ent, const char *params) {
   const char *pString, *token;
-  char lastToken[MAX_QPATH], name[MAX_QPATH];
+  char lastToken[MAX_QPATH];
   int bufferIndex;
-  qboolean terminate, found;
 
   pString = params;
 
@@ -2395,58 +2421,8 @@ qboolean G_ScriptAction_GlobalAccum(gentity_t *ent, const char *params) {
     }
 
     level.globalAccumBuffer[bufferIndex] = rand() % randomValue;
-  } else if (!Q_stricmp(lastToken, "trigger_if_equal")) {
-    if (!token[0]) {
-      G_Error("Scripting: accum %s requires a parameter\n", lastToken);
-    }
-
-    if (level.globalAccumBuffer[bufferIndex] == Q_atoi(token)) {
-      gentity_t *trent;
-      int oldId;
-
-      token = COM_ParseExt(&pString, qfalse);
-      Q_strncpyz(lastToken, token, sizeof(lastToken));
-
-      if (!*lastToken) {
-        G_Error("G_Scripting: trigger must have a name and an identifier: %s\n", params);
-      }
-
-      token = COM_ParseExt(&pString, qfalse);
-      Q_strncpyz(name, token, sizeof(name));
-
-      if (!*name) {
-        G_Error("G_Scripting: trigger must have a name and an identifier: %s\n", params);
-      }
-
-      terminate = qfalse;
-      found     = qfalse;
-      // for all entities/bots with this scriptName
-      trent = G_Find(nullptr, FOFS(scriptName), lastToken);
-      while (trent) {
-        found = qtrue;
-        oldId = trent->scriptStatus.scriptId;
-        G_Script_ScriptEvent(trent, "trigger", name);
-
-        // if the script changed, return false,
-        // so we don't muck with its variables
-        if ((trent == ent) && (oldId != trent->scriptStatus.scriptId)) {
-          terminate = qtrue;
-        }
-
-        trent = G_Find(trent, FOFS(scriptName), lastToken);
-      }
-      //
-      if (terminate) {
-        return qfalse;
-      }
-
-      if (found) {
-        return qtrue;
-      }
-
-      G_Printf("G_Scripting: trigger has unknown name: %s\n", name);
-      return qtrue;
-    }
+  } else if (const auto *condition = ETJump::findTriggerCondition(lastToken)) {
+    return ETJump::triggerIfConditionMet(ent, *condition, level.globalAccumBuffer[bufferIndex], token, pString);
   } else if (!Q_stricmp(lastToken, "wait_while_equal")) {
     if (!token[0]) {
       G_Error("Scripting: accum %s requires a parameter\n", lastToken);
@@ -3923,9 +3899,8 @@ G_ScriptAction_Cvar
 */
 qboolean G_ScriptAction_Cvar(gentity_t *ent, const char *params) {
   const char *pString, *token;
-  char lastToken[MAX_QPATH], name[MAX_QPATH], cvarName[MAX_QPATH];
+  char lastToken[MAX_QPATH], cvarName[MAX_QPATH];
   int cvarValue;
-  qboolean terminate, found;
 
   pString = params;
 
@@ -4009,52 +3984,8 @@ qboolean G_ScriptAction_Cvar(gentity_t *ent, const char *params) {
       // abort the current script
       ent->scriptStatus.scriptStackHead = ent->scriptEvents[ent->scriptStatus.scriptEventIndex].stack.numItems;
     }
-  } else if (!Q_stricmp(lastToken, "trigger_if_equal")) {
-    if (!token[0]) {
-      G_Error("G_Scripting: cvar %s requires a parameter\n", lastToken);
-    }
-    if (cvarValue == Q_atoi(token)) {
-      gentity_t *trent;
-      int oldId;
-
-      token = COM_ParseExt(&pString, qfalse);
-      Q_strncpyz(lastToken, token, sizeof(lastToken));
-      if (!*lastToken) {
-        G_Error("G_Scripting: trigger must have a name and an identifier: %s\n", params);
-      }
-
-      token = COM_ParseExt(&pString, qfalse);
-      Q_strncpyz(name, token, sizeof(name));
-      if (!*name) {
-        G_Error("G_Scripting: trigger must have a name and an identifier: %s\n", params);
-      }
-
-      terminate = qfalse;
-      found     = qfalse;
-      // for all entities/bots with this scriptName
-      trent = nullptr;
-
-      for (trent = G_Find(trent, FOFS(scriptName), lastToken); trent;
-           trent = G_Find(trent, FOFS(scriptName), lastToken)) {
-        found = qtrue;
-        oldId = trent->scriptStatus.scriptId;
-        G_Script_ScriptEvent(trent, "trigger", name);
-        // if the script changed, return false,
-        // so we don't muck with its variables
-        if ((trent == ent) && (oldId != trent->scriptStatus.scriptId)) {
-          terminate = qtrue;
-        }
-      }
-      //
-      if (terminate) {
-        return qfalse;
-      }
-      if (found) {
-        return qtrue;
-      }
-      G_Printf("G_Scripting: trigger has unknown name: %s\n", name);
-      return qtrue;
-    }
+  } else if (const auto *condition = ETJump::findTriggerCondition(lastToken)) {
+    return ETJump::triggerIfConditionMet(ent, *condition, cvarValue, token, pString);
   } else if (!Q_stricmp(lastToken, "wait_while_equal")) {
     if (!token[0]) {
       G_Error("G_Scripting: cvar %s requires a parameter\n", lastToken);
