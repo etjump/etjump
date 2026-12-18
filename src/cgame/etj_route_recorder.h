@@ -31,6 +31,14 @@
 namespace ETJump {
 class RouteRecorder {
 public:
+  struct RecorderStatus {
+    std::string name;
+    int32_t startTime;
+    int32_t numPoints;
+    int32_t numMarkers;
+    int32_t segments;
+  };
+
   RouteRecorder()  = default;
   ~RouteRecorder() = default;
 
@@ -43,6 +51,8 @@ public:
   // terminates the current segment at the teleport source and starts a new
   // segment at the destination, adding a teleport marker to both ends
   void teleport(const RouteSystem::RecorderInput &source, const RouteSystem::RecorderInput &destination);
+
+  [[nodiscard]] const RecorderStatus &getStatus() const;
 
   [[nodiscard]] bool isRecording() const;
   // true if timeout between points has passed
@@ -57,6 +67,7 @@ private:
 
   bool recording{};
   int32_t nextNodeTime{};
+  RecorderStatus status{};
 
   RouteSystem::Route currentRoute{};
 };

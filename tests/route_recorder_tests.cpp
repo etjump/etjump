@@ -80,6 +80,84 @@ TEST_F(RouteRecorderTests, StartAndStop_RecordsRouteWithMarkersAndPoints) {
   EXPECT_FALSE(recorder.stop(end).has_value());
 }
 
+TEST_F(RouteRecorderTests, Status_TracksRecordingProgress) {
+  RouteRecorder recorder;
+
+  const auto &initial = recorder.getStatus();
+  EXPECT_TRUE(initial.name.empty());
+  EXPECT_EQ(initial.startTime, 0);
+  EXPECT_EQ(initial.numPoints, 0);
+  EXPECT_EQ(initial.numMarkers, 0);
+  EXPECT_EQ(initial.segments, 0);
+
+  recorder.start("status_route", makeInput(1000, 0, 0, 0));
+
+  const auto &started = recorder.getStatus();
+  EXPECT_EQ(started.name, "status_route");
+  EXPECT_EQ(started.startTime, 1000);
+  EXPECT_EQ(started.numPoints, 1);
+  EXPECT_EQ(started.numMarkers, 1);
+  EXPECT_EQ(started.segments, 1);
+
+  recorder.jump(makeInput(1020, 1, 0, 0));
+
+  const auto &afterJump = recorder.getStatus();
+  EXPECT_EQ(afterJump.numPoints, 2);
+  EXPECT_EQ(afterJump.numMarkers, 2);
+  EXPECT_EQ(afterJump.segments, 1);
+
+  recorder.point(makeInput(1070, 2, 0, 0));
+
+  const auto &afterPoint = recorder.getStatus();
+  EXPECT_EQ(afterPoint.numPoints, 3);
+  EXPECT_EQ(afterPoint.numMarkers, 2);
+  EXPECT_EQ(afterPoint.segments, 1);
+
+  recorder.teleport(makeInput(1150, 3, 0, 0), makeInput(1200, 10, 0, 0));
+
+  const auto &afterTeleport = recorder.getStatus();
+  EXPECT_EQ(afterTeleport.numPoints, 5);
+  EXPECT_EQ(afterTeleport.numMarkers, 4);
+  EXPECT_EQ(afterTeleport.segments, 2);
+
+  ASSERT_TRUE(recorder.stop(makeInput(1300, 11, 0, 0)).has_value());
+
+  const auto &afterStop = recorder.getStatus();
+  EXPECT_TRUE(afterStop.name.empty());
+  EXPECT_EQ(afterStop.startTime, 0);
+  EXPECT_EQ(afterStop.numPoints, 0);
+  EXPECT_EQ(afterStop.numMarkers, 0);
+  EXPECT_EQ(afterStop.segments, 0);
+}
+
+TEST_F(RouteRecorderTests, Status_ResetsOnCancelAndNewRecording) {
+  RouteRecorder recorder;
+
+  recorder.start("cancelled", makeInput(1000, 0, 0, 0));
+  recorder.jump(makeInput(1010, 1, 0, 0));
+
+  ASSERT_EQ(recorder.getStatus().numPoints, 2);
+  ASSERT_EQ(recorder.getStatus().numMarkers, 2);
+
+  recorder.cancel();
+
+  const auto &cancelled = recorder.getStatus();
+  EXPECT_TRUE(cancelled.name.empty());
+  EXPECT_EQ(cancelled.startTime, 0);
+  EXPECT_EQ(cancelled.numPoints, 0);
+  EXPECT_EQ(cancelled.numMarkers, 0);
+  EXPECT_EQ(cancelled.segments, 0);
+
+  recorder.start("fresh", makeInput(2000, 0, 0, 0));
+
+  const auto &fresh = recorder.getStatus();
+  EXPECT_EQ(fresh.name, "fresh");
+  EXPECT_EQ(fresh.startTime, 2000);
+  EXPECT_EQ(fresh.numPoints, 1);
+  EXPECT_EQ(fresh.numMarkers, 1);
+  EXPECT_EQ(fresh.segments, 1);
+}
+
 TEST_F(RouteRecorderTests, Cancel_DiscardsCurrentRecording) {
   RouteRecorder recorder;
   const auto input = makeInput(1000, 1, 2, 3);

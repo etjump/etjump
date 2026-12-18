@@ -41,6 +41,7 @@
 #include "../game/etj_container_utilities.h"
 #include "../game/etj_entity_utilities_shared.h"
 #include "../game/etj_string_utilities.h"
+#include "../game/etj_time_utilities.h"
 
 namespace ETJump {
 namespace {
@@ -237,6 +238,32 @@ void RouteHandler::checkAutoRecord(const AutoRecordMode event) {
   if (restart) {
     recorder->cancel();
     record({});
+  }
+}
+
+void RouteHandler::drawStatus() const {
+  if (!recorder->isRecording() || !etj_routes_drawRecordingStatus.integer) {
+    return;
+  }
+
+  static constexpr float TEXT_SIZE = 0.2f;
+
+  const auto &status = recorder->getStatus();
+
+  const float x = ETJump_AdjustPosition(std::clamp(etj_routes_recordingStatusX.value, 0.0f, 640.0f));
+  const float y = std::clamp(etj_routes_recordingStatusY.value, 0.0f, static_cast<float>(SCREEN_HEIGHT));
+
+  std::string line1 = StringUtils::format("RECORDING route %s", status.name);
+  CG_Text_Paint_Ext(x, y, TEXT_SIZE, TEXT_SIZE, colorWhite, line1, 0, 0, ITEM_TEXTSTYLE_SHADOWED,
+                    &cgs.media.limboFont2);
+
+  if (static_cast<StatusStyle>(etj_routes_drawRecordingStatus.integer) == StatusStyle::DETAILED) {
+    const auto elapsed = TimeUtils::toClock(cg.time - status.startTime, false);
+    std::string line2  = StringUtils::format("Elapsed: %02i:%02i Points: %i Markers: %i Segments: %i", elapsed.min,
+                                             elapsed.sec, status.numPoints, status.numMarkers, status.segments);
+
+    CG_Text_Paint_Ext(x, y + 10, TEXT_SIZE, TEXT_SIZE, colorWhite, line2, 0, 0, ITEM_TEXTSTYLE_SHADOWED,
+                      &cgs.media.limboFont2);
   }
 }
 
