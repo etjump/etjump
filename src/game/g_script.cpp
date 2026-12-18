@@ -126,6 +126,7 @@ qboolean deleteAction(gentity_t *ent, const char *params);
 
 qboolean useTarget(gentity_t *ent, const char *params);
 qboolean wmAnnouncePrivate(gentity_t *ent, const char *params);
+qboolean printMessage(gentity_t *ent, const char *params);
 qboolean tracker(gentity_t *ent, const char *params);
 qboolean changeSkin(gentity_t *ent, const char *params);
 qboolean editEntity(gentity_t *ent, const char *params);
@@ -245,6 +246,7 @@ g_script_stack_action_t gScriptActions[] = {
 
   {"usetarget",                      ETJump::ScriptActions::useTarget            },
   {"wm_announce_private",            ETJump::ScriptActions::wmAnnouncePrivate    },
+  {"printmessage",                   ETJump::ScriptActions::printMessage         },
   {"tracker",                        ETJump::ScriptActions::tracker              },
   {"changeskin",                     ETJump::ScriptActions::changeSkin           },
   {"editentity",                     ETJump::ScriptActions::editEntity           },
