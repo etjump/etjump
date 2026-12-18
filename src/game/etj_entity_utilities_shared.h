@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include "bg_public.h"
 #include "q_shared.h"
 
 namespace ETJump {
@@ -44,5 +45,7 @@ public:
   static void setPortalBBox(vec3_t mins, vec3_t maxs, const vec3_t angles, float scale);
 
   static bool funcStaticClientIsHidden(const entityState_t *es, int32_t clientNum);
+
+  static PlayerStance getPlayerStance(const playerState_t &ps);
 };
 } // namespace ETJump

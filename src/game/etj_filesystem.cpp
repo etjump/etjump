@@ -25,6 +25,7 @@
 #include "../game/etj_filesystem.h"
 
 #include <algorithm>
+#include <filesystem>
 
 #include "../game/etj_file.h"
 #include "../game/etj_string_utilities.h"
@@ -66,6 +67,23 @@ bool FileSystem::remove(const std::string &file) {
 bool FileSystem::exists(const std::string &file) {
   const int length = trap_FS_FOpenFile(file.c_str(), nullptr, FS_READ);
   return length > File::FILE_NOT_FOUND;
+}
+
+bool FileSystem::isLocalFile(const std::string &file) {
+  const std::string path = Path::getPath(file);
+
+  if (path.empty()) {
+    return false;
+  }
+
+  // std::filesystem will not find the file, if it's loaded to the VFS from inside a pk3
+  try {
+    return std::filesystem::exists(path);
+  } catch (std::bad_alloc &) {
+    return false;
+  } catch (std::filesystem::filesystem_error &) {
+    return false;
+  }
 }
 
 bool FileSystem::safeCopy(const std::string &src, const std::string &dst) {

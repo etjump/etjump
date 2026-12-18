@@ -8,10 +8,11 @@
 #include "etj_cgaz_data.h"
 #include "etj_chs_data.h"
 #include "etj_event_loop.h"
+#include "etj_onscreen_text.h"
 #include "etj_pmove_utils_v2.h"
+#include "etj_route_handler.h"
 #include "etj_snaphud_data.h"
 #include "etj_trace_utils.h"
-#include "etj_trickjump_lines.h"
 #include "etj_upmove_meter_data.h"
 #include "etj_utilities.h"
 
@@ -1978,6 +1979,8 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
     return;
   }
 
+  ETJump::OnScreenTextRenderer::reset();
+
   CG_PB_ClearPolyBuffers();
 
   CG_UpdatePMLists();
@@ -2116,7 +2119,7 @@ void CG_DrawActiveFrame(int serverTime, stereoFrame_t stereoView, qboolean demoP
 
       DEBUGTIME
 
-      ETJump::cgame.visuals.trickjumpLines->runFrame();
+      ETJump::cgame.visuals.routeHandler->runFrame();
 
       DEBUGTIME
     }

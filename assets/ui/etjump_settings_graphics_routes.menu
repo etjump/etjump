@@ -1,0 +1,84 @@
+#include "ui/menudef.h"
+#include "ui/menudef_ext.h"
+#include "ui/menumacros.h"
+#include "ui/menumacros_ext.h"
+
+#define MENU_NAME "etjump_settings_graphics_routes"
+#define GROUP_NAME "group_etjump_settings_graphics"
+
+#define NUM_SUBMENUS 4
+#define SIDEBAR_BTN_Y (SIDEBAR_Y + (SIDEBAR_H * 0.5) - (((NUM_SUBMENUS * SIDEBAR_BTN_H) + (MAIN_ELEMENT_MARGIN * (NUM_SUBMENUS - 1))) * 0.5))
+
+menuDef {
+    name MENU_NAME
+    visible 0
+    fullscreen 0
+    rect WINDOW_X WINDOW_Y WINDOW_WIDTH WINDOW_HEIGHT
+    style WINDOW_STYLE_FILLED
+    centered
+
+    onOpen {
+        conditionalscript uiCheckBackground 2
+            ( BACKGROUND_ON )
+            ( BACKGROUND_OFF )
+    }
+
+    onESC {
+        SETTINGS_EXIT
+    }
+
+    WINDOW("ETJUMP SETTINGS", 90)
+
+    MAINBUTTON          (1, "GENERAL", close MENU_NAME; open etjump_settings_general_gameplay)
+    MAINBUTTON_ACTIVE   (2, "GRAPHICS", close MENU_NAME; open MENU_NAME)
+    MAINBUTTON          (3, "BASIC HUD", close MENU_NAME; open etjump_settings_hud1_crosshair)
+    MAINBUTTON          (4, "ADV HUD", close MENU_NAME; open etjump_settings_hud2_cgaz)
+    MAINBUTTON          (5, "AUDIO", close MENU_NAME; open etjump_settings_audio)
+    MAINBUTTON          (6, "TIMERUNS", close MENU_NAME; open etjump_settings_timeruns_runtimer)
+    MAINBUTTON          (7, "DEMOS", close MENU_NAME; open etjump_settings_demos_autodemo)
+
+    WINDOW_BLANK(SIDEBAR_X, SIDEBAR_Y, SIDEBAR_W, SIDEBAR_H)
+
+    SIDEBUTTON          (1, "VISUALS", close MENU_NAME; open etjump_settings_graphics_visuals)
+    SIDEBUTTON          (2, "PLAYERS", close MENU_NAME; open etjump_settings_graphics_players)
+    SIDEBUTTON          (3, "GUN", close MENU_NAME; open etjump_settings_graphics_gun)
+    SIDEBUTTON_ACTIVE   (4, "ROUTES", close MENU_NAME; open MENU_NAME)
+
+
+
+    SUBWINDOW(SETTINGS_SUBW_X, SETTINGS_SUBW_Y, SETTINGS_SUBW_W, SETTINGS_SUBW_H, "ROUTES")
+
+        COMBO_BIT           (SETTINGS_COMBO_POS(1), "Draw routes:", 0.2, SETTINGS_ITEM_H, "etj_drawRoutes", cvarFloatlist { "Bundled" 1 "Local" 2 }, none, "Draw trickjump routes\netj_drawRoutes")
+        YESNO               (SETTINGS_ITEM_POS(2), "Draw route lines:", 0.2, SETTINGS_ITEM_H, "etj_routes_drawLine", "Draw lines on trickjump routes\netj_routes_drawLine")
+        YESNO               (SETTINGS_ITEM_POS(3), "Draw route markers:", 0.2, SETTINGS_ITEM_H, "etj_routes_drawMarkers", "Draw start, end, jump and teleport markers on trickjump routes\netj_routes_drawMarkers")
+        CVARINTLABEL        (SETTINGS_ITEM_POS(4), "etj_routes_drawDistance", 0.2, ITEM_ALIGN_RIGHT, $evalfloat(SLIDER_LABEL_X), SETTINGS_ITEM_H)
+        SLIDER              (SETTINGS_ITEM_POS(4), "Route draw distance:", 0.2, SETTINGS_ITEM_H, etj_routes_drawDistance 1536 256 8192 256, "How close a route should be for it to draw\netj_routes_drawDistance")
+        CVARFLOATLABEL      (SETTINGS_ITEM_POS(5), "etj_routes_lineThickness", 0.2, ITEM_ALIGN_RIGHT, $evalfloat(SLIDER_LABEL_X), SETTINGS_ITEM_H)
+        SLIDER              (SETTINGS_ITEM_POS(5), "Route line thickness:", 0.2, SETTINGS_ITEM_H, etj_routes_lineThickness 4 1 32 1, "Thickness of the lines on trickjump routes\netj_routes_lineThickness")
+        CVARFLOATLABEL      (SETTINGS_ITEM_POS(6), "etj_routes_markerSize", 0.2, ITEM_ALIGN_RIGHT, $evalfloat(SLIDER_LABEL_X), SETTINGS_ITEM_H)
+        SLIDER              (SETTINGS_ITEM_POS(6), "Route marker size:", 0.2, SETTINGS_ITEM_H, etj_routes_markerSize 16 8 64 1, "Size of the markers on trickjump routes\netj_routes_markerSize")
+        COMBO_BIT           (SETTINGS_COMBO_POS(7), "Draw marker labels:", 0.2, SETTINGS_ITEM_H, "etj_routes_markerDrawLabels", cvarFloatlist { "Route start" 1 "Route end" 2 "Jump speeds" 4 "Teleports" 8 }, none, "Draw label texts on trickjump route markers\netj_routes_markerDrawLabels")
+        COMBO               (SETTINGS_COMBO_POS(8), "Line color in air:", 0.2, SETTINGS_ITEM_H, "etj_routes_lineColorAir", COLOR_LIST, uiScript uiPreviousMenu MENU_NAME, "Sets color of route segments that are in air\netj_routes_lineColorAir")
+        COMBO               (SETTINGS_COMBO_POS(9), "Line color on ground:", 0.2, SETTINGS_ITEM_H, "etj_routes_lineColorGround", COLOR_LIST, uiScript uiPreviousMenu MENU_NAME, "Sets color of route segments that are on ground\netj_routes_lineColorGround")
+        YESNO               (SETTINGS_ITEM_POS(10), "Speed-based line color:", 0.2, SETTINGS_ITEM_H, "etj_routes_lineColorFromSpeed", "Color the route segments based on player speed\netj_routes_lineColorFromSpeed")
+        CVARFLOATLABEL      (SETTINGS_ITEM_POS(11), "etj_routes_lineAlpha", 0.2, ITEM_ALIGN_RIGHT, $evalfloat(SLIDER_LABEL_X), SETTINGS_ITEM_H)
+        SLIDER              (SETTINGS_ITEM_POS(11), "Route line alpha:", 0.2, SETTINGS_ITEM_H, etj_routes_lineAlpha 1.0 0.0 1.0 0.05, "Sets the alpha of the lines on trickjump routes\netj_routes_lineAlpha")
+        COMBO               (SETTINGS_COMBO_POS(12), "Start marker color:", 0.2, SETTINGS_ITEM_H, "etj_routes_markerColorStart", COLOR_LIST, uiScript uiPreviousMenu MENU_NAME, "Sets color of the route start marker\netj_routes_markerColorStart")
+        COMBO               (SETTINGS_COMBO_POS(13), "End marker color:", 0.2, SETTINGS_ITEM_H, "etj_routes_markerColorEnd", COLOR_LIST, uiScript uiPreviousMenu MENU_NAME, "Sets color of the route end marker\netj_routes_markerColorEnd")
+        COMBO               (SETTINGS_COMBO_POS(14), "Jump marker color:", 0.2, SETTINGS_ITEM_H, "etj_routes_markerColorJump", COLOR_LIST, uiScript uiPreviousMenu MENU_NAME, "Sets color of a jump marker on a route\netj_routes_markerColorJump")
+        COMBO               (SETTINGS_COMBO_POS(15), "Teleport marker color:", 0.2, SETTINGS_ITEM_H, "etj_routes_markerColorTeleport", COLOR_LIST, uiScript uiPreviousMenu MENU_NAME, "Sets color of a teleport marker on a route\netj_routes_markerColorTeleport")
+        COMBO_BIT           (SETTINGS_COMBO_POS(16), "Auto record mode:", 0.2, SETTINGS_ITEM_H, "etj_routes_autoRecordMode", cvarFloatlist { "On load" 1 "On respawn" 2 }, none, "Automatically (re)start route recording on the specified events\nRoutes are not automatically saved, you must execute\n'route_stoprecord' manually to save the route\netj_routes_autoRecordMode")
+        MULTI               (SETTINGS_ITEM_POS(17), "Draw recording status:", 0.2, SETTINGS_ITEM_H, "etj_routes_drawRecordingStatus", cvarFloatlist { "No" 0 "Simple" 1 "Detailed" 2 }, "Draw route recording status\netj_routes_drawRecordingStatus")
+        CVARFLOATLABEL      (SETTINGS_ITEM_POS(18), "etj_routes_recordingStatusX", 0.2, ITEM_ALIGN_RIGHT, $evalfloat(SLIDER_LABEL_X), SETTINGS_ITEM_H)
+        SLIDER              (SETTINGS_ITEM_POS(18), "Recording status X:", 0.2, SETTINGS_ITEM_H, etj_routes_recordingStatusX 2 0 640 10, "Sets the X position of route recording status line\netj_routes_recordingStatusX")
+        CVARFLOATLABEL      (SETTINGS_ITEM_POS(19), "etj_routes_recordingStatusY", 0.2, ITEM_ALIGN_RIGHT, $evalfloat(SLIDER_LABEL_X), SETTINGS_ITEM_H)
+        SLIDER              (SETTINGS_ITEM_POS(19), "Recording status Y:", 0.2, SETTINGS_ITEM_H, etj_routes_recordingStatusY 19 0 480 10, "Sets the Y position of route recording status line\netj_routes_recordingStatusY")
+
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
+    LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
+
+#ifndef FUI
+    LOWERBUTTON(3, "TOGGLE BACKGROUND", conditionalscript uiToggleBackground 2 ( BACKGROUND_OFF ) ( BACKGROUND_ON ) )
+#endif
+
+}

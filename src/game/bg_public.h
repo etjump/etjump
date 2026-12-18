@@ -2909,9 +2909,11 @@ enum class ViewlockState {
 };
 
 enum class PlayerStance {
-  Stand  = 0,
-  Crouch = 1,
-  Prone  = 2,
+  STAND  = 0,
+  CROUCH = 1,
+  PRONE  = 2,
+
+  NUM_PLAYER_STANCES = 3,
 };
 
 enum class FuncStaticClientAnimType {

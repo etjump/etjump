@@ -103,12 +103,12 @@ struct UI {
 
 class LeavesRemapper;
 class PlayerBBox;
-class TrickjumpLines;
+class RouteHandler;
 
 struct Visuals {
   std::unique_ptr<LeavesRemapper> leavesRemapper;
   std::unique_ptr<PlayerBBox> playerBBox;
-  std::unique_ptr<TrickjumpLines> trickjumpLines;
+  std::unique_ptr<RouteHandler> routeHandler;
 };
 
 class CHSData;
@@ -132,6 +132,25 @@ class TimerunView;
 struct HUD {
   std::vector<std::unique_ptr<IRenderable>> renderables;
   std::unique_ptr<TimerunView> timerunView;
+};
+
+// sane cap, can be safely increased if required
+inline constexpr size_t MAX_ONSCREEN_TEXTS = 256;
+
+struct OnScreenText {
+  std::string text;
+  vec3_t origin{};
+  vec4_t color{1.0f, 1.0f, 1.0f, 1.0f};
+  float x{};
+  float y{};
+  float width{};
+  float height{};
+  float scale{};
+  // used to fade labels in and out when they become (un)occluded
+  float occlusionAlpha{1.0f};
+  bool fade{true};
+  // true if the label was added this frame, unrefreshed labels fade out
+  bool refreshed{};
 };
 
 struct CGameContext {
@@ -166,5 +185,8 @@ struct CGameContext {
   // slimmed down version, to save some memory - maybe explore in the future
   playerState_t displayPlayerState;
   bool displayStateValid{};
+
+  std::array<OnScreenText, MAX_ONSCREEN_TEXTS> onScreenTexts;
+  size_t numOnScreenTexts{};
 };
 } // namespace ETJump
