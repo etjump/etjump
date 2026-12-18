@@ -785,7 +785,8 @@ typedef struct {
   int lastTeamSwitch;
 
   qboolean specLocked;
-  int specInvitedClients[MAX_CLIENTS / (sizeof(int) * 8)];
+  // clients whose access is the opposite of specLocked
+  std::array<int, MAX_CLIENTS / (sizeof(int) * 8)> specLockExceptions;
   // Fireteam save limit
   int saveLimitFt;
   // Global map savelimit

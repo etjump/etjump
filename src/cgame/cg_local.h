@@ -580,6 +580,8 @@ typedef struct clientInfo_s {
   int weaponState_last;
   int hideMe;
   qboolean specLocked;
+  // clients whose access is the opposite of specLocked
+  std::array<int, MAX_CLIENTS / (sizeof(int) * 8)> specLockExceptions;
   qboolean timerunActive;
   bool snaphud;
   bool clientIsInactive;

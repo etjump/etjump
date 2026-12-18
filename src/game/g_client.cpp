@@ -1552,20 +1552,26 @@ bool UpdateClientConfigString(const gentity_t &gent) {
   // value, but let's not display such silliness
   gent.client->pers.maxFPS = std::clamp(gent.client->pers.maxFPS, 0, 1000);
 
+  // left out when empty to keep the configstring short
+  const auto &exceptions = gent.client->sess.specLockExceptions;
+  const std::string specLockExceptions =
+    exceptions[0] || exceptions[1] ? StringUtils::format("\\sx\\%i %i", exceptions[0], exceptions[1]) : "";
+
   // send over a subset of the userinfo keys so other clients can
   // print scoreboards, display models, and play custom sounds
   auto newcs =
     va("n\\%s\\t\\%i\\c\\%i\\r\\%i\\m\\%s\\s\\%s\\dn\\%s\\dr\\%i\\w\\%"
        "i\\lw\\%i\\sw\\%i\\mu\\%i\\pm\\%i\\fps\\%i\\cgaz\\%i\\h\\%"
        "i\\sl\\%"
-       "i\\tr\\%i\\vs\\%i\\i\\%i",
+       "i\\tr\\%i\\vs\\%i\\i\\%i%s",
        gent.client->pers.netname, gent.client->sess.sessionTeam, gent.client->sess.playerType, gent.client->sess.rank,
        medalStr, skillStr, gent.client->disguiseNetname, gent.client->disguiseRank, gent.client->sess.playerWeapon,
        gent.client->sess.latchPlayerWeapon, gent.client->sess.latchPlayerWeapon2, gent.client->sess.muted ? 1 : 0,
        gent.client->pers.pmoveFixed ? 1 : 0, gent.client->pers.maxFPS,
        gent.client->pers.cgaz > 0 ? gent.client->pers.cgaz : 0,
        gent.client->pers.hideMe > 0 ? gent.client->pers.hideMe : 0, gent.client->sess.specLocked ? 1 : 0,
-       gent.client->sess.timerunActive ? 1 : 0, gent.client->pers.snaphud ? 1 : 0, gent.client->sess.inactive ? 1 : 0);
+       gent.client->sess.timerunActive ? 1 : 0, gent.client->pers.snaphud ? 1 : 0, gent.client->sess.inactive ? 1 : 0,
+       specLockExceptions.c_str());
 
   trap_GetConfigstring(CS_PLAYERS + ClientNum(&gent), oldcs, sizeof(oldcs));
 
@@ -2472,8 +2478,11 @@ void ClientDisconnect(int clientNum) {
     if (flag->client->ps.pm_flags & PMF_LIMBO && flag->client->sess.spectatorClient == clientNum) {
       Cmd_FollowCycle_f(flag, 1);
     }
-    // invalidate our specinvites
-    COM_BitClear(flag->client->sess.specInvitedClients, clientNum);
+    // the next client in this slot shouldn't inherit our speclock exceptions
+    if (COM_BitCheck(flag->client->sess.specLockExceptions.data(), clientNum)) {
+      COM_BitClear(flag->client->sess.specLockExceptions.data(), clientNum);
+      ETJump::UpdateClientConfigString(*flag);
+    }
   }
 
   if (g_landminetimeout.integer) {

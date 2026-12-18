@@ -1686,10 +1686,12 @@ void G_UpdateCvars(void) {
               gentity_t *ent = g_entities + level.sortedClients[i];
 
               if (ent->client->sess.specLocked) {
-                ent->client->sess.specLocked = qfalse;
                 Printer::popup(ClientNum(ent), "You are no longer locked from spectators.");
-                ETJump::UpdateClientConfigString(*ent);
               }
+
+              ent->client->sess.specLocked = qfalse;
+              ent->client->sess.specLockExceptions.fill(0);
+              ETJump::UpdateClientConfigString(*ent);
             }
           }
         } else if (cv->vmCvar == &g_mapScriptDir) {
