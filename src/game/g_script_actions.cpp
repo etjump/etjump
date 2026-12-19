@@ -2754,51 +2754,15 @@ qboolean G_ScriptAction_AIScriptName(gentity_t *ent, const char *params) {
 
 /*
 ===================
-G_ScriptAction_AxisRespawntime
+G_ScriptAction_Respawntime
 
   syntax: wm_axis_respawntime <seconds>
+          wm_allied_respawntime <seconds>
+
+  no-op, but maps still use these and unknown actions are fatal
 ===================
 */
-qboolean G_ScriptAction_AxisRespawntime(gentity_t *ent, const char *params) {
-  const char *token;
-
-  token = COM_Parse(&params);
-  if (!token[0]) {
-    G_Error("G_ScriptAction_AxisRespawntime: time parameter "
-            "required\n");
-  }
-
-  if (g_userAxisRespawnTime.integer) {
-    trap_Cvar_Set("g_redlimbotime", va("%i", g_userAxisRespawnTime.integer * 1000));
-  } else {
-    trap_Cvar_Set("g_redlimbotime", va("%s000", token));
-  }
-
-  return qtrue;
-}
-
-/*
-===================
-G_ScriptAction_AlliedRespawntime
-
-  syntax: wm_allied_respawntime <seconds>
-===================
-*/
-qboolean G_ScriptAction_AlliedRespawntime(gentity_t *ent, const char *params) {
-  const char *token;
-
-  token = COM_Parse(&params);
-  if (!token[0]) {
-    G_Error("G_ScriptAction_AlliedRespawntime: time parameter "
-            "required\n");
-  }
-
-  if (g_userAlliedRespawnTime.integer) {
-    trap_Cvar_Set("g_bluelimbotime", va("%i", g_userAlliedRespawnTime.integer * 1000));
-  } else {
-    trap_Cvar_Set("g_bluelimbotime", va("%s000", token));
-  }
-
+qboolean G_ScriptAction_Respawntime(gentity_t *ent, const char *params) {
   return qtrue;
 }
 

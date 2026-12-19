@@ -108,8 +108,6 @@ vmCvar_t g_warmup;
 
 // NERVE - SMF
 vmCvar_t g_userTimeLimit;
-vmCvar_t g_userAlliedRespawnTime;
-vmCvar_t g_userAxisRespawnTime;
 vmCvar_t g_gamestate;
 vmCvar_t g_swapteams;
 // -NERVE - SMF
@@ -139,9 +137,6 @@ vmCvar_t g_developer;
 
 vmCvar_t g_userAim;
 
-// JPW NERVE multiplayer reinforcement times
-vmCvar_t g_redlimbotime;
-vmCvar_t g_bluelimbotime;
 // charge times for character class special weapons
 vmCvar_t g_medicChargeTime;
 vmCvar_t g_engineerChargeTime;
@@ -311,8 +306,6 @@ cvarTable_t gameCvarTable[] = {
   {&g_gametype, "g_gametype", "2", CVAR_SERVERINFO | CVAR_LATCH, 0, qfalse},
 
   // JPW NERVE multiplayer stuffs
-  {&g_redlimbotime, "g_redlimbotime", "30000", CVAR_SERVERINFO | CVAR_LATCH, 0, qfalse},
-  {&g_bluelimbotime, "g_bluelimbotime", "30000", CVAR_SERVERINFO | CVAR_LATCH, 0, qfalse},
   {&g_medicChargeTime, "g_medicChargeTime", "1", CVAR_LATCH, 0, qfalse, qtrue},
   {&g_engineerChargeTime, "g_engineerChargeTime", "1", CVAR_LATCH, 0, qfalse, qtrue},
   {&g_LTChargeTime, "g_LTChargeTime", "1", CVAR_LATCH, 0, qfalse, qtrue},
@@ -336,8 +329,6 @@ cvarTable_t gameCvarTable[] = {
   {&g_gamestate, "gamestate", "-1", CVAR_WOLFINFO | CVAR_ROM, 0, qfalse},
 
   {&g_userTimeLimit, "g_userTimeLimit", "0", 0, 0, qfalse, qtrue},
-  {&g_userAlliedRespawnTime, "g_userAlliedRespawnTime", "0", 0, 0, qfalse, qtrue},
-  {&g_userAxisRespawnTime, "g_userAxisRespawnTime", "0", 0, 0, qfalse, qtrue},
 
   {&g_swapteams, "g_swapteams", "0", CVAR_ROM, 0, qfalse, qtrue},
   // -NERVE - SMF

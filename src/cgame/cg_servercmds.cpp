@@ -119,11 +119,6 @@ void CG_ParseServerinfo(void) {
   // prolly should parse all CS_SERVERINFO keys automagically, but I
   // don't want to break anything that might be improperly set for wolf
   // SP, so I'm just parsing MP relevant stuff here
-  trap_Cvar_Set("g_redlimbotime", Info_ValueForKey(info, "g_redlimbotime"));
-  cg_redlimbotime.integer = Q_atoi(Info_ValueForKey(info, "g_redlimbotime"));
-  trap_Cvar_Set("g_bluelimbotime", Info_ValueForKey(info, "g_bluelimbotime"));
-  cg_bluelimbotime.integer = Q_atoi(Info_ValueForKey(info, "g_bluelimbotime"));
-
   cg_ghostPlayers.integer = Q_atoi(Info_ValueForKey(info, "g_ghostPlayers"));
 
   etj_spectatorVote.integer = Q_atoi(Info_ValueForKey(info, "g_spectatorVote"));
@@ -454,33 +449,6 @@ void CG_ParseServerVersionInfo(const char *pszVersionInfo) {
   cgs.game_versioninfo = Q_atoi(pszVersionInfo);
 }
 
-// Parse reinforcement offsets
-void CG_ParseReinforcementTimes(const char *pszReinfSeedString) {
-  const char *tmp = pszReinfSeedString, *tmp2;
-  unsigned int i, j, dwOffset[TEAM_NUM_TEAMS];
-
-#define GETVAL(x, y)                      \
-  if ((tmp = strchr(tmp, ' ')) == NULL) { \
-    return;                               \
-  }                                       \
-  x = Q_atoi(++tmp) / y;
-
-  dwOffset[TEAM_ALLIES] = Q_atoi(pszReinfSeedString) >> REINF_BLUEDELT;
-  GETVAL(dwOffset[TEAM_AXIS], (1 << REINF_REDDELT));
-  tmp2 = tmp;
-
-  for (i = TEAM_AXIS; i <= TEAM_ALLIES; i++) {
-    tmp = tmp2;
-    for (j = 0; j < MAX_REINFSEEDS; j++) {
-      if (j == dwOffset[i]) {
-        GETVAL(cgs.aReinfOffset[i], aReinfSeeds[j]);
-        cgs.aReinfOffset[i] *= 1000;
-        break;
-      }
-    }
-  }
-}
-
 /*
 ================
 CG_SetConfigValues
@@ -503,7 +471,6 @@ void CG_SetConfigValues(void) {
 
   // OSP
   CG_ParseServerVersionInfo(CG_ConfigString(CS_VERSIONINFO));
-  CG_ParseReinforcementTimes(CG_ConfigString(CS_REINFSEEDS));
   // OSP
 }
 
@@ -642,8 +609,6 @@ static void CG_ConfigStringModified(void) {
   } else if (num == CS_VERSIONINFO) {
     CG_ParseServerVersionInfo(str); // OSP - set versioning info
                                     // for older demo playback
-  } else if (num == CS_REINFSEEDS) {
-    CG_ParseReinforcementTimes(str); // OSP - set reinforcement times for each team
   } else if (num == CS_LEVEL_START_TIME) {
     cgs.levelStartTime = Q_atoi(str);
   } else if (num == CS_INTERMISSION_START_TIME) {
