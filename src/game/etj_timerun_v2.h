@@ -163,6 +163,9 @@ private:
   // This will figure out which one is the most relevant for the user
   const Timerun::Season *getMostRelevantSeason();
 
+  // used by remove/restore record to clear any loaded checkpoints from runs that the commands may have targeted
+  void clearOverriddenCheckpoints(const std::vector<Timerun::Record> &records);
+
   static bool isDebugging(int clientNum);
 
   bool initialized{};

@@ -1493,6 +1493,8 @@ void TimerunV2::removeRecord(const Timerun::RemoveRecordParams &params) {
       consoleMsg += "^g------------------------------------------------------------\n";
       Printer::console(targetClientNum.value(), consoleMsg + details);
     }
+
+    clearOverriddenCheckpoints(r->removedRecords);
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
@@ -1602,19 +1604,16 @@ void TimerunV2::restoreRecord(const Timerun::RestoreRecordParams &params) {
       }
     }
 
-    // if we're restoring our own records, we're done here
-    if (isSelfRestore) {
-      return;
-    }
-
-    // otherwise notify the target about the restoration
-    if (targetClientNum.has_value()) {
+    // notify the target about the restoration if they are connected
+    if (!isSelfRestore && targetClientNum.has_value()) {
       Printer::chat(
         targetClientNum.value(),
         "^3restore-record: ^7an administrator has restored ^3%i ^7of your timerun records, see console for details",
         static_cast<int32_t>(r->result.restored.size()));
       Printer::console(targetClientNum.value(), consoleMsg);
     }
+
+    clearOverriddenCheckpoints(r->result.restored);
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
@@ -1934,25 +1933,38 @@ void TimerunV2::compareCheckpoints(const Timerun::CompareCheckpointsParams &para
 }
 
 namespace {
+constexpr int32_t CLEAR_CHECKPOINTS_RANK = -1;
+
 class LoadCheckpointsResult : public SynchronizationContext::ResultBase {
 public:
-  explicit LoadCheckpointsResult(std::string matchedRun, std::vector<int> checkpoints)
-    : matchedRun(std::move(matchedRun)), checkpoints(std::move(checkpoints)) {}
+  enum class Status {
+    LOADED,
+    CLEARED,
+    NOT_LOADED,
+  };
 
-  std::string matchedRun;
-  std::vector<int> checkpoints;
+  LoadCheckpointsResult(Status status, std::string message, std::optional<std::string> matchedRun = std::nullopt,
+                        std::optional<std::vector<int32_t>> checkpoints = std::nullopt)
+    : status(status), message(std::move(message)), matchedRun(std::move(matchedRun)),
+      checkpoints(std::move(checkpoints)) {}
+
+  Status status;
+  // user-facing reason when status is 'NOT_LOADED'
+  std::string message;
+  std::optional<std::string> matchedRun;
+  std::optional<std::vector<int32_t>> checkpoints;
 };
 } // namespace
 
 void TimerunV2::loadCheckpoints(int clientNum, const std::string &mapName, const std::string &runName, int rank) {
-  // FIXME: this is kinda wack, should just return the result in a format that the callback can
-  // parse and react accordingly, rather than lazily throwing when the error is just the user input
-  auto task = [this, clientNum, mapName, runName, rank]() {
+  const std::string func = __func__;
+
+  auto task = [this, mapName, runName, rank]() {
     ensureInitialized();
 
     std::string matchedRun;
     const std::string sanitizedRunName = StringUtils::sanitize(runName, true);
-    std::string errMsg;
+    std::string message;
     int matchedCount       = 0;
     const auto matchedRuns = _repository->getRunsForName(mapName, runName, false, true);
     auto it                = std::find(matchedRuns.cbegin(), matchedRuns.cend(), runName);
@@ -1972,72 +1984,108 @@ void TimerunV2::loadCheckpoints(int clientNum, const std::string &mapName, const
     if (matchedCount > 1) {
       const int runsPerRow = 3;
       int runsOnCurrentRow = 0;
-      errMsg               = StringUtils::format("Multiple matches found for run ^3'%s'^7.\n", runName);
+      message              = StringUtils::format("Multiple runs match ^3'%s'^7. Did you mean one of these?\n", runName);
 
       for (const auto &matches : matchedRuns) {
         ++runsOnCurrentRow;
+
         if (runsOnCurrentRow > runsPerRow) {
           runsOnCurrentRow  = 1;
-          errMsg           += StringUtils::format("\n%-16s", StringUtils::sanitize(matches, false));
+          message          += StringUtils::format("\n%-16s", StringUtils::sanitize(matches, false));
         } else {
-          errMsg += StringUtils::format("%-16s", StringUtils::sanitize(matches, false));
+          message += StringUtils::format("%-16s", StringUtils::sanitize(matches, false));
         }
       }
-      throw std::runtime_error(errMsg);
+
+      return std::make_unique<LoadCheckpointsResult>(LoadCheckpointsResult::Status::NOT_LOADED, std::move(message));
     }
 
-    if (rank == -1) {
-      _players[clientNum]->overriddenCheckpoints = {};
-      // not really a runtime error but can't return here so bleh
-      throw std::runtime_error(StringUtils::format("^7Cleared loaded checkpoints for run ^3'%s'", matchedRun));
+    if (matchedRun.empty()) {
+      return std::make_unique<LoadCheckpointsResult>(
+        LoadCheckpointsResult::Status::NOT_LOADED,
+        StringUtils::format("No run found matching ^3'%s'^7 on map ^3'%s'^7. "
+                            "Use ^3'records' ^7command to list runs on this map.",
+                            runName, mapName));
+    }
+
+    if (rank == CLEAR_CHECKPOINTS_RANK) {
+      return std::make_unique<LoadCheckpointsResult>(LoadCheckpointsResult::Status::CLEARED, "", matchedRun);
     }
 
     const auto record = _repository->getRecord(mapName, matchedRun, rank);
 
     if (!record.has_value()) {
-      throw std::runtime_error(
-        StringUtils::format("^7Could not find a record on map ^3'%s' ^7for run ^3'%s' ^7for rank ^3'%d'", mapName,
-                            matchedRun.empty() ? runName : matchedRun, rank));
+      return std::make_unique<LoadCheckpointsResult>(
+        LoadCheckpointsResult::Status::NOT_LOADED,
+        StringUtils::format("No record found for rank ^3'%d'^7 on run ^3'%s'^7 on map ^3'%s'^7. "
+                            "Check ^3'records' ^7for available ranks.",
+                            rank, matchedRun, mapName));
     }
 
-    return std::make_unique<LoadCheckpointsResult>(matchedRun, record.value().checkpoints);
+    if (record.value().checkpoints.empty() || record.value().checkpoints[0] == TIMERUN_CHECKPOINT_NOT_SET) {
+      return std::make_unique<LoadCheckpointsResult>(
+        LoadCheckpointsResult::Status::NOT_LOADED,
+        StringUtils::format("The record at rank ^3'%i'^7 on run ^3'%s'^7 has no recorded checkpoints. "
+                            "Try loading checkpoints from a different rank.",
+                            rank, matchedRun));
+    }
+
+    return std::make_unique<LoadCheckpointsResult>(LoadCheckpointsResult::Status::LOADED, "", matchedRun,
+                                                   record.value().checkpoints);
   };
 
-  auto callback = [this, clientNum, rank](const auto r) {
-    const auto *const result = dynamic_cast<LoadCheckpointsResult *>(r.get());
+  auto callback = [this, clientNum, rank, func](const auto r) {
+    auto *const result = dynamic_cast<LoadCheckpointsResult *>(r.get());
 
-    if (!result) {
-      _logger->info("Unable to load checkpoints for client '%d': LoadCheckpointsResult is NULL", clientNum);
+    if (result == nullptr) {
+      _logger->error("%s: internal error: unexpected callback result type (expected LoadCheckpointsResult)", func);
       throw std::runtime_error(
-        "Loading checkpoints failed. If the problem persists after a map change, please report the bug at github.com/etjump/etjump");
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
     }
 
-    const auto &runName = result->matchedRun;
-
-    // bail out if no checkpoints are present
-    if (result->checkpoints[0] == TIMERUN_CHECKPOINT_NOT_SET) {
-      throw std::runtime_error(
-        StringUtils::format("^7No checkpoint times found for run ^3'%s'^7 from rank ^3'%d'^7 record.", runName, rank));
+    if (result->status == LoadCheckpointsResult::Status::NOT_LOADED) {
+      Printer::console(clientNum, result->message + "\n");
+      return;
     }
 
-    _players[clientNum]->overriddenCheckpoints[runName] = {};
+    // the client may have disconnected while the task was running
+    auto *const player = _players[clientNum].get();
 
-    auto checkpointsToCopy =
-      std::min(result->checkpoints.size(), _players[clientNum]->overriddenCheckpoints[runName].size());
+    if (!player) {
+      return;
+    }
 
-    std::copy_n(begin(result->checkpoints), checkpointsToCopy,
-                begin(_players[clientNum]->overriddenCheckpoints[runName]));
+    // if we are clearing or loading checkpoints, 'matchedRun' must always be valid
+    assert(result->matchedRun.has_value());
+    const auto &runName = result->matchedRun.value();
+
+    if (result->status == LoadCheckpointsResult::Status::CLEARED) {
+      player->overriddenCheckpoints.erase(result->matchedRun.value());
+      Printer::console(
+        clientNum, StringUtils::format("^7Cleared loaded checkpoints for run ^3'%s'^7.\n", result->matchedRun.value()));
+      return;
+    }
+
+    // if we are loading checkpoints, 'checkpoints' must always be valid
+    assert(result->checkpoints.has_value());
+    const auto &checkpoints = result->checkpoints.value();
+
+    player->overriddenCheckpoints[runName] = {};
+
+    auto checkpointsToCopy = std::min(checkpoints.size(), player->overriddenCheckpoints[runName].size());
+
+    std::copy_n(begin(checkpoints), checkpointsToCopy, begin(player->overriddenCheckpoints[runName]));
 
     Printer::console(clientNum, StringUtils::format(
                                   "^7Loaded checkpoints for run ^3'%s'^7 from rank ^3'%d'^7 record.\n", runName, rank));
 
-    if (_players[clientNum]->running) {
+    if (player->running) {
       Printer::console(clientNum, "^7You need to restart the run for the changes to take effect.\n");
     }
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
-    Printer::console(clientNum, e.what() + std::string("\n"));
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
