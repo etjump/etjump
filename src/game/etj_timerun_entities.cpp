@@ -42,7 +42,7 @@ void TimerunEntity::setTimerunIndex(gentity_t *self) {
   Q_strncpyz(self->runName, name, sizeof(self->runName));
 
   if (level.timerunNamesCount > MAX_TIMERUNS) {
-    G_Error("setTimerunIndex: Too many timeruns in the map (%d > %d)\n", level.timerunNamesCount, MAX_TIMERUNS);
+    G_Error("%s: Too many timeruns in the map (%d > %d)\n", __func__, level.timerunNamesCount, MAX_TIMERUNS);
     return;
   }
 

@@ -525,16 +525,16 @@ void TimerunV2::printSeasons(int clientNum) {
     const auto *const r = dynamic_cast<PrintSeasonsResult *>(result.get());
 
     if (r == nullptr) {
-      _logger->error("%s: failed to process results: PrintSeasonsResult is NULL", func);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to process results. This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected PrintSeasonsResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
     }
 
     Printer::console(clientNum, r->message);
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("%s\n", e.what()));
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -569,16 +569,17 @@ void TimerunV2::addSeason(const Timerun::AddSeasonParams &params) {
     const auto *const addSeasonResult = dynamic_cast<AddSeasonResult *>(result.get());
 
     if (addSeasonResult == nullptr) {
-      _logger->error("%s: failed to process results: AddSeasonResult is NULL", func);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to process results. This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected AddSeasonResult)", func);
+      throw std::runtime_error(StringUtils::format("%s: internal error: failed to process the task result. "
+                                                   "The season may still have been added. Please report this bug.",
+                                                   func));
     }
 
     Printer::console(clientNum, addSeasonResult->message + "\n");
   };
 
   auto error = [params](const std::runtime_error &e) {
-    Printer::console(params.clientNum, StringUtils::format("Unable to add season: %s\n", e.what()));
+    Printer::console(params.clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -613,16 +614,17 @@ void TimerunV2::editSeason(const Timerun::EditSeasonParams &params) {
     const auto *const editSeasonResult = dynamic_cast<EditSeasonResult *>(r.get());
 
     if (editSeasonResult == nullptr) {
-      _logger->error("%s: failed to process results: EditSeasonResult is NULL", func);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to process results. This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected EditSeasonResult)", func);
+      throw std::runtime_error(StringUtils::format("%s: internal error: failed to process the task result. "
+                                                   "The season may still have been edited. Please report this bug.",
+                                                   func));
     }
 
     Printer::console(clientNum, editSeasonResult->message + "\n");
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("Unable to edit season: %s\n", e.what()));
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -656,16 +658,17 @@ void TimerunV2::deleteSeason(int clientNum, const std::string &name) {
     const auto *const deleteSeasonResult = dynamic_cast<DeleteSeasonResult *>(result.get());
 
     if (deleteSeasonResult == nullptr) {
-      _logger->error("%s: failed to process results: DeleteSeasonResult is NULL", func);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to process results. This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected DeleteSeasonResult)", func);
+      throw std::runtime_error(StringUtils::format("%s: internal error: failed to process the task result. "
+                                                   "The season may still have been deleted. Please report this bug.",
+                                                   func));
     }
 
     Printer::console(clientNum, deleteSeasonResult->message + "\n");
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("Unable to delete season: %s\n", e.what()));
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -688,6 +691,7 @@ public:
 
 void TimerunV2::printRankings(const Timerun::PrintRankingsParams &params) {
   const int32_t clientNum = params.clientNum;
+  const std::string func  = __func__;
 
   auto task = [this, params]() {
     ensureInitialized();
@@ -700,13 +704,13 @@ void TimerunV2::printRankings(const Timerun::PrintRankingsParams &params) {
     return std::make_unique<PrintRankingsResult>(std::nullopt);
   };
 
-  auto callback = [this, params, clientNum](const auto r) {
+  auto callback = [this, params, clientNum, func](const auto r) {
     const auto *const result = dynamic_cast<PrintRankingsResult *>(r.get());
 
     if (!result) {
-      _logger->info("Unable to fetch timerun rankings for client '%d': PrintRankingsResult is NULL", clientNum);
-      throw std::runtime_error("Fetching rankings failed. If the problem persists after a map change, "
-                               "please report the bug at github.com/etjump/etjump");
+      _logger->error("%s: internal error: unexpected callback result type (expected PrintRankingsResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
     }
 
     std::string msg;
@@ -743,7 +747,7 @@ void TimerunV2::printRankings(const Timerun::PrintRankingsParams &params) {
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("Unable to print rankings: %s\n", e.what()));
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -767,6 +771,8 @@ public:
 } // namespace
 
 void TimerunV2::printRecords(const Timerun::PrintRecordsParams &params) {
+  const std::string func = __func__;
+
   auto task = [this, params]() {
     ensureInitialized();
 
@@ -775,14 +781,13 @@ void TimerunV2::printRecords(const Timerun::PrintRecordsParams &params) {
     return std::make_unique<PrintRecordsResult>(std::move(records), std::move(seasons));
   };
 
-  auto callback = [this, params](const auto p) {
+  auto callback = [this, params, func](const auto p) {
     const auto *const result = dynamic_cast<PrintRecordsResult *>(p.get());
 
     if (!result) {
-      _logger->info("printRecords: unable to load records for player '%d': PrintRecordsResult is NULL",
-                    params.clientNum);
-      throw std::runtime_error("printRecords: unable to load records. If the problem persists after a map change, "
-                               "please report the bug at github.com/etjump/etjump");
+      _logger->error("%s: internal error: unexpected callback result type (expected PrintRecordsResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
     }
 
     if (result->records.empty()) {
@@ -991,20 +996,21 @@ void TimerunV2::recordDetails(const Timerun::RecordDetailsParams &params) {
     const auto *const r = dynamic_cast<RecordDetailsResult *>(result.get());
 
     if (r == nullptr) {
-      _logger->error("%s: failed to fetch details for record(s) for player %i: RecordDetailsResult is NULL", func,
-                     params.clientNum);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to fetch details for record(s). This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected RecordDetailsResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
     }
 
     // 'records' is empty in this case too, but by checking 'seasons' first,
     // we can determine if the user provided incorrect season name
     if (r->seasons.empty()) {
-      throw std::runtime_error(StringUtils::format("No seasons found matching '%s^7'.", params.season));
+      throw std::runtime_error(StringUtils::format(
+        "No season found matching ^3'%s'^7. Use ^3'seasons' ^7command to list available seasons.", params.season));
     }
 
     if (r->records.empty()) {
-      throw std::runtime_error("No records found matching given parameters.");
+      throw std::runtime_error("No records found matching the given parameters.\n"
+                               "Ensure the map, run, season, and rank are valid and match an existing record.");
     }
 
     const auto seasonNameFromId = [this, &r, &func](const int32_t seasonId) -> const std::string & {
@@ -1015,9 +1021,10 @@ void TimerunV2::recordDetails(const Timerun::RecordDetailsParams &params) {
       }
 
       // this should never happen
-      _logger->error("%s: failed to find a name for season ID %i", func, seasonId);
-      throw std::runtime_error(
-        "Failed to find a valid season name. This is a bug, please report this to the developers.");
+      _logger->error("%s: internal error: season ID %i is missing from the loaded season list", func, seasonId);
+      throw std::runtime_error(StringUtils::format(
+        "%s: internal error: season ID %i is missing from the loaded season list. Please report this bug.", func,
+        seasonId));
     };
 
     std::string msg;
@@ -1074,8 +1081,8 @@ void TimerunV2::recordDetails(const Timerun::RecordDetailsParams &params) {
     Printer::console(params.clientNum, msg);
   };
 
-  auto error = [params, func](const std::runtime_error &e) {
-    Printer::console(params.clientNum, StringUtils::format("%s\n", e.what()));
+  auto error = [params](const std::runtime_error &e) {
+    Printer::console(params.clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -1131,14 +1138,14 @@ void TimerunV2::recordHistory(const Timerun::RecordHistoryParams &params) {
     const auto *const r = dynamic_cast<RecordHistoryResult *>(result.get());
 
     if (r == nullptr) {
-      _logger->error("%s: failed to fetch historical records for client %i: RecordHistoryResult is NULL", func,
-                     clientNum);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to fetch historical records. This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected RecordHistoryResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
     }
 
     if (r->seasons.empty()) {
-      Printer::console(clientNum, "^7No historical records found matching given parameters.\n");
+      Printer::console(clientNum, "^7No historical records found matching the given parameters. "
+                                  "Ensure the map, run, season, and user ID are valid.\n");
       return;
     }
 
@@ -1211,7 +1218,7 @@ void TimerunV2::recordHistory(const Timerun::RecordHistoryParams &params) {
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("%s\n", e.what()));
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -1251,14 +1258,14 @@ void TimerunV2::listRemovedRecords(const Timerun::ListRemovedRecordsParams &para
     const auto *const r = dynamic_cast<ListRemovedRecordsResult *>(result.get());
 
     if (r == nullptr) {
-      _logger->error("%s: failed to list removed records for client %i: ListRemovedRecordsResult is NULL", func,
-                     clientNum);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to list removed records. This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected ListRemovedRecordsResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
     }
 
     if (r->entries.empty()) {
-      Printer::console(clientNum, "^3list-removed-records: ^7no removed records found.\n");
+      Printer::console(clientNum,
+                       "^7No removed records found matching the given parameters. Check the filters and try again.\n");
       return;
     }
 
@@ -1345,7 +1352,7 @@ void TimerunV2::listRemovedRecords(const Timerun::ListRemovedRecordsParams &para
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("%s\n", e.what()));
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -1395,9 +1402,10 @@ void TimerunV2::removeRecord(const Timerun::RemoveRecordParams &params) {
     const auto *const r = dynamic_cast<RemoveRecordResult *>(result.get());
 
     if (r == nullptr) {
-      _logger->error("%s: failed to remove record for client %i: RemoveRecordResult is NULL", func, params.clientNum);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to remove record(s). This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected RemoveRecordResult)", func);
+      throw std::runtime_error(StringUtils::format("%s: internal error: failed to process the task result. "
+                                                   "The record may still have been removed. Please report this bug.",
+                                                   func));
     }
 
     // Update the loaded records for the player who's record was removed,
@@ -1488,7 +1496,7 @@ void TimerunV2::removeRecord(const Timerun::RemoveRecordParams &params) {
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("%s\n", e.what()));
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -1540,10 +1548,11 @@ void TimerunV2::restoreRecord(const Timerun::RestoreRecordParams &params) {
     const auto *const r = dynamic_cast<RestoreRecordResult *>(result.get());
 
     if (r == nullptr) {
-      _logger->error("%s: failed to restore removed record(s) for client %i: RestoreRecordResult is NULL", func,
-                     clientNum);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to restore removed record(s). This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected RestoreRecordResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. "
+                            "Records may still have been restored or swapped. Please report this bug.",
+                            func));
     }
 
     // any conflict will result in no changes to the database, so just print an error and exit
@@ -1609,7 +1618,7 @@ void TimerunV2::restoreRecord(const Timerun::RestoreRecordParams &params) {
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("%s\n", e.what()));
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -1649,9 +1658,9 @@ void TimerunV2::listCheckpoints(const Timerun::ListCheckpointsParams &params) {
     const auto *const r = dynamic_cast<ListCheckpointsResult *>(results.get());
 
     if (r == nullptr) {
-      _logger->error("%s: unable to list checkpoints for player %i: ListCheckpointsResult is NULL", clientNum);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to list checkpoints. This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected ListCheckpointsResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
     }
 
     // ensure we have at least some valid checkpoint times
@@ -1693,13 +1702,13 @@ void TimerunV2::listCheckpoints(const Timerun::ListCheckpointsParams &params) {
         Printer::console(clientNum,
                          "Malformed data received from the timerun database. "
                          "Please inform the server owner, more information is available in the server logs.\n");
-        _logger->error(StringUtils::format(
+        _logger->error(
           "Record on map %s, run %s by player %s with time %i contains invalid season ID '%i'. "
           "The database might have been manually modified, or is corrupted. "
           "If you have manually deleted a season on purpose from the database instead of using !delete-season command, "
           "please delete all records associated with the invalid season ID as well. "
           "If the database is intact and hasn't been modified by hand, please report this error to the developers.",
-          data.map, data.run, data.playerName, data.runTime, data.seasonID));
+          data.map, data.run, data.playerName, data.runTime, data.seasonID);
         continue;
       }
 
@@ -1737,7 +1746,7 @@ void TimerunV2::listCheckpoints(const Timerun::ListCheckpointsParams &params) {
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("%s\n", e.what()));
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -1782,18 +1791,18 @@ void TimerunV2::compareCheckpoints(const Timerun::CompareCheckpointsParams &para
     const auto *const r = dynamic_cast<CompareCheckpointsResult *>(results.get());
 
     if (r == nullptr) {
-      _logger->error("%s: unable to compare checkpoints for player %i: CompareCheckpointsResult is NULL", clientNum);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to compare checkpoints. This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected CompareCheckpointsResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
     }
 
     if (r->baseCheckpoints.empty()) {
-      Printer::console(clientNum, "No valid checkpoints to compare against.\n");
+      Printer::console(clientNum, "No valid checkpoint times found for the base record.\n");
       return;
     }
 
     if (r->cmpCheckpoints.empty()) {
-      Printer::console(clientNum, "No valid checkpoints found for comparison.\n");
+      Printer::console(clientNum, "No valid checkpoint times found for the comparison record.\n");
       return;
     }
 
@@ -1802,7 +1811,9 @@ void TimerunV2::compareCheckpoints(const Timerun::CompareCheckpointsParams &para
     const auto processedCheckpoints = getCheckpointsForComparison(r->baseCheckpoints, r->cmpCheckpoints);
 
     if (processedCheckpoints.empty()) {
-      Printer::console(clientNum, "None of the checkpoint times found are comparable.\n");
+      Printer::console(
+        clientNum,
+        "The selected records have no matching season, map, and run, so their checkpoint times cannot be compared.\n");
       return;
     }
 
@@ -1820,13 +1831,13 @@ void TimerunV2::compareCheckpoints(const Timerun::CompareCheckpointsParams &para
         Printer::console(clientNum,
                          "Malformed data received from the timerun database. "
                          "Please inform the server owner, more information is available in the server logs.\n");
-        _logger->error(StringUtils::format(
+        _logger->error(
           "Record on map %s, run %s by player %s with time %i contains invalid season ID '%i'. "
           "The database might have been manually modified, or is corrupted. "
           "If you have manually deleted a season on purpose from the database instead of using !delete-season command, "
           "please delete all records associated with the invalid season ID as well. "
           "If the database is intact and hasn't been modified by hand, please report this error to the developers.",
-          base.map, base.run, base.playerName, base.runTime, base.seasonID));
+          base.map, base.run, base.playerName, base.runTime, base.seasonID);
         continue;
       }
 
@@ -1916,7 +1927,7 @@ void TimerunV2::compareCheckpoints(const Timerun::CompareCheckpointsParams &para
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("%s\n", e.what()));
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -2069,14 +2080,13 @@ void TimerunV2::printBestSegments(const Timerun::BestSegmentsParams &params) {
     const auto *const r = dynamic_cast<PrintBestSegmentsResult *>(result.get());
 
     if (r == nullptr) {
-      _logger->error("%s: failed to fetch best segments for client %i: PrintBestSegmentsResult is NULL", func,
-                     clientNum);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to fetch best segments. This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected PrintBestSegmentsResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
     }
 
     if (r->segments.empty()) {
-      Printer::console(clientNum, "^7No best segments found matching given parameters.\n");
+      Printer::console(clientNum, "^7No best segments found matching the given parameters.\n");
       return;
     }
 
@@ -2164,8 +2174,8 @@ void TimerunV2::printBestSegments(const Timerun::BestSegmentsParams &params) {
     Printer::console(clientNum, msg);
   };
 
-  auto error = [clientNum, func](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("%s: %s\n", func, e.what()));
+  auto error = [clientNum](const std::runtime_error &e) {
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -2234,10 +2244,10 @@ void TimerunV2::printBestSegmentHistory(const Timerun::BestSegmentHistoryParams 
     const auto *const r = dynamic_cast<BestSegmentHistoryListingResult *>(result.get());
 
     if (r == nullptr) {
-      _logger->error("%s: failed to fetch best segment history for client %i: BestSegmentHistoryListingResult is NULL",
-                     func, clientNum);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to fetch best segment history. This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected BestSegmentHistoryListingResult)",
+                     func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
     }
 
     if (r->entries.empty()) {
@@ -2330,8 +2340,8 @@ void TimerunV2::printBestSegmentHistory(const Timerun::BestSegmentHistoryParams 
     Printer::console(clientNum, msg);
   };
 
-  auto error = [clientNum, func](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("%s: %s\n", func, e.what()));
+  auto error = [clientNum](const std::runtime_error &e) {
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -2368,14 +2378,14 @@ void TimerunV2::listRemovedSegments(const Timerun::ListRemovedSegmentsParams &pa
     const auto *const r = dynamic_cast<ListRemovedSegmentsResult *>(result.get());
 
     if (r == nullptr) {
-      _logger->error("%s: failed to list removed segments for client %i: ListRemovedSegmentsResult is NULL", func,
-                     clientNum);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to list removed segments. This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected ListRemovedSegmentsResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
     }
 
     if (r->page.entries.empty()) {
-      Printer::console(clientNum, "^3list-removed-segments: ^7no removed segments found.\n");
+      Printer::console(clientNum,
+                       "^7No removed segments found matching the given parameters. Check the filters and try again.\n");
       return;
     }
 
@@ -2455,7 +2465,7 @@ void TimerunV2::listRemovedSegments(const Timerun::ListRemovedSegmentsParams &pa
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("%s\n", e.what()));
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -2505,9 +2515,10 @@ void TimerunV2::removeSegment(const Timerun::RemoveSegmentParams &params) {
     const auto *const r = dynamic_cast<RemoveSegmentResult *>(result.get());
 
     if (r == nullptr) {
-      _logger->error("%s: failed to remove segment for client %i: RemoveSegmentResult is NULL", func, clientNum);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to remove segment(s). This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected RemoveSegmentResult)", func);
+      throw std::runtime_error(StringUtils::format("%s: internal error: failed to process the task result. "
+                                                   "The segment may still have been removed. Please report this bug.",
+                                                   func));
     }
 
     const auto numRemoved = static_cast<int32_t>(r->removedSegments.size());
@@ -2544,7 +2555,7 @@ void TimerunV2::removeSegment(const Timerun::RemoveSegmentParams &params) {
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("%s\n", e.what()));
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -2594,9 +2605,11 @@ void TimerunV2::restoreSegment(const Timerun::RestoreSegmentParams &params) {
     const auto *const r = dynamic_cast<RestoreSegmentResult *>(result.get());
 
     if (r == nullptr) {
-      _logger->error("%s: failed to restore segment(s) for client %i: RestoreSegmentResult is NULL", func, clientNum);
-      throw std::runtime_error(StringUtils::format(
-        "%s: unable to restore segment(s). This is a bug, please report this to the developers.", func));
+      _logger->error("%s: internal error: unexpected callback result type (expected RestoreSegmentResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. "
+                            "Segments may still have been restored or swapped. Please report this bug.",
+                            func));
     }
 
     if (!r->result.conflicts.empty()) {
@@ -2652,7 +2665,7 @@ void TimerunV2::restoreSegment(const Timerun::RestoreSegmentParams &params) {
   };
 
   auto error = [clientNum](const std::runtime_error &e) {
-    Printer::console(clientNum, StringUtils::format("%s\n", e.what()));
+    Printer::console(clientNum, "%s\n", e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
