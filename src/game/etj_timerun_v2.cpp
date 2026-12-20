@@ -941,6 +941,36 @@ const Timerun::Season *TimerunV2::getMostRelevantSeason() {
   return mostRelevant;
 }
 
+void TimerunV2::clearOverriddenCheckpoints(const std::vector<Timerun::Record> &records) {
+  if (records.empty() || !StringUtils::iEqual(records.front().map, _currentMap)) {
+    return;
+  }
+
+  for (auto &player : _players) {
+    if (!player) {
+      continue;
+    }
+
+    for (const auto &record : records) {
+      // loadcheckpoints only reads default-season records
+      if (record.seasonId != Timerun::DEFAULT_SEASON_ID) {
+        continue;
+      }
+
+      const std::string sanitizedRun = StringUtils::sanitize(record.run, true);
+      size_t erased                  = player->overriddenCheckpoints.erase(sanitizedRun);
+
+      if (erased > 0) {
+        Printer::chat(player->clientNum,
+                      "Your loaded checkpoints on run ^3'%s' ^7have been cleared because the record has changed. "
+                      "It may have been removed, or replaced by another record. "
+                      "Check ^3'records' ^7output, and reload checkpoints from a desired run.",
+                      sanitizedRun);
+      }
+    }
+  }
+}
+
 void TimerunV2::removeDisallowedWeapons(gentity_t *ent) {
   for (int i = 0; i < WP_NUM_WEAPONS; i++) {
     if (BG_WeaponDisallowedInTimeruns(i)) {
