@@ -71,13 +71,16 @@ void TimerunV2::initialize() {
     _logger->info("Active seasons: %s", activeSeasons);
     success = true;
   } catch (const std::exception &e) {
-    _logger->error("Unable to initialize timerun system: %s", e.what());
+    _logger->error("%s: %s.", __func__, e.what());
+    _logger->error(
+      "Check the timerun database configuration and permissions; report this bug if the database is healthy.");
   }
 
   try {
     _sc->startWorkerThreads(1);
   } catch (const std::exception &e) {
-    _logger->error("Unable to start worker thread: %s", e.what());
+    _logger->error("%s: failed to start timerun worker thread: %s.", __func__, e.what());
+    _logger->error("Restart the server; if this persists, report this bug.");
     return;
   }
 
@@ -112,6 +115,8 @@ public:
 } // namespace
 
 void TimerunV2::clientConnect(int clientNum, int userId) {
+  const std::string func = __func__;
+
   auto task = [this, userId] {
     ensureInitialized();
 
@@ -120,22 +125,24 @@ void TimerunV2::clientConnect(int clientNum, int userId) {
 
     return std::make_unique<ClientConnectResult>(std::move(runs), std::move(playerBestSegments));
   };
-  auto callback = [this, clientNum, userId](std::unique_ptr<SynchronizationContext::ResultBase> result) {
+
+  auto callback = [this, clientNum, userId, func](std::unique_ptr<SynchronizationContext::ResultBase> result) {
     const auto *const clientConnectResult = dynamic_cast<ClientConnectResult *>(result.get());
 
     if (!clientConnectResult) {
-      throw std::runtime_error("clientConnectResult is NULL");
+      _logger->error("%s: internal error: unexpected callback result type (expected ClientConnectResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
     }
 
     _players[clientNum] =
       std::make_unique<Player>(clientNum, userId, clientConnectResult->runs, clientConnectResult->bestSegments);
   };
-  auto error = [this, clientNum, userId](const std::runtime_error &error) {
-    _logger->info("Unable to load player information for clientNum: '%d' userId: '%d': %s", clientNum, userId,
-                  error.what());
-    Printer::chat(clientNum, "Unable to load player information. Any timeruns will not work. "
-                             "Try to reconnect or file a bug report at github.com/etjump/etjump.");
-    Printer::console(clientNum, StringUtils::format("cause: %s\n", error.what()));
+
+  auto error = [this, clientNum, userId, func](const std::runtime_error &error) {
+    _logger->error("%s: %s (client %d, user ID %d)", func, error.what(), clientNum, userId);
+    Printer::chat(clientNum, "%s", error.what());
+    Printer::chat(clientNum, "Timeruns will not work. Try reconnecting; if this keeps happening, report this bug.");
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -147,7 +154,8 @@ void TimerunV2::clientDisconnect(int clientNum) {
 
 void TimerunV2::ensureInitialized() const {
   if (!initialized) {
-    throw std::runtime_error("Timerun system is not initialized. Try changing the map or restarting the server.");
+    throw std::runtime_error("Timerun system is not initialized. Try changing the map or restarting the server, "
+                             "and check the timerun database configuration if this persists.");
   }
 }
 
@@ -161,6 +169,8 @@ public:
 } // namespace
 
 void TimerunV2::computeRanks() {
+  const std::string func = __func__;
+
   auto task = [this]() {
     ensureInitialized();
 
@@ -271,14 +281,20 @@ void TimerunV2::computeRanks() {
     return std::make_unique<ComputeRanksResult>(rankings);
   };
 
-  auto callback = [this](const auto r) {
-    auto result = dynamic_cast<ComputeRanksResult *>(r.get());
+  auto callback = [this, func](const auto r) {
+    auto *const result = dynamic_cast<ComputeRanksResult *>(r.get());
+
+    if (result == nullptr) {
+      _logger->error("%s: internal error: unexpected callback result type (expected ComputeRanksResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
+    }
 
     _rankingsPerSeason = std::move(result->rankings);
   };
 
-  auto error = [this](auto e) {
-    _logger->error("failed to compute rankings: %s", e.what());
+  auto error = [this, func](auto e) {
+    _logger->error("%s: %s. Rankings will be incomplete.", func, e.what());
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -332,6 +348,7 @@ void TimerunV2::checkRecord(Player *player) {
   const auto checkpoints       = Container::map(player->checkpointTimes, [](int time) {
     return time;
   });
+  const std::string func       = __func__;
 
   auto task = [this, activeRunName, userId, completionTime, playerName, metadata, checkpoints, clientNum]() {
     ensureInitialized();
@@ -477,7 +494,8 @@ void TimerunV2::checkRecord(Player *player) {
     const auto *const mostRelevantSeason = getMostRelevantSeason();
 
     if (mostRelevantSeason == nullptr) {
-      throw std::runtime_error("Failed to get most relevant season.");
+      throw std::runtime_error(
+        "No active timerun season found while checking the record. Check the timerun database configuration.");
     }
 
     result->mostRelevantSeasonId = mostRelevantSeason->id;
@@ -486,12 +504,15 @@ void TimerunV2::checkRecord(Player *player) {
     return result;
   };
 
-  auto callback = [this, completionTime, activeRunName, playerName, clientNum,
-                   userId](std::unique_ptr<SynchronizationContext::ResultBase> result) {
+  auto callback = [this, completionTime, activeRunName, playerName, clientNum, userId,
+                   func](std::unique_ptr<SynchronizationContext::ResultBase> result) {
     const auto *const checkRecordResult = dynamic_cast<CheckRecordResult *>(result.get());
 
     if (!checkRecordResult) {
-      throw std::runtime_error("CheckRecordResult is NULL");
+      _logger->error("%s: internal error: unexpected callback result type (expected CheckRecordResult)", func);
+      throw std::runtime_error(StringUtils::format("%s: internal error: failed to process the task result. "
+                                                   "The record may already have been saved. Please report this bug.",
+                                                   func));
     }
 
     bool isNewRecord = false;
@@ -723,11 +744,12 @@ void TimerunV2::checkRecord(Player *player) {
     }
   };
 
-  auto error = [this, activeRunName, completionTime, clientNum](const std::runtime_error &e) {
-    _logger->error("Unable to check the record (%s/%s/%d) for client %d: %s", _currentMap, activeRunName,
-                   completionTime, clientNum, e.what());
-    Printer::chat(clientNum, "Unable to process your timerun record. Try changing the map or restarting the server. "
-                             "If this problem persists, please report this error to the developers.");
+  auto error = [this, activeRunName, completionTime, clientNum, func](const std::runtime_error &e) {
+    _logger->error("%s: %s (map '%s', run '%s', completionTime %d, client %d)", func, e.what(), _currentMap,
+                   activeRunName, completionTime, clientNum);
+    Printer::chat(clientNum, "%s", e.what());
+    Printer::chat(clientNum,
+                  "Try changing the map or restarting the server. If this keeps happening, report this bug.");
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -783,23 +805,27 @@ public:
 } // namespace
 
 void TimerunV2::loadBestSegments() {
+  const std::string func = __func__;
+
   auto task = [this] {
     ensureInitialized();
     return std::make_unique<BestSegmentsResult>(_repository->getBestSegments(Timerun::DEFAULT_SEASON_ID, _currentMap));
   };
 
-  auto callback = [this](std::unique_ptr<SynchronizationContext::ResultBase> result) {
+  auto callback = [this, func](std::unique_ptr<SynchronizationContext::ResultBase> result) {
     const auto *const r = dynamic_cast<BestSegmentsResult *>(result.get());
 
     if (r == nullptr) {
-      throw std::runtime_error("BestSegmentsResult is NULL");
+      _logger->error("%s: internal error: unexpected callback result type (expected BestSegmentsResult)", func);
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: failed to process the task result. Please report this bug.", func));
     }
 
     bestSegments = r->segments;
   };
 
-  auto error = [this](const std::runtime_error &e) {
-    _logger->error("Unable to load best segments for '%s': %s", _currentMap, e.what());
+  auto error = [this, func](const std::runtime_error &e) {
+    _logger->error("%s: %s (map '%s')", func, e.what(), _currentMap);
   };
 
   _sc->postTask(std::move(task), std::move(callback), std::move(error));
@@ -852,9 +878,11 @@ TimerunV2::Player *TimerunV2::setupPlayerData(const int clientNum, const std::st
   auto *const player = _players[clientNum].get();
 
   if (!player) {
-    _logger->error("Trying to start run '%s' for client '%d' but no player object available.", runName, clientNum);
-    Printer::chat(
-      clientNum, "Unable to start timerun. Reconnect and if this persists, report the bug at github.com/etjump/etjump");
+    _logger->error("%s: failed to start run '%s' for client %d: timerun player data is not loaded yet "
+                   "or the client disconnected.",
+                   __func__, runName, clientNum);
+    Printer::chat(clientNum, "Your timerun could not be started because your timerun data is not loaded yet. "
+                             "Try again in a moment, or reconnect if this keeps happening.");
     return nullptr;
   }
 

@@ -36,7 +36,8 @@
 #include "q_shared.h"
 
 namespace ETJump {
-static std::vector<int32_t> parseCheckpoints(const std::string &checkpointsString) {
+namespace {
+std::vector<int32_t> parseCheckpoints(const std::string &checkpointsString) {
   return Container::map(Container::filter(StringUtils::split(checkpointsString, ","),
                                           [](const std::string &input) {
                                             return !StringUtils::trim(input).empty();
@@ -48,6 +49,11 @@ static std::vector<int32_t> parseCheckpoints(const std::string &checkpointsStrin
                             return TIMERUN_CHECKPOINT_NOT_SET;
                           }
                         });
+}
+
+std::string buildSeasonNotFoundError(const std::string_view season) {
+  return StringUtils::format("No season found matching ^3'%s'^7. Use ^3'seasons' ^7command to list available seasons.",
+                             season);
 }
 
 // Segment durations for a completed run: see
@@ -73,17 +79,17 @@ Timerun::Record getRecordFromStandardQueryResult(int seasonId, std::string map, 
   return record;
 }
 
-static std::string buildMatchSuggestionsError(const std::string &commandPrefix, const std::string &matchItem,
-                                              const std::string &searchTerm, const std::vector<std::string> &matches) {
+std::string buildMatchSuggestionsError(const std::string &matchItem, const std::string &searchTerm,
+                                       const std::vector<std::string> &matches) {
   static constexpr int32_t MATCH_ITEMS_PER_ROW = 3;
 
-  std::string error = StringUtils::format("^3%s: ^7found %i %ss matching ^3'%s'^7\n", commandPrefix,
-                                          static_cast<int>(matches.size()), matchItem, searchTerm);
+  std::string error =
+    StringUtils::format("Multiple %ss match ^3'%s'^7. Did you mean one of these?\n", matchItem, searchTerm);
 
   int32_t i = 0;
   for (const auto &match : matches) {
     if (i != 0 && i % MATCH_ITEMS_PER_ROW == 0) {
-      error += "\n";
+      error += '\n';
     }
 
     error += StringUtils::format("%-22s", match);
@@ -93,13 +99,14 @@ static std::string buildMatchSuggestionsError(const std::string &commandPrefix, 
   return error;
 }
 
-static std::string createSeasonPredicate(const std::vector<Timerun::Season> &seasons) {
+std::string createSeasonPredicate(const std::vector<Timerun::Season> &seasons) {
   return StringUtils::join(Container::map(seasons,
                                           [](const auto &) {
                                             return "season_id=?";
                                           }),
                            " or ");
 }
+} // namespace
 
 void TimerunRepository::initialize() {
   migrate();
@@ -142,12 +149,13 @@ Timerun::Season TimerunRepository::addSeason(Timerun::AddSeasonParams params) {
     count;
 
   if (count > 0) {
-    throw std::runtime_error(StringUtils::format("Cannot add season `%s` as it already exists.", params.name));
+    throw std::runtime_error(
+      StringUtils::format("A season named ^3'%s'^7 already exists. Choose a different name.", params.name));
   }
 
   if (params.endTime.has_value()) {
     if (params.startTime >= params.endTime.value()) {
-      throw std::runtime_error("Start time cannot be after end time");
+      throw std::runtime_error("Season start time must be before end time.");
     }
   }
 
@@ -785,7 +793,7 @@ void TimerunRepository::editSeason(const Timerun::EditSeasonParams &params) {
     };
 
   if (seasonId < 0) {
-    throw std::runtime_error(StringUtils::format("No season matching name `%s`", params.name));
+    throw std::runtime_error(buildSeasonNotFoundError(params.name));
   }
 
   if (seasonId == Timerun::DEFAULT_SEASON_ID) {
@@ -813,7 +821,7 @@ void TimerunRepository::editSeason(const Timerun::EditSeasonParams &params) {
   }
 
   if (newEndTime.has_value() && newEndTime.value() < newStartTime) {
-    throw std::runtime_error("End time cannot be before start time.");
+    throw std::runtime_error("Season end time cannot be before start time.");
   }
 
   if (!anythingToUpdate) {
@@ -890,12 +898,11 @@ std::vector<std::string> TimerunRepository::getRunsForName(const std::string &ma
   return runs;
 }
 
-std::string TimerunRepository::resolveMapName(const std::string &map, bool exact, const std::string &commandPrefix,
-                                              bool fromHistory) {
+std::string TimerunRepository::resolveMapName(const std::string &map, bool exact, bool fromHistory) {
   const auto maps = getMapsForName(map, exact, fromHistory);
 
   if (maps.size() > 1 && !Container::isIn(maps, map)) {
-    throw std::runtime_error(buildMatchSuggestionsError(commandPrefix, "map", map, maps));
+    throw std::runtime_error(buildMatchSuggestionsError("map", map, maps));
   }
 
   return maps.empty() ? map : maps[0];
@@ -913,7 +920,7 @@ std::string TimerunRepository::resolveRunName(const std::string &map, const std:
 // Searches the segment tables rather than 'record', since a run can hold a
 // best segment without holding a record or appearing in record history
 std::string TimerunRepository::resolveSegmentRunName(const std::string &map, const std::string &run,
-                                                     const std::string &commandPrefix, const bool allowPartial) {
+                                                     const bool allowPartial) {
   const std::string sanitizedRun = StringUtils::sanitize(run, true);
 
   const auto findRuns = [this, &map, &sanitizedRun](bool exact) {
@@ -959,45 +966,51 @@ std::string TimerunRepository::resolveSegmentRunName(const std::string &map, con
   // removal commands require the run to match exactly,
   // partial matches are only used to list what the user could have meant
   if (!allowPartial) {
-    throw std::runtime_error(
-      StringUtils::format("^3%s: ^7no run found matching ^3'%s'^7 on map ^3'%s'^7.", commandPrefix, run, map));
+    throw std::runtime_error(StringUtils::format("No run named ^3'%s'^7 found on map ^3'%s'^7. "
+                                                 "Run names must match exactly for this command.",
+                                                 run, map));
   }
 
   runs = findRuns(false);
 
   if (runs.empty()) {
-    throw std::runtime_error(
-      StringUtils::format("^3%s: ^7no run found matching ^3'%s'^7 on map ^3'%s'^7.", commandPrefix, run, map));
+    throw std::runtime_error(StringUtils::format("No run found matching ^3'%s'^7 on map ^3'%s'^7. "
+                                                 "Check the map and run names.",
+                                                 run, map));
   }
 
   if (runs.size() > 1) {
-    throw std::runtime_error(buildMatchSuggestionsError(commandPrefix, "run", run, runs));
+    throw std::runtime_error(buildMatchSuggestionsError("run", run, runs));
   }
 
   return runs[0];
 }
 
-int32_t TimerunRepository::resolveSeasonForRemoval(const std::string &season, const std::string &commandPrefix) {
+int32_t TimerunRepository::resolveSeasonForRemoval(const std::string &season) {
   const auto seasons = getSeasonsForName(season, true);
 
   if (!seasons.empty()) {
     return seasons[0].id;
   }
 
-  // no exact match: fail, but give suggestions for partial matches. A single
-  // partial match is still not the season the caller asked for, so it is an
-  // error too.
+  // No exact match: fail, but give suggestions for partial matches.
+  // A single partial match is still not the season the caller asked for, so it is an error too.
   const auto partial = getSeasonsForName(season, false);
 
-  if (partial.size() <= 1) {
-    throw std::runtime_error(StringUtils::format("^3%s: ^7no season found matching ^3'%s'^7.", commandPrefix, season));
+  if (partial.empty()) {
+    throw std::runtime_error(buildSeasonNotFoundError(season));
+  }
+
+  if (partial.size() == 1) {
+    throw std::runtime_error(
+      StringUtils::format("No season found matching ^3'%s'^7. Did you mean ^3'%s'^7?", season, partial.front().name));
   }
 
   const auto seasonNames = Container::map(partial, [](const Timerun::Season &s) {
     return s.name;
   });
 
-  throw std::runtime_error(buildMatchSuggestionsError(commandPrefix, "season", season, seasonNames));
+  throw std::runtime_error(buildMatchSuggestionsError("season", season, seasonNames));
 }
 
 std::vector<Timerun::Season> TimerunRepository::getSeasonsFromQuery(sqlite::database_binder &binder) {
@@ -1041,10 +1054,10 @@ std::vector<Timerun::Record> TimerunRepository::getRecords(const Timerun::PrintR
   const auto seasons = getSeasonsForName(season, false);
 
   if (seasons.empty()) {
-    throw std::runtime_error(StringUtils::format("No season matches name `%s`", season));
+    throw std::runtime_error(buildSeasonNotFoundError(season));
   }
 
-  const std::string resolvedMap = resolveMapName(map, params.exactMap, "records");
+  const std::string resolvedMap = resolveMapName(map, params.exactMap);
 
   // try to match a single run, so in scenarios where a map has runs
   // 'foo' and 'foobar' and query has 'foo' as the run param,
@@ -1146,7 +1159,7 @@ std::vector<Timerun::Record> TimerunRepository::getRecordFromSeason(const int32_
                                                                     const bool exactMap) {
   std::vector<Timerun::Record> records;
 
-  const std::string resolvedMap = resolveMapName(map, exactMap, "record-details");
+  const std::string resolvedMap = resolveMapName(map, exactMap);
 
   const std::string runPlaceHolder = "lsanitize(run) like ?";
   const std::string runBinder      = resolveRunName(resolvedMap, run, false);
@@ -1192,10 +1205,10 @@ TimerunRepository::getHistoricalRecords(const Timerun::RecordHistoryParams &para
   const auto seasons = getSeasonsForName(params.season, false);
 
   if (seasons.empty()) {
-    throw std::runtime_error(StringUtils::format("No season matches name `%s`", params.season));
+    throw std::runtime_error(buildSeasonNotFoundError(params.season));
   }
 
-  const std::string resolvedMap = resolveMapName(params.map, params.exactMap, "record-history", true);
+  const std::string resolvedMap = resolveMapName(params.map, params.exactMap, true);
 
   // match runs the same way '/records' does: prefer a single exact match,
   // otherwise fall back to partial matches
@@ -1265,11 +1278,11 @@ TimerunRepository::getBestSegmentDetails(const Timerun::BestSegmentsParams &para
   const auto seasons = getSeasonsForName(params.season, false);
 
   if (seasons.empty()) {
-    throw std::runtime_error(StringUtils::format("No season matches name `%s`", params.season));
+    throw std::runtime_error(buildSeasonNotFoundError(params.season));
   }
 
-  const std::string resolvedMap     = resolveMapName(params.map, params.exactMap, "best-segments");
-  const std::string resolvedRun     = resolveSegmentRunName(resolvedMap, params.run, "best-segments");
+  const std::string resolvedMap     = resolveMapName(params.map, params.exactMap);
+  const std::string resolvedRun     = resolveSegmentRunName(resolvedMap, params.run);
   const std::string seasonPredicate = createSeasonPredicate(seasons);
 
   const std::string baseQuery = params.global ? R"(
@@ -1354,11 +1367,11 @@ TimerunRepository::getBestSegmentHistory(const Timerun::BestSegmentHistoryParams
   const auto seasons = getSeasonsForName(params.season, false);
 
   if (seasons.empty()) {
-    throw std::runtime_error(StringUtils::format("No season matches name `%s`", params.season));
+    throw std::runtime_error(buildSeasonNotFoundError(params.season));
   }
 
-  const std::string resolvedMap     = resolveMapName(params.map, params.exactMap, "best-segments-history");
-  const std::string resolvedRun     = resolveSegmentRunName(resolvedMap, params.run, "best-segments-history");
+  const std::string resolvedMap     = resolveMapName(params.map, params.exactMap);
+  const std::string resolvedRun     = resolveSegmentRunName(resolvedMap, params.run);
   const std::string seasonPredicate = createSeasonPredicate(seasons);
 
   auto binder = _database->sql << StringUtils::format(R"(
@@ -1457,7 +1470,7 @@ std::vector<Timerun::Season> TimerunRepository::getSeasons() {
 
 void TimerunRepository::deleteSeason(const std::string &name) {
   if (name == "default") {
-    throw std::runtime_error("Cannot delete default season.");
+    throw std::runtime_error("The default season cannot be deleted.");
   }
   int id = 0;
   _database->sql << "select coalesce((select id from season where name=? "
@@ -1465,12 +1478,13 @@ void TimerunRepository::deleteSeason(const std::string &name) {
                  << name >>
     id;
   if (id < 0) {
-    throw std::runtime_error(StringUtils::format("Season `%s` does not exist.", name));
+    throw std::runtime_error(StringUtils::format(
+      "Season ^3'%s'^7 does not exist. Use ^3'seasons' ^7command to list available seasons.", name));
   }
 
   // for some reason someone named it something else
   if (id == 1) {
-    throw std::runtime_error("Cannot delete default season.");
+    throw std::runtime_error("The default season cannot be deleted.");
   }
 
   constexpr std::array<const char *, 7> purgedTables = {
@@ -1508,7 +1522,7 @@ std::vector<Timerun::Record> TimerunRepository::removeRecord(const Timerun::Remo
   if (cascade) {
     targetSeasonId = Timerun::DEFAULT_SEASON_ID;
   } else {
-    targetSeasonId = resolveSeasonForRemoval(params.season, "remove-record");
+    targetSeasonId = resolveSeasonForRemoval(params.season);
   }
 
   const std::string resolvedMap = StringUtils::sanitize(params.map, true);
@@ -1518,19 +1532,24 @@ std::vector<Timerun::Record> TimerunRepository::removeRecord(const Timerun::Remo
   if (getMapsForName(resolvedMap, true).empty()) {
     const auto maps = getMapsForName(resolvedMap, false);
 
-    // this is always a partial match, so saying "no map found matching..."
-    // is correct - we didn't find the exact map we were looking for
-    if (maps.size() <= 1) {
-      throw std::runtime_error(StringUtils::format("^3remove-record: ^7no map found matching ^3'%s'^7.", params.map));
+    if (maps.empty()) {
+      throw std::runtime_error(
+        StringUtils::format("No map found matching ^3'%s'^7. Check the map name and try again.", params.map));
     }
 
-    throw std::runtime_error(buildMatchSuggestionsError("remove-record", "map", params.map, maps));
+    if (maps.size() == 1) {
+      throw std::runtime_error(
+        StringUtils::format("No map found matching ^3'%s'^7. Did you mean ^3'%s'^7?", params.map, maps.front()));
+    }
+
+    throw std::runtime_error(buildMatchSuggestionsError("map", params.map, maps));
   }
 
   const std::string resolvedRun = StringUtils::sanitize(params.run, true);
 
   if (getRunsForName(resolvedMap, resolvedRun, true, true).empty()) {
-    throw std::runtime_error(StringUtils::format("^3remove-record: ^7no run found matching ^3'%s'^7 on map ^3'%s'^7.",
+    throw std::runtime_error(StringUtils::format("No run found matching ^3'%s'^7 on map ^3'%s'^7. "
+                                                 "Run names must match exactly for this command.",
                                                  params.run, params.map));
   }
 
@@ -1547,7 +1566,8 @@ std::vector<Timerun::Record> TimerunRepository::removeRecord(const Timerun::Remo
   }
 
   if (targetRecords.empty()) {
-    throw std::runtime_error(StringUtils::format("^3remove-record: ^7no record found for ^3'%s'^7 by user ID ^3'%i'^7.",
+    throw std::runtime_error(StringUtils::format("No record found for run ^3'%s'^7 by user ID ^3'%i'^7. "
+                                                 "Check the map, run, season, and user ID.",
                                                  params.run, params.userId));
   }
 
@@ -1699,8 +1719,9 @@ Timerun::RestoreRecordResult TimerunRepository::restoreRecord(const Timerun::Res
   }
 
   if (removedRecords.empty()) {
-    throw std::runtime_error(
-      StringUtils::format("^3restore-record: ^7no removed record found with ID ^3%i^7.", params.recordId));
+    throw std::runtime_error(StringUtils::format("No removed record found with ID ^3%i^7. "
+                                                 "Use ^3'list-removed-records' ^7command to find the correct ID.",
+                                                 params.recordId));
   }
 
   // the targeted record is a single season copy of a completion; find every
@@ -1747,7 +1768,8 @@ Timerun::RestoreRecordResult TimerunRepository::restoreRecord(const Timerun::Res
   }
 
   if (restorable.empty()) {
-    throw std::runtime_error(StringUtils::format("^3restore-record: ^7you do not have permission to restore %s.",
+    throw std::runtime_error(StringUtils::format("You do not have permission to restore %s. "
+                                                 "You can only restore records that you removed yourself.",
                                                  skipped.size() == 1 ? "this record" : "these records"));
   }
 
@@ -1913,7 +1935,7 @@ Timerun::RemovedRecordsPage TimerunRepository::getRemovedRecords(const Timerun::
     seasons = getSeasonsForName(params.season, false);
 
     if (seasons.empty()) {
-      throw std::runtime_error(StringUtils::format("No season matches name '%s'", params.season));
+      throw std::runtime_error(buildSeasonNotFoundError(params.season));
     }
   }
 
@@ -2056,19 +2078,25 @@ std::vector<Timerun::RemovedSegment> TimerunRepository::removeSegment(const Time
   if (getMapsForName(resolvedMap, true).empty()) {
     const auto maps = getMapsForName(resolvedMap, false);
 
-    if (maps.size() <= 1) {
-      throw std::runtime_error(StringUtils::format("^3remove-segment: ^7no map found matching ^3'%s'^7.", params.map));
+    if (maps.empty()) {
+      throw std::runtime_error(
+        StringUtils::format("No map found matching ^3'%s'^7. Check the map name and try again.", params.map));
     }
 
-    throw std::runtime_error(buildMatchSuggestionsError("remove-segment", "map", params.map, maps));
+    if (maps.size() == 1) {
+      throw std::runtime_error(
+        StringUtils::format("No map found matching ^3'%s'^7. Did you mean ^3'%s'^7?", params.map, maps.front()));
+    }
+
+    throw std::runtime_error(buildMatchSuggestionsError("map", params.map, maps));
   }
 
-  const std::string resolvedRun = resolveSegmentRunName(resolvedMap, params.run, "remove-segment", false);
+  const std::string resolvedRun = resolveSegmentRunName(resolvedMap, params.run, false);
 
   int32_t targetSeasonId = Timerun::DEFAULT_SEASON_ID;
 
   if (!params.season.empty()) {
-    targetSeasonId = resolveSeasonForRemoval(params.season, "remove-segment");
+    targetSeasonId = resolveSeasonForRemoval(params.season);
   }
 
   DatabaseV2::TransactionGuard txn(*_database);
@@ -2078,8 +2106,8 @@ std::vector<Timerun::RemovedSegment> TimerunRepository::removeSegment(const Time
   const auto target = getBestSegmentRow(targetSeasonId, resolvedMap, resolvedRun, params.userId, params.segment);
 
   if (!target.has_value()) {
-    throw std::runtime_error(StringUtils::format("^3remove-segment: ^7no segment ^3%i^7 found for user ID ^3%i^7 on "
-                                                 "^3'%s'^7 of run ^3'%s'^7.",
+    throw std::runtime_error(StringUtils::format("No segment ^3%i^7 found for user ID ^3%i^7 on map ^3'%s'^7 "
+                                                 "for run ^3'%s'^7. Check the season, segment, and user ID.",
                                                  params.segment, params.userId, resolvedMap, resolvedRun));
   }
 
@@ -2113,7 +2141,8 @@ std::vector<Timerun::RemovedSegment> TimerunRepository::removeSegment(const Time
         continue;
       }
 
-      throw std::runtime_error(StringUtils::format("^3remove-segment: ^7no segment ^3%i^7 found for user ID ^3%i^7.",
+      throw std::runtime_error(StringUtils::format("No segment ^3%i^7 found for user ID ^3%i^7. "
+                                                   "Check the segment number and user ID.",
                                                    params.segment, params.userId));
     }
 
@@ -2169,7 +2198,8 @@ std::vector<Timerun::RemovedSegment> TimerunRepository::removeSegment(const Time
   }
 
   if (removed.empty()) {
-    throw std::runtime_error(StringUtils::format("^3remove-segment: ^7no segment ^3%i^7 found for user ID ^3%i^7.",
+    throw std::runtime_error(StringUtils::format("No segment ^3%i^7 found for user ID ^3%i^7. "
+                                                 "Check the segment number and user ID.",
                                                  params.segment, params.userId));
   }
 
@@ -2187,7 +2217,7 @@ Timerun::RemovedSegmentsPage TimerunRepository::getRemovedSegments(const Timerun
     seasons = getSeasonsForName(params.season, false);
 
     if (seasons.empty()) {
-      throw std::runtime_error(StringUtils::format("No season matches name '%s'", params.season));
+      throw std::runtime_error(buildSeasonNotFoundError(params.season));
     }
   }
 
@@ -2332,8 +2362,9 @@ Timerun::RestoreSegmentResult TimerunRepository::restoreSegment(const Timerun::R
   }
 
   if (removedSegments.empty()) {
-    throw std::runtime_error(
-      StringUtils::format("^3restore-segment: ^7no removed segment found with ID ^3%i^7.", params.segmentId));
+    throw std::runtime_error(StringUtils::format("No removed segment found with ID ^3%i^7. "
+                                                 "Use ^3'list-removed-segments' ^7command to find the correct ID.",
+                                                 params.segmentId));
   }
 
   // 'removedSegments' is replaced below when the removal cascades to other seasons,
@@ -2372,7 +2403,8 @@ Timerun::RestoreSegmentResult TimerunRepository::restoreSegment(const Timerun::R
   }
 
   if (restorable.empty()) {
-    throw std::runtime_error(StringUtils::format("^3restore-segment: ^7you do not have permission to restore %s.",
+    throw std::runtime_error(StringUtils::format("You do not have permission to restore %s. "
+                                                 "You can only restore segments that you removed yourself.",
                                                  skipped.size() == 1 ? "this segment" : "these segments"));
   }
 
@@ -2392,8 +2424,8 @@ Timerun::RestoreSegmentResult TimerunRepository::restoreSegment(const Timerun::R
       blocked;
 
     if (blocked != 0) {
-      throw std::runtime_error(StringUtils::format("^3restore-segment: ^7the run that set segment ^3%i^7 is still "
-                                                   "removed. Restore the record first.",
+      throw std::runtime_error(StringUtils::format("The run that set segment ^3%i^7 is still removed. "
+                                                   "Restore the record first with ^3'restore-record'^7.",
                                                    removed.segment));
     }
   }
@@ -2489,11 +2521,11 @@ std::vector<Timerun::Checkpoints> TimerunRepository::getCheckpoints(const Timeru
   const auto seasons       = getSeasonsForName(season, false);
 
   if (seasons.empty()) {
-    throw std::runtime_error(StringUtils::format("No seasons found matching name '%s'", season));
+    throw std::runtime_error(buildSeasonNotFoundError(season));
   }
 
   const std::string map         = params.map;
-  const std::string resolvedMap = resolveMapName(map, params.exactMap, "records");
+  const std::string resolvedMap = resolveMapName(map, params.exactMap);
 
   const std::string runPlaceHolder = "and lsanitize(run) like ?";
   const std::string runBinder      = resolveRunName(resolvedMap, params.run, true);
