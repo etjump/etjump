@@ -26,6 +26,7 @@
 
 #include <array>
 #include <map>
+#include <string_view>
 #include <utility>
 
 #include "etj_log.h"
@@ -80,106 +81,89 @@ public:
     double score;
   };
 
-  void computeRanks();
   void initialize();
   void shutdown();
   void runFrame();
+
   void clientConnect(int clientNum, int userId);
   void clientDisconnect(int clientNum);
-  void startTimer(const std::string &runName, int clientNum, const std::string &playerName, int currentTimeMs);
 
-  /*
-   * Starts a timerun for player, except grabs previous record and previous
-   * record checkpoints from savepos data instead of records database
-   */
-  void startSaveposTimer(int clientNum, const std::string &playerName, int currentTimeMs, const SavePosData &data);
-
-  void checkpoint(const std::string &runName, int clientNum, int checkpointIndex, int currentTimeMs) const;
-  void stopTimer(const std::string &runName, int clientNum, int currentTimeMs);
-  void addSeason(const Timerun::AddSeasonParams &season);
-  void editSeason(const Timerun::EditSeasonParams &params);
+  // ==========================================================================
+  // Server commands
+  // ==========================================================================
+  void startTimer(const std::string &runName, int clientNum, const std::string &playerName, int currentTimeMs) const;
+  void stopTimer(std::string_view runName, int clientNum, int currentTimeMs);
+  void checkpoint(std::string_view runName, int clientNum, int checkpointIndex, int currentTimeMs) const;
+  void startSaveposTimer(int clientNum, const std::string &playerName, int currentTimeMs,
+                         const SavePosData &data) const;
   void interrupt(int clientNum);
   void connectNotify(int clientNum);
-  void printRecords(const Timerun::PrintRecordsParams &params);
-  void loadCheckpoints(int clientNum, const std::string &mapName, const std::string &runName, int rank);
-  void printRankings(const Timerun::PrintRankingsParams &params);
+
+  // ==========================================================================
+  // Client commands
+  // ==========================================================================
+
+  // Seasons
   void printSeasons(int clientNum);
+  void addSeason(const Timerun::AddSeasonParams &params);
+  void editSeason(const Timerun::EditSeasonParams &params);
   void deleteSeason(int clientNum, const std::string &name);
-  void listCheckpoints(const Timerun::ListCheckpointsParams &params);
-  void compareCheckpoints(const Timerun::CompareCheckpointsParams &params);
+
+  // Rankings
+  void printRankings(const Timerun::PrintRankingsParams &params);
+
+  // Records
+  void printRecords(const Timerun::PrintRecordsParams &params);
   void recordDetails(const Timerun::RecordDetailsParams &params);
   void recordHistory(const Timerun::RecordHistoryParams &params);
+  void listRemovedRecords(const Timerun::ListRemovedRecordsParams &params);
+  void removeRecord(const Timerun::RemoveRecordParams &params);
+  void restoreRecord(const Timerun::RestoreRecordParams &params);
+
+  // Checkpoints
+  void listCheckpoints(const Timerun::ListCheckpointsParams &params);
+  void compareCheckpoints(const Timerun::CompareCheckpointsParams &params);
+  void loadCheckpoints(int clientNum, const std::string &mapName, const std::string &runName, int rank);
+
+  // Segments
   void printBestSegments(const Timerun::BestSegmentsParams &params);
   void printBestSegmentHistory(const Timerun::BestSegmentHistoryParams &params);
-  void removeRecord(const Timerun::RemoveRecordParams &params);
-  void listRemovedRecords(const Timerun::ListRemovedRecordsParams &params);
-  void restoreRecord(const Timerun::RestoreRecordParams &params);
-  void removeSegment(const Timerun::RemoveSegmentParams &params);
   void listRemovedSegments(const Timerun::ListRemovedSegmentsParams &params);
+  void removeSegment(const Timerun::RemoveSegmentParams &params);
   void restoreSegment(const Timerun::RestoreSegmentParams &params);
 
   [[nodiscard]] int32_t getRunStartTime(int32_t clientNum) const;
 
-  // builds a comparable dataset for checkpoints from two sets of records
-  static std::vector<std::pair<Timerun::Checkpoints, Timerun::Checkpoints>>
-  getCheckpointsForComparison(const std::vector<Timerun::Checkpoints> &base,
-                              const std::vector<Timerun::Checkpoints> &cmp);
-
-  static std::string buildRestoreRecordSummary(const std::vector<Timerun::Record> &restored,
-                                               const std::vector<Timerun::Record> &swapped,
-                                               const std::vector<Timerun::RemovedRecord> &skipped,
-                                               const std::map<int32_t, std::string> &seasonNames);
-
-  static std::string buildRestoreRecordConflictMessage(const std::vector<Timerun::RestoreConflict> &conflicts,
-                                                       const std::map<int32_t, std::string> &seasonNames);
-
-  static std::string buildRestoreSegmentSummary(const std::vector<Timerun::RemovedSegment> &restored,
-                                                const std::vector<Timerun::BestSegmentDetails> &swapped,
-                                                const std::vector<Timerun::RemovedSegment> &skipped,
-                                                const std::map<int32_t, std::string> &seasonNames);
-
-  static std::string buildRestoreSegmentConflictMessage(const std::vector<Timerun::RestoreSegmentConflict> &conflicts,
-                                                        const std::map<int32_t, std::string> &seasonNames);
-
-  static std::string buildRemovedSegmentSummary(const std::vector<Timerun::RemovedSegment> &removed,
-                                                const std::map<int32_t, std::string> &seasonNames);
-
   static void removeDisallowedWeapons(gentity_t *ent);
   static void removePlayerProjectiles(gentity_t *ent);
 
-  // returns true if weapon is considered an explosive by the
-  // "No explosives" timerun spawnflag
+  // returns true if weapon is considered an explosive by the "No explosives" timerun spawnflag
   static bool weaponIsExplosivePickup(int weapon);
 
 private:
-  void startNotify(Player *player) const;
-  static bool isDebugging(int clientNum);
-  void checkRecord(Player *player);
-  void loadBestSegments();
-  Timerun::SegmentCacheSnapshot readSegmentCaches(const std::string &map, int32_t userId) const;
-  int32_t applySegmentCaches(const Timerun::SegmentCacheSnapshot &snapshot, int32_t userId);
-  Player *findPlayerByUserId(int32_t userId);
   void ensureInitialized() const;
+  void computeRanks();
+  void checkRecord(Player *player);
+  void updateSeasonStates();
 
-  /*
-   * returns nullptr if player object is unavailable,
-   * or if the player is already running
-   */
+  void loadBestSegments();
+  [[nodiscard]] Timerun::SegmentCacheSnapshot readSegmentCaches(const std::string &map, int32_t userId) const;
+  // returns the client number of the player if they are online
+  std::optional<int32_t> applySegmentCaches(const Timerun::SegmentCacheSnapshot &snapshot, int32_t userId);
+
+  Player *findPlayerByUserId(int32_t userId);
+
+  // returns nullptr if player object is unavailable, or if the player is already running
   [[nodiscard]] Player *setupPlayerData(int clientNum, const std::string &runName, const std::string &playerName,
                                         int currentTimeMs) const;
 
-  static std::array<int, MAX_TIMERUN_CHECKPOINTS> toCheckpointsArray(const std::vector<int> *v);
   static int indexForRunname(const std::string &runName);
-  /**
-   * We can have multiple seasons running at once. This will
-   * figure out which one is the most relevant for the user
-   */
-  const Timerun::Season *getMostRelevantSeason();
-  void updateSeasonStates();
-  static std::string getRankingsStringFor(const std::vector<Ranking> *vector,
-                                          const Timerun::PrintRankingsParams &params);
 
-  static std::string getSeasonName(const std::map<int32_t, std::string> &seasonNames, int32_t seasonId);
+  // We can have multiple seasons running at once.
+  // This will figure out which one is the most relevant for the user
+  const Timerun::Season *getMostRelevantSeason();
+
+  static bool isDebugging(int clientNum);
 
   bool initialized{};
   std::string _currentMap;
