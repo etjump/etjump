@@ -1763,14 +1763,10 @@ static void UI_DrawCrosshair(const rectDef_t *rect) {
   }
 
   if (uiInfo.currentCrosshair < 10) {
-    vec4_t crosshairColor    = {1.0, 1.0, 1.0, 1.0};
-    vec4_t crosshairColorAlt = {1.0, 1.0, 1.0, 1.0};
-
-    ETJump::ui.colorParser->parseColorString(cg_crosshairColor.string, crosshairColor);
-    crosshairColor[3] = std::clamp(cg_crosshairAlpha.value, 0.0f, 1.0f);
-
-    ETJump::ui.colorParser->parseColorString(cg_crosshairColorAlt.string, crosshairColorAlt);
-    crosshairColorAlt[3] = std::clamp(cg_crosshairAlphaAlt.value, 0.0f, 1.0f);
+    // R G B are parsed in 'UI_UpdateCvars()' since they need to resolve regex,
+    // and would cause spammy prints if color string is invalid
+    ETJump::ui.crosshairColor[3]    = std::clamp(cg_crosshairAlpha.value, 0.0f, 1.0f);
+    ETJump::ui.crosshairColorAlt[3] = std::clamp(cg_crosshairAlphaAlt.value, 0.0f, 1.0f);
 
     auto size = ETJump::CvarValueParser::parse<ETJump::CvarValue::Size>(cg_crosshairSize, -256, 256);
 
@@ -1791,11 +1787,11 @@ static void UI_DrawCrosshair(const rectDef_t *rect) {
       size.y = std::abs(size.y);
     }
 
-    trap_R_SetColor(crosshairColor);
+    trap_R_SetColor(ETJump::ui.crosshairColor);
     UI_DrawHandlePic(rect->x + (rect->w - size.x) / 2, rect->y + (rect->h - size.y) / 2, size.x, size.y,
                      uiInfo.uiDC.Assets.crosshairShader[uiInfo.currentCrosshair]);
 
-    trap_R_SetColor(crosshairColorAlt);
+    trap_R_SetColor(ETJump::ui.crosshairColorAlt);
     UI_DrawHandlePic(rect->x + (rect->w - size.x) / 2, rect->y + (rect->h - size.y) / 2, size.x, size.y,
                      uiInfo.uiDC.Assets.crosshairAltShader[uiInfo.currentCrosshair]);
   } else {
@@ -7445,6 +7441,16 @@ void UI_UpdateCvars(void) {
       trap_Cvar_Update(cv->vmCvar);
       if (cv->modificationCount != cv->vmCvar->modificationCount) {
         cv->modificationCount = cv->vmCvar->modificationCount;
+
+        // FIXME: this causes doubled error messages if the crosshair preview is open,
+        // while cgame is also loaded, since both cgame and ui listen to this cvar
+        // TODO: should eventually share the crosshair renderer between modules,
+        // so this goes away completely, but it's kinda harmless and rare so whatever
+        if (cv->vmCvar == &cg_crosshairColor) {
+          ETJump::ui.colorParser->parseColorString(cv->vmCvar->string, ETJump::ui.crosshairColor);
+        } else if (cv->vmCvar == &cg_crosshairColorAlt) {
+          ETJump::ui.colorParser->parseColorString(cv->vmCvar->string, ETJump::ui.crosshairColorAlt);
+        }
       }
     }
   }
