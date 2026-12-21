@@ -126,9 +126,22 @@ bool AccelMeterV2::beforeRender() {
   const PmoveUtilsV2::State &s = cgame.hudData.pmoveV2->getAccurateState();
 
   // pps must be accurate in order to draw this accurately
-  // TODO: revisit with 'g_synchronousClients'
   if (!cgame.hudData.pmoveV2->ppsIsAccurate(s.pm)) {
     return false;
+  }
+
+  const int32_t clientNum = s.pm.ps->clientNum;
+
+  // if followed client switched from previous frame, reset all state
+  // so we don't compare states between two different clients
+  if (lastClientNum != clientNum) {
+    lastClientNum = clientNum;
+    Vector2Copy(s.pm.ps->velocity, lastSpeed);
+    Vector2Set(accelVec, 0, 0);
+    storedSpeeds.clear();
+    lastUpdateTime = 0;
+    accelStr[0]    = "0";
+    accelStr[1]    = "0";
   }
 
   // store last update time so we can get the elapsed time since last update
