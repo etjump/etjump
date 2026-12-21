@@ -432,12 +432,10 @@ void TimerunV2::checkRecord(Player *player) {
     result->bestSegmentUpdates = std::move(bestSegmentUpdates);
 
     // go through old records and update any records we might have beaten
-    for (const auto &s : isNewRecordForSeason) {
-      if (!s.second) {
+    for (const auto &[seasonId, isNewRecord] : isNewRecordForSeason) {
+      if (!isNewRecord) {
         continue;
       }
-
-      auto seasonId = s.first;
 
       CheckRecordResult::NewRecord record{};
 
@@ -515,22 +513,44 @@ void TimerunV2::checkRecord(Player *player) {
                                                    func));
     }
 
-    bool isNewRecord = false;
-
     std::string diffString;
-    int previousTopRecordTime;
-
+    bool isNewRecord               = false;
     const int playerPreviousRecord = checkRecordResult->playerPreviousOverallRecord.has_value()
                                        ? checkRecordResult->playerPreviousOverallRecord.value().time
                                        : 0;
 
+    // sanity check: 'isTopRecordPerSeason' should always contain the entries for default and most relevant season
+    // this should only be possible if the database is edited manually
+    if (checkRecordResult->isTopRecordPerSeason.count(Timerun::DEFAULT_SEASON_ID) == 0) {
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: missing overall record details for the completed run. "
+                            "The record was saved, but completion message cannot be generated.",
+                            func));
+    }
+
+    if (checkRecordResult->isTopRecordPerSeason.count(checkRecordResult->mostRelevantSeasonId) == 0) {
+      throw std::runtime_error(
+        StringUtils::format("%s: internal error: missing seasonal record details for the completed run. "
+                            "The record was saved, but completion message cannot be generated.",
+                            func));
+    }
+
     // Overall record
     if (checkRecordResult->isTopRecordPerSeason.at(Timerun::DEFAULT_SEASON_ID)) {
-      const auto record = checkRecordResult->newOwnRecordsPerSeason.at(Timerun::DEFAULT_SEASON_ID);
+      // should not happen, but let's not crash the server - if we hit this, the task is broken
+      assert(checkRecordResult->newOwnRecordsPerSeason.count(Timerun::DEFAULT_SEASON_ID) > 0);
 
-      previousTopRecordTime = checkRecordResult->previousOverallRecord.has_value()
-                                ? checkRecordResult->previousOverallRecord.value().time
-                                : 0;
+      if (checkRecordResult->newOwnRecordsPerSeason.count(Timerun::DEFAULT_SEASON_ID) == 0) {
+        throw std::runtime_error(
+          StringUtils::format("%s: internal error: missing personal entries of overall records for the completed run. "
+                              "The record was saved, but completion message cannot be generated.",
+                              func));
+      }
+
+      const auto &record                  = checkRecordResult->newOwnRecordsPerSeason.at(Timerun::DEFAULT_SEASON_ID);
+      const int32_t previousTopRecordTime = checkRecordResult->previousOverallRecord.has_value()
+                                              ? checkRecordResult->previousOverallRecord.value().time
+                                              : 0;
 
       // print banner only if there was an existing overall record
       if (completionTime < previousTopRecordTime) {
@@ -549,11 +569,20 @@ void TimerunV2::checkRecord(Player *player) {
     }
     // Relevant season record
     else if (checkRecordResult->isTopRecordPerSeason.at(checkRecordResult->mostRelevantSeasonId)) {
-      const auto &record = checkRecordResult->newOwnRecordsPerSeason.at(checkRecordResult->mostRelevantSeasonId);
+      // should not happen, but let's not crash the server - if we hit this, the task is broken
+      assert(checkRecordResult->newOwnRecordsPerSeason.count(checkRecordResult->mostRelevantSeasonId) > 0);
 
-      previousTopRecordTime = checkRecordResult->previousSeasonalRecord.has_value()
-                                ? checkRecordResult->previousSeasonalRecord.value().time
-                                : 0;
+      if (checkRecordResult->newOwnRecordsPerSeason.count(checkRecordResult->mostRelevantSeasonId) == 0) {
+        throw std::runtime_error(
+          StringUtils::format("%s: internal error: missing personal entries of seasonal records for the completed run. "
+                              "The record was saved, but completion message cannot be generated.",
+                              func));
+      }
+
+      const auto &record = checkRecordResult->newOwnRecordsPerSeason.at(checkRecordResult->mostRelevantSeasonId);
+      const int32_t previousTopRecordTime = checkRecordResult->previousSeasonalRecord.has_value()
+                                              ? checkRecordResult->previousSeasonalRecord.value().time
+                                              : 0;
 
       // print banner only if there was an existing seasonal record
       if (completionTime < previousTopRecordTime) {
