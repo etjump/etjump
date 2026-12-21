@@ -788,6 +788,10 @@ void TimerunRepository::editSeason(const Timerun::EditSeasonParams &params) {
     throw std::runtime_error(StringUtils::format("No season matching name `%s`", params.name));
   }
 
+  if (seasonId == Timerun::DEFAULT_SEASON_ID) {
+    throw std::runtime_error("The default season cannot be edited.");
+  }
+
   std::vector<std::string> updatedFields;
   std::vector<std::string> updatedParams;
   bool anythingToUpdate = false;

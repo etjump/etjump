@@ -27,6 +27,8 @@
 #include <cstdint>
 #include <memory>
 
+#include "../game/q_shared.h"
+
 namespace ETJump {
 // These keeps track of how 'JoinServer' and 'ServerStatus' UI scripts work.
 // This let's us use a single script and .menu file for serverinfo panel,
@@ -55,5 +57,9 @@ struct UIContext {
   std::unique_ptr<VidRestartTracker> vidRestartTracker;
 
   ServerAction serverAction;
+
+  // used in menu preview rendering
+  vec4_t crosshairColor;
+  vec4_t crosshairColorAlt;
 };
 } // namespace ETJump
