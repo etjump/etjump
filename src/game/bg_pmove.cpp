@@ -22,6 +22,12 @@ extern vmCvar_t g_cheats;
 #endif
 
 namespace ETJump {
+// how many consecutive frames the player is allowed to be inside a solid
+// while 'nowallbug' is enabled, before velocity is cleared
+inline constexpr int32_t MAX_WALLBUG_FRAMES = 10;
+// how far the player may move and still count as being in the same spot
+inline constexpr float WALLBUG_POS_EPSILON = 0.125f;
+
 static bool hasJustStoodUp() {
   return pm->pmext->proneTime - pm->pmext->jumpTime == PRONE_JUMP_DELAY_TIME;
 }
@@ -1815,10 +1821,26 @@ static void PM_GroundTrace(void) {
   PM_TraceAllLegs(&trace, &pm->pmext->proneLegsOffset, pm->ps->origin, point);
   pml.groundTrace = trace;
 
-  if (pm->pmext->sharedWSKeys.noWallbug) {
-    if (trace.allsolid && pm->ps->pm_type != PM_NOCLIP) {
+  if (pm->pmext->sharedWSKeys.noWallbug && pm->ps->pm_type != PM_NOCLIP && trace.allsolid) {
+    const bool sameSpot =
+      pm->pmext->numWallbugFrames > 0 && DistanceSquared(pm->ps->origin, pm->pmext->lastWallbugPos) <=
+                                           ETJump::WALLBUG_POS_EPSILON * ETJump::WALLBUG_POS_EPSILON;
+
+    if (!sameSpot) {
+      VectorCopy(pm->ps->origin, pm->pmext->lastWallbugPos);
+      pm->pmext->numWallbugFrames = 1;
+    } else {
+      pm->pmext->numWallbugFrames++;
+    }
+
+    // Com_Printf("numWallbugFrames: %i lastWallbugPos: %s\n", pm->pmext->numWallbugFrames,
+    //            vtosf(pm->pmext->lastWallbugPos));
+
+    if (pm->pmext->numWallbugFrames >= ETJump::MAX_WALLBUG_FRAMES) {
       VectorClear(pm->ps->velocity);
     }
+  } else {
+    pm->pmext->numWallbugFrames = 0;
   }
 
   // do something corrective if the trace starts in a solid...
