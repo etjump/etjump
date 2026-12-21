@@ -203,6 +203,11 @@ void init(const int32_t legacyClient, const int32_t clientVersion) {
   initKeepAlive();
 
   parseChangelogs();
+
+  ui.colorParser->parseColorString(cg_crosshairColor.string, ui.crosshairColor);
+  ui.crosshairColor[3] = std::clamp(cg_crosshairAlpha.value, 0.0f, 1.0f);
+  ui.colorParser->parseColorString(cg_crosshairColorAlt.string, ui.crosshairColorAlt);
+  ui.crosshairColorAlt[3] = std::clamp(cg_crosshairAlphaAlt.value, 0.0f, 1.0f);
 }
 
 void shutdown() {
