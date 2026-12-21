@@ -525,6 +525,8 @@ typedef struct {
   bool jumpDelayBug;
 
   ETJump::SharedWorldspawnKeys sharedWSKeys;
+  vec3_t lastWallbugPos;
+  int32_t numWallbugFrames;
 } pmoveExt_t; // data used both in client and server - store it here
               // instead of playerstate to prevent different engine versions of
               // playerstate between XP and MP
