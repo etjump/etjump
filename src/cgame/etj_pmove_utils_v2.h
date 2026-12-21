@@ -87,8 +87,8 @@ public:
 
   // based on 'cg.predictedPlayerState', interpolated in spec/demo playback
   [[nodiscard]] const State &getState() const;
-  // based on 'cg.snap->ps' if it holds every physics frame in spec/demo
-  // playback, otherwise same as 'getState', for HUDs that never lerp
+  // based on 'cg.snap->ps' if it holds every physics frame in spec/demo playback,
+  // otherwise same as 'getState', for HUDs where having snapped velocity is important (e.g. accelmeter)
   [[nodiscard]] const State &getAccurateState() const;
 
   static PmoveSingleResult pmoveSingle(pmove_t &pm, pml_t &pml, const EnumBitset<PmoveDefaultInput> &defaultInput);
@@ -123,9 +123,6 @@ public:
   // In any other scenario, we cannot fully trust it, because it has some form
   // of interpolation applied to it - most notably, velocity isn't snapped,
   // so we cannot properly measure for example acceleration.
-  // TODO: all code that uses this needs to be revised once
-  // 'g_synchronousClients' is implemented, because we no longer use
-  // predicted playerstate with that, but rather 'cg.snap->ps'
   bool ppsIsAccurate(const pmove_t &pm);
 
 private:
@@ -150,9 +147,11 @@ private:
   // true if snapshots arrive at physics framerate ('sv_fps 125' & 'snaps 125')
   bool snapCadenceMatchesPmove();
 
-  State ppsState{};
+  State predictedState{};
   State snapState{};
   bool useSnapState{};
+  bool snapStateValid{};
+  int32_t snapStateTime{};
 
   // a single late or dropped snapshot shouldn't turn off HUDs that need
   // accurate data, so cadence only mismatches after this many in a row

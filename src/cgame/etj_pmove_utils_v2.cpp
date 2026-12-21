@@ -155,15 +155,19 @@ bool PmoveUtilsV2::check() const {
 }
 
 void PmoveUtilsV2::runFrame() {
-  runPmove(ppsState, cg.predictedPlayerState);
+  runPmove(predictedState, cg.predictedPlayerState);
 
   // in spec/demo playback, 'cg.predictedPlayerState' is interpolated between
   // snapshots, so HUDs that need real per-frame values use the snapshot itself
   // if it contains every physics frame
   useSnapState = (cg.demoPlayback || (cg.snap->ps.pm_flags & PMF_FOLLOW)) && snapCadenceMatchesPmove();
 
-  if (useSnapState) {
+  // the snapshot only changes when a new one arrives,
+  // so avoid recomputing its pmove state on every rendered frame at high FPS
+  if (useSnapState && (!snapStateValid || snapStateTime != cg.snap->serverTime)) {
     runPmove(snapState, cg.snap->ps);
+    snapStateTime  = cg.snap->serverTime;
+    snapStateValid = true;
   }
 }
 
@@ -191,11 +195,11 @@ void PmoveUtilsV2::runPmove(State &s, const playerState_t &ps) {
 }
 
 const PmoveUtilsV2::State &PmoveUtilsV2::getState() const {
-  return ppsState;
+  return predictedState;
 }
 
 const PmoveUtilsV2::State &PmoveUtilsV2::getAccurateState() const {
-  return useSnapState ? snapState : ppsState;
+  return useSnapState ? snapState : predictedState;
 }
 
 void PmoveUtilsV2::updateState(State &s, const float wishspeed, const float accel) {

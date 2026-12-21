@@ -173,7 +173,6 @@ bool DrawSpeed2::beforeRender() {
 
   // accel coloring never lerps, so it uses the accurate state,
   // and advanced coloring requires it to actually be accurate
-  // TODO: revisit with 'g_synchronousClients'
   const PmoveUtilsV2::State &accurate = cgame.hudData.pmoveV2->getAccurateState();
   const float accurateSpeed           = VectorLength2(accurate.pm.ps->velocity);
 
