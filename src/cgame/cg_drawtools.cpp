@@ -1803,7 +1803,7 @@ int MaxCharsForWidth(const char *text, float scalex, float width, fontInfo_t *fo
   int limit    = 0;
 
   while (text != nullptr) {
-    if (static_cast<float>(CG_Text_Width_Ext(text, scalex, 0, font)) < width) {
+    if (static_cast<float>(CG_Text_Width_Ext(text, scalex, 0, font)) <= width) {
       maxChars = Q_PrintStrlen(text);
       break;
     }
