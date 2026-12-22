@@ -61,6 +61,7 @@ public:
   bool hasPermission(const gentity_t *ent, char flag) const;
 
   [[nodiscard]] int32_t getID(int32_t clientNum) const;
+  [[nodiscard]] std::string getGUID(int32_t clientNum) const;
   [[nodiscard]] int32_t getLevel(const gentity_t *ent) const;
 
   [[nodiscard]] const UserV2 *getUser(int32_t clientNum) const;
@@ -118,6 +119,10 @@ private:
 
   void printGreeting(int32_t clientNum) const;
   std::string formatGreeting(const gentity_t *ent, const std::string &greeting) const;
+
+  // true if the slot still belongs to the same connected client that
+  // started an async task, i.e. it hasn't disconnected or been replaced
+  [[nodiscard]] bool isCurrentClient(int32_t clientNum, const std::string &guid) const;
 
   // -1 if the user is not connected
   [[nodiscard]] int32_t clientNumFromID(int32_t id) const;

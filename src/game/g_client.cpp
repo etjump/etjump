@@ -2642,4 +2642,10 @@ void ClientDisconnect(int clientNum) {
 
   ETJump::FuncStaticClient::saveStatesForClient(ent);
   ETJump::FuncStaticClient::resetEntsForClient(clientNum);
+
+#ifdef NEW_AUTH
+  // the disconnect handlers above (and their data, keyed by GUID) still
+  // need the client's session data, so reset it only after they're done
+  game.sessionV2->onClientDisconnect(clientNum);
+#endif
 }

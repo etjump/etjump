@@ -163,13 +163,15 @@ private:
   // Commands that are sent to client when they successfully save a position
   static void sendClientCommands(gentity_t *ent, int position);
 
+  // Interface to get player guid
+  [[nodiscard]] std::string clientGuid(const gentity_t *ent) const;
+
   // All clients' save related data
   std::unordered_map<std::string, Client> _clients;
 
   // Disconnected clients saved position data
   std::unordered_map<std::string, DisconnectedClient> _savedPositions;
 
-  // Interface to get player guid
   const std::shared_ptr<Session> _session;
 };
 } // namespace ETJump

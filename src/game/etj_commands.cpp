@@ -606,7 +606,11 @@ static bool bestSegments(gentity_t *ent, Arguments argv) {
     return false;
   }
 
+#ifdef NEW_AUTH
+  const int32_t callerId = game.sessionV2->getID(clientNum);
+#else
   const int32_t callerId = ETJump::session->GetId(ent);
+#endif
 
   if (callerId <= 0) {
     Printer::chat(clientNum, "^3best-segments: ^7Failed to fetch user ID - try reconnecting. If "
@@ -761,7 +765,11 @@ static bool bestSegmentHistory(gentity_t *ent, Arguments argv) {
     return false;
   }
 
+#ifdef NEW_AUTH
+  const int32_t callerId = game.sessionV2->getID(clientNum);
+#else
   const int32_t callerId = ETJump::session->GetId(ent);
+#endif
 
   if (callerId <= 0) {
     Printer::chat(clientNum, "^3best-segments-history: ^7Failed to fetch user ID - try "
@@ -1005,7 +1013,11 @@ static bool recordHistory(gentity_t *ent, Arguments argv) {
   }
 
   if (!userId.has_value()) {
+#ifdef NEW_AUTH
+    const int32_t callerId = game.sessionV2->getID(clientNum);
+#else
     const int32_t callerId = ETJump::session->GetId(ent);
+#endif
 
     if (callerId <= 0) {
       Printer::chat(clientNum, "^3record-history: ^7Failed to fetch user ID - try reconnecting. If "
@@ -1128,7 +1140,11 @@ static bool removeRecord(gentity_t *ent, Arguments argv) {
     map = optMap.has_value() ? optMap.value().text : level.rawmapname;
   }
 
+#ifdef NEW_AUTH
+  const int32_t callerId = game.sessionV2->getID(clientNum);
+#else
   const int32_t callerId = ETJump::session->GetId(ent);
+#endif
 
   // should not happen, console can't call this
   if (callerId <= 0) {
@@ -1137,7 +1153,11 @@ static bool removeRecord(gentity_t *ent, Arguments argv) {
     return false;
   }
 
+#ifdef NEW_AUTH
+  const bool isAdmin = game.sessionV2->hasPermission(ent, CommandFlags::TIMERUN_MANAGEMENT);
+#else
   const bool isAdmin = ETJump::session->HasPermission(ent, CommandFlags::TIMERUN_MANAGEMENT);
+#endif
 
   if (optUser.has_value() && optUser.value().integer != callerId && !isAdmin) {
     Printer::chat(clientNum, "^3remove-record: ^7you must be an administrator "
@@ -1232,7 +1252,11 @@ static bool listRemovedRecords(gentity_t *ent, Arguments argv) {
   const auto optPage      = command.getOptional("page");
   const auto optPageSize  = command.getOptional("page-size");
 
+#ifdef NEW_AUTH
+  const int32_t callerId = game.sessionV2->getID(clientNum);
+#else
   const int32_t callerId = ETJump::session->GetId(clientNum);
+#endif
 
   // should not happen, console can't call this
   if (callerId <= 0) {
@@ -1351,7 +1375,11 @@ static bool restoreRecord(gentity_t *ent, Arguments argv) {
   const auto optForce    = command.getOptional("force");
   const bool force       = optForce.has_value() ? optForce.value().boolean : false;
 
+#ifdef NEW_AUTH
+  const int32_t callerId = game.sessionV2->getID(clientNum);
+#else
   const int32_t callerId = ETJump::session->GetId(clientNum);
+#endif
 
   // should not happen, console can't call this
   if (callerId <= 0) {
@@ -1360,7 +1388,11 @@ static bool restoreRecord(gentity_t *ent, Arguments argv) {
     return false;
   }
 
+#ifdef NEW_AUTH
+  const bool isAdmin = game.sessionV2->hasPermission(ent, CommandFlags::TIMERUN_MANAGEMENT);
+#else
   const bool isAdmin = ETJump::session->HasPermission(ent, CommandFlags::TIMERUN_MANAGEMENT);
+#endif
 
   game.timerunV2->restoreRecord({clientNum, callerId, recordId, force, isAdmin});
 
@@ -1492,7 +1524,11 @@ static bool removeSegment(gentity_t *ent, Arguments argv) {
     return false;
   }
 
+#ifdef NEW_AUTH
+  const int32_t callerId = game.sessionV2->getID(clientNum);
+#else
   const int32_t callerId = ETJump::session->GetId(ent);
+#endif
 
   if (callerId <= 0) {
     Printer::chat(clientNum, "^3remove-segment: ^7Failed to fetch user ID - try reconnecting. If "
@@ -1500,7 +1536,11 @@ static bool removeSegment(gentity_t *ent, Arguments argv) {
     return false;
   }
 
+#ifdef NEW_AUTH
+  const bool isAdmin = game.sessionV2->hasPermission(ent, CommandFlags::TIMERUN_MANAGEMENT);
+#else
   const bool isAdmin = ETJump::session->HasPermission(ent, CommandFlags::TIMERUN_MANAGEMENT);
+#endif
 
   if (optUser.has_value() && optUser.value().integer != callerId && !isAdmin) {
     Printer::chat(clientNum, "^3remove-segment: ^7you must be an administrator "
@@ -1588,7 +1628,11 @@ static bool restoreSegment(gentity_t *ent, Arguments argv) {
   const auto optForce     = command.getOptional("force");
   const bool force        = optForce.has_value() ? optForce.value().boolean : false;
 
+#ifdef NEW_AUTH
+  const int32_t callerId = game.sessionV2->getID(clientNum);
+#else
   const int32_t callerId = ETJump::session->GetId(clientNum);
+#endif
 
   if (callerId <= 0) {
     Printer::chat(clientNum, "^3restore-segment: ^7Failed to fetch user ID - try reconnecting. If "
@@ -1596,7 +1640,11 @@ static bool restoreSegment(gentity_t *ent, Arguments argv) {
     return false;
   }
 
+#ifdef NEW_AUTH
+  const bool isAdmin = game.sessionV2->hasPermission(ent, CommandFlags::TIMERUN_MANAGEMENT);
+#else
   const bool isAdmin = ETJump::session->HasPermission(ent, CommandFlags::TIMERUN_MANAGEMENT);
+#endif
 
   game.timerunV2->restoreSegment({clientNum, callerId, segmentId, force, isAdmin});
 
@@ -1658,7 +1706,11 @@ static bool listRemovedSegments(gentity_t *ent, Arguments argv) {
   const auto optPage      = command.getOptional("page");
   const auto optPageSize  = command.getOptional("page-size");
 
+#ifdef NEW_AUTH
+  const int32_t callerId = game.sessionV2->getID(clientNum);
+#else
   const int32_t callerId = ETJump::session->GetId(clientNum);
+#endif
 
   if (callerId <= 0) {
     Printer::chat(clientNum, "^3list-removed-segments: ^7Failed to fetch user ID - try "

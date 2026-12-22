@@ -29,7 +29,19 @@
 #include "etj_worldspawn.h"
 #include "utilities.hpp"
 
+#ifdef NEW_AUTH
+  #include "etj_session_v2.h"
+#endif
+
 namespace ETJump {
+std::string SaveSystem::clientGuid(const gentity_t *ent) const {
+#ifdef NEW_AUTH
+  return game.sessionV2->getGUID(ClientNum(ent));
+#else
+  return _session->Guid(ent);
+#endif
+}
+
 SaveSystem::Client::Client() {
   for (int i = 0; i < MAX_SAVED_POSITIONS; i++) {
     alliesSaves[i].isValid  = false;
@@ -68,7 +80,7 @@ SaveSystem::DisconnectedClient::DisconnectedClient() {
 void SaveSystem::save(gentity_t *ent) {
   auto *client           = ent->client;
   const int clientNum    = ClientNum(ent);
-  const std::string guid = _session->Guid(ent);
+  const std::string guid = clientGuid(ent);
 
   if (!client) {
     return;
@@ -292,7 +304,7 @@ void SaveSystem::forceSave(const gentity_t *location, gentity_t *ent) {
   SavePosition *pos;
   const auto *client     = ent->client;
   const int clientNum    = ClientNum(ent);
-  const std::string guid = _session->Guid(ent);
+  const std::string guid = clientGuid(ent);
 
   if (!client || !location) {
     return;
@@ -339,7 +351,7 @@ void SaveSystem::forceSave(const gentity_t *location, gentity_t *ent) {
 // Loads backup position
 void SaveSystem::loadBackupPosition(gentity_t *ent) {
   const auto *client     = ent->client;
-  const std::string guid = _session->Guid(ent);
+  const std::string guid = clientGuid(ent);
 
   if (!client) {
     return;
@@ -500,7 +512,7 @@ void SaveSystem::unload(gentity_t *ent) {
 void SaveSystem::saveLastLoadPos(gentity_t *ent) {
   SavePosition *pos;
   const auto *client     = ent->client;
-  const std::string guid = _session->Guid(ent);
+  const std::string guid = clientGuid(ent);
 
   if (client->sess.sessionTeam == TEAM_ALLIES) {
     pos = &_clients[guid].alliesLastLoadPos;
@@ -514,11 +526,11 @@ void SaveSystem::saveLastLoadPos(gentity_t *ent) {
 }
 
 void SaveSystem::resetSavedPositions(gentity_t *ent) {
-  _clients.erase(_session->Guid(ent));
+  _clients.erase(clientGuid(ent));
 }
 
 void SaveSystem::clearTimerunSaves(gentity_t *ent) {
-  const std::string guid = _session->Guid(ent);
+  const std::string guid = clientGuid(ent);
 
   for (int i = 0; i < MAX_SAVED_POSITIONS; i++) {
     if (_clients[guid].alliesSaves[i].isTimerunSave) {
@@ -598,7 +610,7 @@ void SaveSystem::savePositionsToDatabase(gentity_t *ent) {
     return;
   }
 
-  const std::string guid = _session->Guid(ent);
+  const std::string guid = clientGuid(ent);
   DisconnectedClient client{};
 
   for (int i = 0; i < MAX_SAVED_POSITIONS; i++) {
@@ -629,7 +641,7 @@ void SaveSystem::loadPositionsFromDatabase(gentity_t *ent) {
     return;
   }
 
-  const std::string guid = _session->Guid(ent);
+  const std::string guid = clientGuid(ent);
   const auto it          = _savedPositions.find(guid);
 
   if (it == _savedPositions.cend()) {
@@ -674,7 +686,7 @@ void SaveSystem::storeTeamQuickDeployPosition(gentity_t *ent, team_t team) {
   const auto lastValidSave = getValidTeamSaveForSlot(ent, team, 0);
 
   if (lastValidSave) {
-    const auto client   = &_clients[_session->Guid(ent)];
+    const auto client   = &_clients[clientGuid(ent)];
     const auto autoSave = &client->quickDeployPositions[team];
     *autoSave           = *lastValidSave;
   }
@@ -712,7 +724,7 @@ SaveSystem::SavePosition *SaveSystem::getValidTeamSaveForSlot(gentity_t *ent, co
     return nullptr;
   }
 
-  const auto client = &_clients[_session->Guid(ent)];
+  const auto client = &_clients[clientGuid(ent)];
   SavePosition *pos;
 
   if (team == TEAM_ALLIES) {
@@ -737,7 +749,7 @@ SaveSystem::SavePosition *SaveSystem::getValidTeamUnloadPos(gentity_t *ent, cons
     return nullptr;
   }
 
-  const auto client = &_clients[_session->Guid(ent)];
+  const auto client = &_clients[clientGuid(ent)];
   SavePosition *pos;
 
   if (team == TEAM_ALLIES) {
@@ -762,7 +774,7 @@ SaveSystem::SavePosition *SaveSystem::getValidTeamQuickDeploySave(gentity_t *ent
     return nullptr;
   }
 
-  const std::string guid = _session->Guid(ent);
+  const std::string guid = clientGuid(ent);
 
   // we might not have any save data stored yet (e.g. on first team join)
   if (!clientHasSaveData(ent)) {
@@ -811,7 +823,7 @@ void SaveSystem::saveBackupPosition(gentity_t *ent, const SavePosition *pos) {
     return;
   }
 
-  const std::string guid = _session->Guid(ent);
+  const std::string guid = clientGuid(ent);
   SavePosition backup;
 
   VectorCopy(pos->origin, backup.origin);
@@ -850,7 +862,7 @@ void SaveSystem::storePosition(const gclient_s *client, SavePosition *pos) {
 }
 
 int SaveSystem::getLatestSaveSlot(gentity_t *ent) {
-  const std::string guid = _session->Guid(ent);
+  const std::string guid = clientGuid(ent);
   const auto teamSaves =
     ent->client->sess.sessionTeam == TEAM_ALLIES ? _clients[guid].alliesSaves : _clients[guid].axisSaves;
   int slot = -1;
@@ -866,7 +878,7 @@ int SaveSystem::getLatestSaveSlot(gentity_t *ent) {
 }
 
 void SaveSystem::resetLatestSaveSlot(gentity_t *ent) {
-  const std::string guid = _session->Guid(ent);
+  const std::string guid = clientGuid(ent);
   const auto teamSaves =
     ent->client->sess.sessionTeam == TEAM_ALLIES ? _clients[guid].alliesSaves : _clients[guid].axisSaves;
 
@@ -913,7 +925,7 @@ void SaveSystem::teleportPlayer(gentity_t *ent, SavePosition *pos) {
 }
 
 inline bool SaveSystem::clientHasSaveData(gentity_t *ent) {
-  const std::string guid = _session->Guid(ent);
+  const std::string guid = clientGuid(ent);
 
   const auto it = _clients.find(guid);
   return it != _clients.end();

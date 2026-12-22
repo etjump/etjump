@@ -26,12 +26,25 @@
 
 #include <bitset>
 
+#include "etj_local.h"
 #include "etj_printer.h"
 #include "etj_session.h"
 #include "etj_string_utilities.h"
 
+#ifdef NEW_AUTH
+  #include "etj_session_v2.h"
+#endif
+
 namespace ETJump {
 const char *ProgressionTrackers::ETJUMP_PROGRESSION_TRACKER_VALUE_NOT_SET = "-1";
+
+std::string ProgressionTrackers::clientGuid(const gentity_t *ent) const {
+#ifdef NEW_AUTH
+  return game.sessionV2->getGUID(ClientNum(ent));
+#else
+  return session->Guid(ent);
+#endif
+}
 
 ProgressionTrackers::ProgressionTrackers() {
   _progressionTrackers.clear();
@@ -418,7 +431,7 @@ ProgressionTrackers::ProgressionTrackerKeys ProgressionTrackers::ParseTrackerKey
 
 void ProgressionTrackers::onClientDisconnect(const gentity_t *ent) {
   lastUnmetPrint[ClientNum(ent)].clear();
-  const std::string guid = session->Guid(ent);
+  const std::string guid = clientGuid(ent);
 
   if (guid.empty()) {
     G_LogPrintf("Failed to save tracker state for client %i - empty GUID\n", ClientNum(ent));
@@ -430,7 +443,7 @@ void ProgressionTrackers::onClientDisconnect(const gentity_t *ent) {
 }
 
 void ProgressionTrackers::restoreClientProgression(const gentity_t *ent) {
-  const std::string guid = session->Guid(ent);
+  const std::string guid = clientGuid(ent);
 
   if (savedProgression.find(guid) != savedProgression.cend()) {
     std::memcpy(ent->client->pers.progression, savedProgression[guid].data(), sizeof(ent->client->pers.progression));

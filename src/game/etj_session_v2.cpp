@@ -28,11 +28,14 @@
 
   #include "etj_crypto.h"
   #include "etj_filesystem.h"
+  #include "etj_func_static_client.h"
   #include "etj_game.h"
   #include "etj_json_utilities.h"
   #include "etj_local.h"
   #include "etj_motd.h"
   #include "etj_printer.h"
+  #include "etj_progression_tracker.h"
+  #include "etj_save_system.h"
   #include "etj_session_result_types.h"
   #include "etj_timerun_v2.h"
   #include "g_local.h"
@@ -143,7 +146,7 @@ void SessionV2::onClientBegin(const gentity_t *ent) {
 }
 
 void SessionV2::onAuthSuccess(const int32_t clientNum) {
-  const gentity_t *ent   = g_entities + clientNum;
+  gentity_t *ent         = g_entities + clientNum;
   const std::string guid = clients[clientNum].guid;
   const bool firstTime   = ent->client->sess.firstTime;
   const std::string func = __func__;
@@ -194,6 +197,14 @@ void SessionV2::onAuthSuccess(const int32_t clientNum) {
 
       parsePermissions(clientNum);
       game.timerunV2->clientConnect(clientNum, r->user.id);
+
+      // restore per-client state that is keyed by GUID
+      if (g_save.integer) {
+        saveSystem->loadPositionsFromDatabase(ent);
+      }
+
+      progressionTrackers->restoreClientProgression(ent);
+      FuncStaticClient::restoreStatesForClient(ent);
     },
     [this, clientNum, func](const std::runtime_error &e) {
       logger->error("%s failed: %s", func, e.what());
@@ -329,7 +340,11 @@ bool SessionV2::authenticate(const gentity_t *ent) {
       }
 
       if (result->isBanned) {
-        dropBannedClient(clientNum);
+        // the banned client may have left and the slot been reused while the task ran
+        if (isCurrentClient(clientNum, guid)) {
+          dropBannedClient(clientNum);
+        }
+
         return;
       }
 
@@ -434,7 +449,7 @@ bool SessionV2::migrateGuid(const gentity_t *ent) {
         user.id, true, false,
         "Old GUID migrated successfully. Your old user data is now linked to your current GUID.\n");
     },
-    [this, clientNum, cleanName](std::unique_ptr<SynchronizationContext::ResultBase> legacyAuthData) {
+    [this, clientNum, cleanName, guid](std::unique_ptr<SynchronizationContext::ResultBase> legacyAuthData) {
       const auto *const result = dynamic_cast<GuidMigrationResult *>(legacyAuthData.get());
 
       if (result == nullptr) {
@@ -442,7 +457,11 @@ bool SessionV2::migrateGuid(const gentity_t *ent) {
       }
 
       if (result->isBanned) {
-        dropBannedClient(clientNum);
+        // the banned client may have left and the slot been reused while the task ran
+        if (isCurrentClient(clientNum, guid)) {
+          dropBannedClient(clientNum);
+        }
+
         return;
       }
 
@@ -531,7 +550,7 @@ void SessionV2::addNewUser(const int32_t clientNum) {
 
       if (result->isBanned) {
         // the banned client may have left and the slot been reused while the task ran
-        if (!clients[clientNum].guid.empty() && clients[clientNum].guid == guid) {
+        if (isCurrentClient(clientNum, guid)) {
           dropBannedClient(clientNum);
         }
 
@@ -697,6 +716,10 @@ int32_t SessionV2::getID(const int32_t clientNum) const {
   }
 
   return clients[clientNum].user->id;
+}
+
+std::string SessionV2::getGUID(const int32_t clientNum) const {
+  return clients[clientNum].guid;
 }
 
 int32_t SessionV2::getLevel(const gentity_t *ent) const {
@@ -1777,6 +1800,16 @@ std::string SessionV2::formatGreeting(const gentity_t *ent, const std::string &g
   StringUtils::replaceAll(s, "[d]", TimeStampDifferenceToString(static_cast<int32_t>(t - lastSeen)));
 
   return s;
+}
+
+bool SessionV2::isCurrentClient(const int32_t clientNum, const std::string &guid) const {
+  const gclient_t *client = g_entities[clientNum].client;
+
+  if (!client || client->pers.connected == CON_DISCONNECTED) {
+    return false;
+  }
+
+  return !guid.empty() && clients[clientNum].guid == guid;
 }
 
 int32_t SessionV2::clientNumFromID(const int32_t id) const {

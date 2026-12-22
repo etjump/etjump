@@ -108,6 +108,8 @@ public:
   void restoreClientProgression(const gentity_t *ent);
 
 private:
+  [[nodiscard]] std::string clientGuid(const gentity_t *ent) const;
+
   void useTracker(gentity_t *ent, gentity_t *activator, const ProgressionTracker &tracker);
   void printUnmetRequirements(const gentity_t *ent, const gentity_t *activator, const ProgressionTracker &tracker);
 

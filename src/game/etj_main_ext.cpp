@@ -178,9 +178,7 @@ void OnClientBegin(gentity_t *ent) {
 void OnClientDisconnect(gentity_t *ent) {
   const int clientNum = ClientNum(ent);
 
-#ifdef NEW_AUTH
-  game.sessionV2->onClientDisconnect(clientNum);
-#else
+#ifndef NEW_AUTH
   G_DPrintf("OnClientDisconnect called by %d\n", clientNum);
   ETJump::session->OnClientDisconnect(clientNum);
 #endif

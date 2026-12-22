@@ -29,8 +29,13 @@
 
 #include "etj_entity_utilities.h"
 #include "etj_entity_utilities_shared.h"
+#include "etj_local.h"
 #include "etj_portalgun_shared.h"
 #include "etj_session.h"
+
+#ifdef NEW_AUTH
+  #include "etj_session_v2.h"
+#endif
 
 namespace ETJump {
 std::unordered_map<std::string, std::vector<FuncStaticClient::State>> FuncStaticClient::funcStaticClientSessionState;
@@ -351,7 +356,11 @@ void FuncStaticClient::scriptEvent(gentity_t *self, const char *trigger) {
 
 void FuncStaticClient::saveStatesForClient(const gentity_t *client) {
   const int32_t clientNum = ClientNum(client);
-  const std::string guid  = session->Guid(client);
+#ifdef NEW_AUTH
+  const std::string guid = game.sessionV2->getGUID(clientNum);
+#else
+  const std::string guid = session->Guid(client);
+#endif
 
   // shouldn't happen
   if (guid.empty()) {
@@ -392,7 +401,11 @@ void FuncStaticClient::resetEntsForClient(int32_t clientNum) {
 
 void FuncStaticClient::restoreStatesForClient(const gentity_t *client) {
   const int32_t clientNum = ClientNum(client);
-  const std::string guid  = session->Guid(client);
+#ifdef NEW_AUTH
+  const std::string guid = game.sessionV2->getGUID(clientNum);
+#else
+  const std::string guid = session->Guid(client);
+#endif
 
   // shouldn't happen
   if (guid.empty()) {
