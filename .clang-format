@@ -182,7 +182,7 @@ IncludeCategories:
     Priority: 1
     SortPriority: 1
     CaseSensitive: false
-  # 2. Bundled third-party headers (deps/)
+  # 2. Bundled third-party headers (third_party/)
   - Regex: '^"(json|fmt|toml11|gtest|gmock|isl)/'
     Priority: 1
     SortPriority: 2

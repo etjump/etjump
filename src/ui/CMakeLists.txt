@@ -43,7 +43,7 @@ if (USE_TEST_FAULTS)
 	target_compile_definitions(ui PRIVATE USE_TEST_FAULTS)
 endif ()
 
-target_link_libraries(ui PRIVATE cxx_compiler_opts libjson libsha1 fmt::fmt)
+target_link_libraries(ui PRIVATE cxx_compiler_opts jsoncpp_object libsha1 fmt::fmt)
 set_target_properties(ui PROPERTIES
 	LIBRARY_OUTPUT_DIRECTORY "${BASE_DIR_PATH}"
 	LIBRARY_OUTPUT_DIRECTORY_DEBUG "${BASE_DIR_PATH}"

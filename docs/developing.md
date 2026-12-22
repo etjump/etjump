@@ -20,7 +20,9 @@ For any questions, ETJump has its own [Discord](https://discord.gg/AcyWMqR) serv
 
 * `assets` contains all static files ETJump uses at runtime. Things like menus, graphics, shaders and other scripts are stored here.
 * `cmake` contains CMake scripts used during project generation, including toolchains for various platforms.
-* `deps` contains all bundled dependencies ETJump uses under the hood. If you need to add a new dependency, this is the place for it. A glue `CMakeLists.txt` might need to be added in case a library doesn't come with one.
+* `third_party` contains all bundled dependencies ETJump uses under the hood. Most are git submodules pinned to an upstream tag or commit.
+  SQLite (amalgamation), `sha-1` and `uuid4` are vendored in-tree. If you need to add a new dependency, this is the place for it.
+  Local glue or build options belong in a `cmake/Configure*.cmake` module included from the root `CMakeLists.txt`, not inside a submodule.
 * `docs` contains all ETJump development related documentation.
 * `scripts` contain auxiliary shell scripts.
 * `src` is the code repository.
@@ -40,6 +42,24 @@ For any questions, ETJump has its own [Discord](https://discord.gg/AcyWMqR) serv
 Note:
 * After the CMake configuration, the `build/etjump` directory will contain a copy of the `assets` folder.
 * If a new asset is added, you need to re-run the CMake configuration (simply run `cmake .` in the `build` directory).
+
+## Updating dependencies
+
+Dependencies live under `third_party/`. `fmt`, `googletest`, `jsoncpp`, `toml11` and `sqlite_modern_cpp` are git submodules pinned to an upstream tag or commit.
+SQLite (amalgamation), `sha-1` and `uuid4` are vendored directly in the repository.
+
+To update a submodule dependency, check out the desired upstream ref inside the submodule, then commit the updated gitlink:
+
+```sh
+git -C third_party/fmt fetch --tags origin
+git -C third_party/fmt checkout 11.1.0
+git add third_party/fmt
+git commit -m "Update fmt to 11.1.0"
+```
+
+Review the upstream changes with `git diff --submodule=diff` (or `git diff` with `diff.submodule = diff` configured).
+To add a new dependency, add it as a submodule under `third_party/` and wire it up in a `cmake/Configure*.cmake` module included from the root `CMakeLists.txt`.
+Prefer submodules over vendored dependencies.
 
 ## IDEs
 

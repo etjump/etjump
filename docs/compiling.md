@@ -21,7 +21,9 @@ Compiling the source code is a straightforward process. Below you will find inst
 ## Prerequisites
 
 To compile etjump source code, you only need a few things:
-* [Git](https://git-scm.com/) or [Git Desktop](https://desktop.github.com/) to fetch the repository. 
+* [Git](https://git-scm.com/) or [Git Desktop](https://desktop.github.com/) to fetch the repository.
+  Dependencies are included as git submodules, so clone with `--recurse-submodules` (or run `git submodule update --init --recursive` in an existing clone).
+  Source archives downloaded from GitHub do not include submodules.
 * [CMake](https://cmake.org/) to generate build files.
 * A C++ compiler for your platform - supported compilers are GCC, Clang, MSVC and MinGW.
 
@@ -79,7 +81,7 @@ For a plain terminal workflow, compile the project with `Makefiles` (or `Ninja`)
 
 * Generate __x86_64__ Makefiles:
     ```sh
-    $ git clone https://github.com/etjump/etjump.git && cd etjump
+    $ git clone --recurse-submodules https://github.com/etjump/etjump.git && cd etjump
     $ mkdir build && cd build
     $ cmake .. -DCMAKE_BUILD_TYPE=Release
     # or "-DCMAKE_BUILD_TYPE=Debug" to compile debug binaries 
@@ -87,7 +89,7 @@ For a plain terminal workflow, compile the project with `Makefiles` (or `Ninja`)
 * Or generate __x86_32__ Makefiles:  
     Make sure `gcc-multilib` is installed first.
     ```sh
-    $ git clone https://github.com/etjump/etjump.git && cd etjump
+    $ git clone --recurse-submodules https://github.com/etjump/etjump.git && cd etjump
     $ mkdir build && cd build
     cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=../cmake/Toolchain-cross-x86-linux.cmake
     ```
@@ -125,7 +127,7 @@ Visual Studio offers a complete Windows development and debugging experience. Bo
 Generate the `sln` solution:
 
 ```sh
-$ git clone https://github.com/etjump/etjump.git && cd etjump
+$ git clone --recurse-submodules https://github.com/etjump/etjump.git && cd etjump
 $ mkdir build && cd build
 $ cmake .. -G "Visual Studio 17 2022" -A Win32 # adjust if necessary
 ```
@@ -189,7 +191,7 @@ _One can also use `mingw-w64` on linux to cross-compile windows binaries (next s
 4. Open up the directory where you want to clone the `etjump` repository into (eg. `Documents/Git`)
 5. Run next commands:
     ```sh
-    $ git clone https://github.com/etjump/etjump.git && cd etjump
+    $ git clone --recurse-submodules https://github.com/etjump/etjump.git && cd etjump
     $ mkdir build && cd build
     cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=../cmake/Toolchain-cross-mingw-x86-windows.cmake -G "MinGW Makefiles"
     # -j4 = use 4 threads
@@ -263,7 +265,7 @@ For a plain terminal workflow, install the Apple developer tools and compile wit
 
 * Generate __x86_64__ Makefiles:
     ```sh
-    $ git clone https://github.com/etjump/etjump.git && cd etjump
+    $ git clone --recurse-submodules https://github.com/etjump/etjump.git && cd etjump
     $ mkdir build && cd build
     $ cmake .. -DCMAKE_BUILD_TYPE=Release
     # or "-DCMAKE_BUILD_TYPE=Debug" to compile debug binaries 

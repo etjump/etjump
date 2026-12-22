@@ -100,32 +100,6 @@ parse_changelog(CHANGELOG_CVARS CHANGELOG_CVAR_STR)
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/cmake/version_headers.h.in"
 		"${CMAKE_CURRENT_SOURCE_DIR}/assets/ui/changelog/version_headers.h" @ONLY)
 
-add_subdirectory(deps/json)
-add_subdirectory(deps/sha-1)
-add_subdirectory(deps/sqlite)
-add_subdirectory(deps/sqlite_modern_cpp)
-add_subdirectory(deps/gtest)
-add_subdirectory(deps/uuid4)
-add_subdirectory(deps/toml11)
-
-# fmt 10.0.0 changed default of FMT_INSTALL from OFF to ON
-set(FMT_INSTALL OFF)
-add_subdirectory(deps/fmt EXCLUDE_FROM_ALL)
-
-target_link_libraries(libjson PRIVATE cxx_compiler_opts_w0)
-target_link_libraries(libsha1 PRIVATE cxx_compiler_opts_w0)
-target_link_libraries(libuuid4 PRIVATE cxx_compiler_opts_w0)
-target_link_libraries(libsqlite PRIVATE cxx_compiler_opts_w0)
-target_link_libraries(fmt PRIVATE cxx_compiler_opts_w0)
-# Header-only dependencies must NOT be silenced by linking cxx_compiler_opts_w0
-# (WARN 0 -> -w, /W0 on MSVC) with INTERFACE. On an INTERFACE library that puts the
-# option into the consumer's link interface, silently disabling every warning for
-# qagame and cgame. Warnings from a dependency's headers are suppressed with SYSTEM
-# includes instead - libsqlite_modern_cpp declares its own, toml11 declares a plain
-# one, so it is re-declared as system here.
-target_include_directories(toml11 SYSTEM INTERFACE
-	"$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/deps/toml11/include>")
-
 # setup directories for IDEs that use them (Visual Studio, XCode...)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 set_property(GLOBAL PROPERTY PREDEFINED_TARGETS_FOLDER CMake)
@@ -133,8 +107,17 @@ set_property(GLOBAL PROPERTY PREDEFINED_TARGETS_FOLDER CMake)
 set(BUNDLED_TARGETS_FOLDER Bundled)
 set(PACKING_TARGETS_FOLDER Package)
 
-set_target_properties(gmock gmock_main gtest gtest_main libjson libsha1 libsqlite libsqlite_modern_cpp libuuid4 fmt toml11
-                      PROPERTIES FOLDER ${BUNDLED_TARGETS_FOLDER})
+# Submodule dependencies
+include(ConfigureFmt)
+include(ConfigureGoogleTest)
+include(ConfigureJsonCpp)
+include(ConfigureToml11)
+include(ConfigureSqliteModernCpp)
+
+# Vendored dependencies
+include(ConfigureSha1)
+include(ConfigureSqlite)
+include(ConfigureUuid4)
 
 add_subdirectory(src/cgame)
 add_subdirectory(src/game)
