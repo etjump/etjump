@@ -81,6 +81,11 @@ bool readJsonFile(const std::string &file, Json::Value &root) {
     return false;
   }
 
+  if (!root.isObject()) {
+    warn(file, "invalid route file format:\nJSON root is not an object.");
+    return false;
+  }
+
   return true;
 }
 
