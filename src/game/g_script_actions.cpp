@@ -4250,6 +4250,9 @@ inline constexpr char trackerUsage[]           = "tracker [index] <command> <val
 inline constexpr char changeSkinUsage[]        = "changeskin <skinfile>";
 inline constexpr char setVisibilityUsage[]     = "setvisibility <targetname> <on|off>";
 
+inline constexpr char printMessageUsage[] =
+  "printmessage <message> [global|activator|team|axis|allies|fireteam] [popup|center|chat]";
+
 #define FORMAT_FUNC_NAME(x) StringUtils::format("ScriptActions::%s", x).c_str()
 
 namespace {
@@ -4587,6 +4590,157 @@ qboolean wmAnnouncePrivate(gentity_t *ent, const char *params) {
   StringUtils::replaceAll(str, "%s", name);
 
   Printer::popup(activator, str);
+
+  return qtrue;
+}
+
+namespace {
+enum class PrintAudience {
+  Global,
+  Activator,
+  Team,
+  Axis,
+  Allies,
+  Fireteam
+};
+enum class PrintPosition {
+  Popup,
+  Center,
+  Chat
+};
+
+std::optional<PrintAudience> parsePrintAudience(const std::string_view name) {
+  static constexpr std::pair<std::string_view, PrintAudience> AUDIENCES[] = {
+    {"global",    PrintAudience::Global   },
+    {"activator", PrintAudience::Activator},
+    {"team",      PrintAudience::Team     },
+    {"axis",      PrintAudience::Axis     },
+    {"allies",    PrintAudience::Allies   },
+    {"fireteam",  PrintAudience::Fireteam },
+  };
+
+  for (const auto &[audienceName, audience] : AUDIENCES) {
+    if (StringUtils::iEqual(name, audienceName)) {
+      return audience;
+    }
+  }
+
+  return std::nullopt;
+}
+
+std::optional<PrintPosition> parsePrintPosition(const std::string_view name) {
+  static constexpr std::pair<std::string_view, PrintPosition> POSITIONS[] = {
+    {"popup",  PrintPosition::Popup },
+    {"center", PrintPosition::Center},
+    {"chat",   PrintPosition::Chat  },
+  };
+
+  for (const auto &[positionName, position] : POSITIONS) {
+    if (StringUtils::iEqual(name, positionName)) {
+      return position;
+    }
+  }
+
+  return std::nullopt;
+}
+
+// 'activator' is only null for the global, axis and allies audiences
+bool isPrintRecipient(const PrintAudience audience, const gentity_t *activator, const int32_t clientNum) {
+  const team_t team = level.clients[clientNum].sess.sessionTeam;
+
+  switch (audience) {
+    case PrintAudience::Global:
+      return true;
+    case PrintAudience::Activator:
+      return ClientNum(activator) == clientNum;
+    case PrintAudience::Team:
+      return team == activator->client->sess.sessionTeam;
+    case PrintAudience::Axis:
+      return team == TEAM_AXIS;
+    case PrintAudience::Allies:
+      return team == TEAM_ALLIES;
+    case PrintAudience::Fireteam: {
+      // like fireteam chat, the activator always gets its own message
+      if (ClientNum(activator) == clientNum) {
+        return true;
+      }
+
+      fireteamData_t *activatorFireteam = nullptr;
+      fireteamData_t *clientFireteam    = nullptr;
+
+      return G_IsOnFireteam(ClientNum(activator), &activatorFireteam) && G_IsOnFireteam(clientNum, &clientFireteam) &&
+             activatorFireteam == clientFireteam;
+    }
+  }
+
+  return false;
+}
+
+void sendPrintMessage(const PrintPosition position, const int32_t clientNum, const std::string &message) {
+  switch (position) {
+    case PrintPosition::Popup:
+      Printer::popup(clientNum, "%s", message);
+      break;
+    case PrintPosition::Center:
+      Printer::center(clientNum, "%s", message);
+      break;
+    case PrintPosition::Chat:
+      Printer::chat(clientNum, "%s", message);
+      break;
+  }
+}
+} // namespace
+
+qboolean printMessage(gentity_t *ent, const char *params) {
+  const char *token = COM_Parse(&params);
+
+  if (!token[0]) {
+    G_Error("%s: required parameter 'message' was not provided\n\n%s\n", FORMAT_FUNC_NAME(__func__), printMessageUsage);
+  }
+
+  std::string message = token;
+
+  token                                       = COM_Parse(&params);
+  const std::optional<PrintAudience> audience = parsePrintAudience(token[0] ? token : "global");
+
+  if (!audience) {
+    G_Error("%s: unknown audience '%s'\n\n%s\n", FORMAT_FUNC_NAME(__func__), token, printMessageUsage);
+  }
+
+  token                                       = COM_Parse(&params);
+  const std::optional<PrintPosition> position = parsePrintPosition(token[0] ? token : "popup");
+
+  if (!position) {
+    G_Error("%s: unknown position '%s'\n\n%s\n", FORMAT_FUNC_NAME(__func__), token, printMessageUsage);
+  }
+
+  const auto *const activator = ent->activator;
+  const bool hasName          = message.find("[n]") != std::string::npos || message.find("%s") != std::string::npos;
+  const bool needsActivator   = hasName || *audience == PrintAudience::Activator || *audience == PrintAudience::Team ||
+                                *audience == PrintAudience::Fireteam;
+
+  if (needsActivator && (!activator || !activator->client)) {
+    // only warn, like target_print, so the rest of the script block still runs
+    G_Printf("^3WARNING: ^7%s: activator must be a player for this message: %s\n", FORMAT_FUNC_NAME(__func__),
+             message.c_str());
+    return qtrue;
+  }
+
+  if (hasName) {
+    const std::string name = StringUtils::format("%s^7", activator->client->pers.netname);
+    StringUtils::replaceAll(message, "[n]", name);
+    StringUtils::replaceAll(message, "%s", name);
+  }
+
+  for (int32_t clientNum = 0; clientNum < MAX_CLIENTS; clientNum++) {
+    if (level.clients[clientNum].pers.connected != CON_CONNECTED) {
+      continue;
+    }
+
+    if (isPrintRecipient(*audience, activator, clientNum)) {
+      sendPrintMessage(*position, clientNum, message);
+    }
+  }
 
   return qtrue;
 }
