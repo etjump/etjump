@@ -210,7 +210,8 @@ void RouteHandler::startListeners() {
 
   playerEvents->subscribe("respawn", [this](const std::vector<std::string> &args) {
     // only fresh spawns, no revives
-    if (Q_atoi(args[0]) == 0) {
+    // ignore spectators here, so team switches to spectators don't trigger this
+    if (Q_atoi(args[0]) == 0 && isPlaying(cg.clientNum)) {
       checkAutoRecord(AutoRecordMode::RESPAWN);
     }
   });
