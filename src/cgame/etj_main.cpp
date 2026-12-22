@@ -62,6 +62,7 @@
 #include "etj_quick_follow_drawable.h"
 #include "etj_rtv_drawable.h"
 #include "etj_savepos.h"
+#include "etj_scoreboard.h"
 #include "etj_servercommands.h"
 #include "etj_snaphud_data.h"
 #include "etj_snaphud_v2.h"
@@ -401,6 +402,8 @@ static void initHUD() {
   cgame.hud.timerunView = std::make_unique<TimerunView>(cgame.systems.timerun, cgame.core.cvarUpdate);
 
   cgame.hud.renderables.emplace_back(std::make_unique<Crosshair>(cgame.core.cvarUpdate));
+
+  cgame.hud.scoreboard = std::make_unique<Scoreboard>(cgame.core.cvarUpdate);
 }
 
 void init() {

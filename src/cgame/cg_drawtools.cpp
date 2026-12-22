@@ -1,5 +1,4 @@
-// cg_drawtools.c -- helper functions called by cg_draw, cg_scoreboard, cg_info,
-// etc
+// cg_drawtools.c -- helper functions called by cg_draw, cg_info, etc
 
 #include <algorithm>
 
@@ -1142,24 +1141,8 @@ void CG_DrawBigStringColor2(int x, int y, const char *s, vec4_t color) {
 
 // END JOSEPH
 
-void CG_DrawSmallString(int x, int y, const char *s, float alpha) {
-  float color[4];
-
-  color[0] = color[1] = color[2] = 1.0;
-  color[3]                       = alpha;
-  CG_DrawStringExt(x, y, s, color, qfalse, qfalse, SMALLCHAR_WIDTH, SMALLCHAR_HEIGHT, 0);
-}
-
 void CG_DrawSmallStringColor(int x, int y, const char *s, vec4_t color) {
   CG_DrawStringExt(x, y, s, color, qtrue, qfalse, SMALLCHAR_WIDTH, SMALLCHAR_HEIGHT, 0);
-}
-
-void CG_DrawMiniString(int x, int y, const char *s, float alpha) {
-  float color[4];
-
-  color[0] = color[1] = color[2] = 1.0;
-  color[3]                       = alpha;
-  CG_DrawStringExt(x, y, s, color, qfalse, qfalse, MINICHAR_WIDTH, MINICHAR_HEIGHT, 0);
 }
 
 void CG_DrawMiniStringColor(int x, int y, const char *s, vec4_t color) {
@@ -1820,7 +1803,7 @@ int MaxCharsForWidth(const char *text, float scalex, float width, fontInfo_t *fo
   int limit    = 0;
 
   while (text != nullptr) {
-    if (static_cast<float>(CG_Text_Width_Ext(text, scalex, 0, font)) < width) {
+    if (static_cast<float>(CG_Text_Width_Ext(text, scalex, 0, font)) <= width) {
       maxChars = Q_PrintStrlen(text);
       break;
     }
@@ -1897,12 +1880,6 @@ void DrawMiniString(int x, int y, const char *s, float alpha) {
   vec4_t color;
   Vector4Set(color, 1.0, 1.0, 1.0, alpha);
   DrawString(x, y, 0.20f, 0.22f, color, qfalse, s, 0, 0);
-}
-
-void DrawSmallString(int x, int y, const char *s, float alpha) {
-  vec4_t color;
-  Vector4Set(color, 1.0, 1.0, 1.0, alpha);
-  DrawString(x, y, 0.23f, 0.25f, color, qfalse, s, 0, 0);
 }
 
 void DrawBigString(int x, int y, const char *s, float alpha) {

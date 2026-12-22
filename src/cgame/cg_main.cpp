@@ -488,6 +488,7 @@ vmCvar_t etj_slickX;
 vmCvar_t etj_slickY;
 
 vmCvar_t etj_altScoreboard;
+vmCvar_t etj_scoreboardScale;
 
 vmCvar_t etj_drawSpectatorInfo;
 vmCvar_t etj_spectatorInfoX;
@@ -1120,6 +1121,7 @@ cvarTable_t cvarTable[] = {
   {&etj_slickX,                        "etj_slickX",                        "301",                    CVAR_ARCHIVE             },
   {&etj_slickY,                        "etj_slickY",                        "245",                    CVAR_ARCHIVE             },
   {&etj_altScoreboard,                 "etj_altScoreboard",                 "0",                      CVAR_ARCHIVE             },
+  {&etj_scoreboardScale,               "etj_scoreboardScale",               "1.0",                    CVAR_ARCHIVE             },
   {&etj_drawSpectatorInfo,             "etj_drawSpectatorInfo",             "0",                      CVAR_ARCHIVE             },
   {&etj_spectatorInfoX,                "etj_spectatorInfoX",                "320",                    CVAR_ARCHIVE             },
   {&etj_spectatorInfoY,                "etj_spectatorInfoY",                "30",                     CVAR_ARCHIVE             },

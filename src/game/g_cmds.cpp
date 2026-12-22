@@ -52,12 +52,14 @@ void G_SendScore(gentity_t *ent) {
     numSorted = MAX_CLIENTS;
   }
 
-  for (int32_t i = 0; i < NUM_SCORESTRINGS; i++) {
+  int32_t i = 0; // continues where the previous scorestring left off
+
+  for (int32_t n = 0; n < NUM_SCORESTRINGS; n++) {
     *buffer      = '\0';
     *startbuffer = '\0';
 
     // first scorestring contains team scores
-    if (i == 0) {
+    if (n == 0) {
       Q_strncpyz(startbuffer, va("sc0 %i %i", level.teamScores[TEAM_AXIS], level.teamScores[TEAM_ALLIES]),
                  sizeof(startbuffer));
     } else {
@@ -93,18 +95,18 @@ void G_SendScore(gentity_t *ent) {
                   cl->ps.clientNum);
 
       if (size + strlen(entry) > MAX_SCORESTRING_LEN) {
-        break;
+        break; // this client goes into the next scorestring
       }
       size += strlen(entry);
 
       Q_strcat(buffer, sizeof(buffer), entry);
       if (++count >= MAX_CLIENTS / 2) {
-        i++; // we need to redo this client in the next buffer (if we can)
+        i++;
         break;
       }
     }
 
-    if (count > 0 || i == 0) {
+    if (count > 0 || n == 0) {
       trap_SendServerCommand(ent - g_entities, va("%s %i%s", startbuffer, count, buffer));
     }
   }

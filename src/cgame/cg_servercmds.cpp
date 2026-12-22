@@ -56,6 +56,10 @@ static void CG_ParseScore(bool hasTeamScores) {
       cg.scores[i].client = 0;
     }
 
+    if (cg.scores[i].followedClient < 0 || cg.scores[i].followedClient >= MAX_CLIENTS) {
+      cg.scores[i].followedClient = cg.scores[i].client;
+    }
+
     cgs.clientinfo[cg.scores[i].client].score    = cg.scores[i].score;
     cgs.clientinfo[cg.scores[i].client].powerups = powerups;
 

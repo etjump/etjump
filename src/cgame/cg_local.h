@@ -863,12 +863,10 @@ typedef struct {
   int numScores;
   int selectedScore;
   int teamScores[2];
-  int teamPlayers[TEAM_NUM_TEAMS]; // JPW NERVE for scoreboard
   score_t scores[MAX_CLIENTS];
   qboolean showScores;
   qboolean scoreBoardShowing;
   int scoreFadeTime;
-  char killerName[MAX_NAME_LENGTH];
   char spectatorList[MAX_STRING_CHARS]; // list of names
   int spectatorLen;                     // length of list
   float spectatorWidth;                 // width in device units
@@ -2522,6 +2520,7 @@ extern vmCvar_t etj_slickY;
 
 // Alternative scoreboard
 extern vmCvar_t etj_altScoreboard;
+extern vmCvar_t etj_scoreboardScale;
 
 extern vmCvar_t etj_drawSpectatorInfo;
 extern vmCvar_t etj_spectatorInfoX;
@@ -2913,9 +2912,7 @@ void CG_DrawStringExt_Shadow(int x, int y, const char *string, const float *setC
 // END JOSEPH
 void CG_DrawBigString(int x, int y, const char *s, float alpha);
 void CG_DrawBigStringColor(int x, int y, const char *s, vec4_t color);
-void CG_DrawSmallString(int x, int y, const char *s, float alpha);
 void CG_DrawSmallStringColor(int x, int y, const char *s, vec4_t color);
-void CG_DrawMiniString(int x, int y, const char *s, float alpha);
 void CG_DrawMiniStringColor(int x, int y, const char *s, vec4_t color);
 // JOSEPH 4-25-00
 void CG_DrawBigString2(int x, int y, const char *s, float alpha);
@@ -2930,7 +2927,6 @@ int MaxCharsForWidth(const char *text, float scalex, float width, fontInfo_t *fo
 void DrawString(float x, float y, float scalex, float scaley, const vec4_t color, qboolean forceColor, const char *text,
                 int limit, int style);
 void DrawMiniString(int x, int y, const char *s, float alpha);
-void DrawSmallString(int x, int y, const char *s, float alpha);
 void DrawBigString(int x, int y, const char *s, float alpha);
 void drawPic(float x, float y, float sizex, float sizey, qhandle_t hShader, const vec4_t mainColor = nullptr,
              const vec4_t shadowColor = nullptr);
@@ -3313,12 +3309,6 @@ void CG_DemoClick(int key, qboolean down);
 void CG_ShowHelp_Off(int *status);
 void CG_ShowHelp_On(int *status);
 qboolean CG_ViewingDraw(void);
-
-//
-// cg_scoreboard.c
-//
-qboolean CG_DrawScoreboard(void);
-// void CG_DrawTourneyScoreboard( void );
 
 void CG_TransformToCommandMapCoord(float *coord_x, float *coord_y);
 

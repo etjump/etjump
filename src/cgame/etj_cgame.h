@@ -128,10 +128,12 @@ struct HUDData {
 };
 
 class TimerunView;
+class Scoreboard;
 
 struct HUD {
   std::vector<std::unique_ptr<IRenderable>> renderables;
   std::unique_ptr<TimerunView> timerunView;
+  std::unique_ptr<Scoreboard> scoreboard;
 };
 
 struct CGameContext {
