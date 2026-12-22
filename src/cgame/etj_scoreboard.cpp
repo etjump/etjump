@@ -25,6 +25,7 @@
 #include "etj_scoreboard.h"
 
 #include "cg_local.h"
+#include "etj_cvar_update_handler.h"
 #include "etj_scoreboard_boards.h"
 #include "etj_scoreboard_canvas.h"
 #include "etj_scoreboard_layout.h"
@@ -32,11 +33,27 @@
 #include "../game/etj_string_utilities.h"
 
 namespace ETJump {
-Scoreboard::Scoreboard()
+Scoreboard::Scoreboard(const std::shared_ptr<CvarUpdateHandler> &cvarUpdate)
   : boards{std::make_unique<DefaultScoreboard>(), std::make_unique<AltScoreboard1>(),
-           std::make_unique<AltScoreboard2>(), std::make_unique<AltScoreboard3>()} {}
+           std::make_unique<AltScoreboard2>(), std::make_unique<AltScoreboard3>()},
+    cvarUpdate(cvarUpdate) {
+  startListeners();
+  setScale(etj_scoreboardScale);
+}
 
-Scoreboard::~Scoreboard() = default;
+Scoreboard::~Scoreboard() {
+  cvarUpdate->unsubscribe(&etj_scoreboardScale);
+}
+
+void Scoreboard::startListeners() {
+  cvarUpdate->subscribe(&etj_scoreboardScale, [this](const vmCvar_t *cvar) {
+    setScale(*cvar);
+  });
+}
+
+void Scoreboard::setScale(const vmCvar_t &cvar) {
+  scale = CvarValueParser::parse<CvarValue::Scale>(cvar, 0.1f, 2);
+}
 
 bool Scoreboard::draw() const {
   // don't draw anything if the menu or console is up
@@ -63,8 +80,9 @@ bool Scoreboard::draw() const {
   const bool valid       = selected >= 0 && selected < static_cast<int32_t>(boards.size());
   const auto &board      = boards[valid ? selected : 0];
 
-  const auto data      = getData();
-  const auto transform = ScoreboardLayout::fitToScreen(board->getBounds(data), SCREEN_WIDTH, SCREEN_HEIGHT);
+  const auto data = getData();
+  const auto transform =
+    ScoreboardLayout::fitToScreen(board->getBounds(data), SCREEN_WIDTH, SCREEN_HEIGHT, scale.x, scale.y);
 
   board->draw(ScoreboardCanvas(fade.value(), transform), data);
   return true;

@@ -403,7 +403,7 @@ static void initHUD() {
 
   cgame.hud.renderables.emplace_back(std::make_unique<Crosshair>(cgame.core.cvarUpdate));
 
-  cgame.hud.scoreboard = std::make_unique<Scoreboard>();
+  cgame.hud.scoreboard = std::make_unique<Scoreboard>(cgame.core.cvarUpdate);
 }
 
 void init() {

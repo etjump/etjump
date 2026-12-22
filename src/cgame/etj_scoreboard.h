@@ -28,19 +28,28 @@
 #include <memory>
 #include <optional>
 
+#include "etj_cvar_parser.h"
+
 namespace ETJump {
+class CvarUpdateHandler;
 class IScoreboard;
 struct ScoreboardData;
 
 class Scoreboard {
   // indexed by 'etj_altScoreboard'
   std::array<std::unique_ptr<IScoreboard>, 4> boards;
+  CvarValue::Scale scale{};
+
+  std::shared_ptr<CvarUpdateHandler> cvarUpdate;
+
+  void startListeners();
+  void setScale(const vmCvar_t &cvar);
 
   static std::optional<float> getFade();
   static ScoreboardData getData();
 
 public:
-  Scoreboard();
+  explicit Scoreboard(const std::shared_ptr<CvarUpdateHandler> &cvarUpdate);
   ~Scoreboard();
 
   // returns false if the scoreboard isn't up and the rest of the HUD should be drawn

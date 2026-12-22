@@ -2520,6 +2520,7 @@ extern vmCvar_t etj_slickY;
 
 // Alternative scoreboard
 extern vmCvar_t etj_altScoreboard;
+extern vmCvar_t etj_scoreboardScale;
 
 extern vmCvar_t etj_drawSpectatorInfo;
 extern vmCvar_t etj_spectatorInfoX;
