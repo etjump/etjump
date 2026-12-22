@@ -22,12 +22,15 @@
  * SOFTWARE.
  */
 
+#include <algorithm>
+
 #include "cg_local.h"
 #include "etj_scoreboard_boards.h"
 #include "etj_scoreboard_canvas.h"
 #include "etj_scoreboard_fixed_width_row.h"
 
 namespace ETJump {
+static constexpr float BOARD_Y      = 10.0f;
 static constexpr float BOARD_WIDTH  = 600.0f;
 static constexpr float COLUMN_WIDTH = 298.0f;
 static constexpr float DIVIDER      = 4.0f;
@@ -35,7 +38,7 @@ static constexpr float DIVIDER      = 4.0f;
 static constexpr float HEADER_HEIGHT        = 50.0f;
 static constexpr float TITLE_HEIGHT         = 30.0f;
 static constexpr float COLUMN_TITLES_HEIGHT = 20.0f;
-static constexpr float LIST_HEIGHT          = 370.0f;
+static constexpr float MIN_LIST_HEIGHT      = 370.0f;
 
 static constexpr float SPECTATORS_X = COLUMN_WIDTH + DIVIDER;
 
@@ -79,23 +82,34 @@ static void drawTitles(const ScoreboardCanvas &canvas, const float x, const floa
   canvas.drawText(textX + BOARD_WIDTH / 2, textY, font, TEXT_COLOR, "^7Spectating");
 }
 
-static void drawListFrame(const ScoreboardCanvas &canvas, const float x, const float y) {
+static void drawListFrame(const ScoreboardCanvas &canvas, const float x, const float y, const float height) {
   const float innerWidth  = COLUMN_WIDTH - DIVIDER * 2;
-  const float innerHeight = LIST_HEIGHT - COLUMN_TITLES_HEIGHT - DIVIDER;
+  const float innerHeight = height - COLUMN_TITLES_HEIGHT - DIVIDER;
 
   // the frame is drawn in four parts to not overlap the lighter inner box
-  canvas.fillRect(x, y, DIVIDER, LIST_HEIGHT, BACK_COLOR);
+  canvas.fillRect(x, y, DIVIDER, height, BACK_COLOR);
   canvas.fillRect(x + DIVIDER, y, innerWidth, COLUMN_TITLES_HEIGHT, BACK_COLOR);
-  canvas.fillRect(x + COLUMN_WIDTH - DIVIDER, y, DIVIDER, LIST_HEIGHT, BACK_COLOR);
-  canvas.fillRect(x + DIVIDER, y + LIST_HEIGHT - DIVIDER, innerWidth, DIVIDER, BACK_COLOR);
-  canvas.drawBorder(x, y, COLUMN_WIDTH, LIST_HEIGHT, BORDER_COLOR);
+  canvas.fillRect(x + COLUMN_WIDTH - DIVIDER, y, DIVIDER, height, BACK_COLOR);
+  canvas.fillRect(x + DIVIDER, y + height - DIVIDER, innerWidth, DIVIDER, BACK_COLOR);
+  canvas.drawBorder(x, y, COLUMN_WIDTH, height, BORDER_COLOR);
 
   canvas.drawBox(x + DIVIDER, y + COLUMN_TITLES_HEIGHT, innerWidth, innerHeight, LIGHT_BACK_COLOR, BORDER_COLOR);
 }
 
+static float getListHeight(const ScoreboardData &data) {
+  const auto rowCount = static_cast<float>(std::max(data.players.size(), data.spectators.size()));
+  return std::max(COLUMN_TITLES_HEIGHT + rowCount * FixedWidthRow::HEIGHT + DIVIDER * 3, MIN_LIST_HEIGHT);
+}
+
+ScoreboardLayout::Rect AltScoreboard2::getBounds(const ScoreboardData &data) const {
+  const float height = HEADER_HEIGHT + DIVIDER + TITLE_HEIGHT + DIVIDER + getListHeight(data);
+  return {SCREEN_OFFSET_X + 20, BOARD_Y, BOARD_WIDTH, height};
+}
+
 void AltScoreboard2::draw(const ScoreboardCanvas &canvas, const ScoreboardData &data) const {
-  const float x = SCREEN_OFFSET_X + 20;
-  float y       = 10;
+  const float x          = SCREEN_OFFSET_X + 20;
+  const float listHeight = getListHeight(data);
+  float y                = BOARD_Y;
 
   drawHeader(canvas, x, y, data);
   y += HEADER_HEIGHT + DIVIDER;
@@ -103,8 +117,8 @@ void AltScoreboard2::draw(const ScoreboardCanvas &canvas, const ScoreboardData &
   drawTitles(canvas, x, y);
   y += TITLE_HEIGHT + DIVIDER;
 
-  drawListFrame(canvas, x, y);
-  drawListFrame(canvas, x + SPECTATORS_X, y);
+  drawListFrame(canvas, x, y, listHeight);
+  drawListFrame(canvas, x + SPECTATORS_X, y, listHeight);
   FixedWidthRow::drawTitles(canvas, x + DIVIDER, y + DIVIDER, PLAYER_NAME_WIDTH);
   canvas.drawFixedWidthText(x + BOARD_WIDTH / 2 + DIVIDER + 2, y + DIVIDER, MINICHAR_HEIGHT, "Player");
   y += COLUMN_TITLES_HEIGHT + DIVIDER;

@@ -27,6 +27,7 @@
 #include "cg_local.h"
 #include "etj_scoreboard_boards.h"
 #include "etj_scoreboard_canvas.h"
+#include "etj_scoreboard_layout.h"
 
 #include "../game/etj_string_utilities.h"
 
@@ -62,7 +63,10 @@ bool Scoreboard::draw() const {
   const bool valid       = selected >= 0 && selected < static_cast<int32_t>(boards.size());
   const auto &board      = boards[valid ? selected : 0];
 
-  board->draw(ScoreboardCanvas(fade.value()), getData());
+  const auto data      = getData();
+  const auto transform = ScoreboardLayout::fitToScreen(board->getBounds(data), SCREEN_WIDTH, SCREEN_HEIGHT);
+
+  board->draw(ScoreboardCanvas(fade.value(), transform), data);
   return true;
 }
 

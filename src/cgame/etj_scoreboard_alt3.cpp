@@ -214,21 +214,25 @@ static void drawList(const ScoreboardCanvas &canvas, const float x, float y, con
   canvas.drawBorder(x, listY, LIST_WIDTH, getListHeight(rows), BORDER_COLOR);
 }
 
-void AltScoreboard3::draw(const ScoreboardCanvas &canvas, const ScoreboardData &data) const {
+ScoreboardLayout::Rect AltScoreboard3::getBounds(const ScoreboardData &data) const {
   const float height = HEADER_HEIGHT + LIST_GAP * 2 + getListHeight(data.players) + getListHeight(data.spectators);
-  const float listX  = SCREEN_CENTER_X - LIST_WIDTH / 2;
-  float y            = SCREEN_CENTER_Y - height / 2;
+  return {SCREEN_CENTER_X - LIST_WIDTH / 2, SCREEN_CENTER_Y - height / 2, LIST_WIDTH, height};
+}
+
+void AltScoreboard3::draw(const ScoreboardCanvas &canvas, const ScoreboardData &data) const {
+  const auto bounds = getBounds(data);
+  float y           = bounds.y;
 
   drawHeader(canvas, SCREEN_CENTER_X - HEADER_WIDTH / 2, y, data);
   y += HEADER_HEIGHT;
 
   drawListTitle(canvas, y, StringUtils::format("^7Players (%d)", static_cast<int32_t>(data.players.size())));
   y += LIST_GAP;
-  drawList(canvas, listX, y, data.players, false);
+  drawList(canvas, bounds.x, y, data.players, false);
   y += getListHeight(data.players);
 
   drawListTitle(canvas, y, StringUtils::format("^7Spectators (%d)", static_cast<int32_t>(data.spectators.size())));
   y += LIST_GAP;
-  drawList(canvas, listX, y, data.spectators, true);
+  drawList(canvas, bounds.x, y, data.spectators, true);
 }
 } // namespace ETJump

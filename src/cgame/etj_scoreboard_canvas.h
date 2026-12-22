@@ -26,6 +26,8 @@
 
 #include <string>
 
+#include "etj_scoreboard_layout.h"
+
 #include "../game/q_shared.h"
 
 namespace ETJump {
@@ -36,11 +38,14 @@ struct ScoreboardFont {
   int32_t style;
 };
 
-// takes 640x480 coordinates, fades everything that is drawn
+// takes 640x480 coordinates, applies the fade and the scale of the scoreboard
 class ScoreboardCanvas {
   float fade;
+  ScoreboardLayout::Transform transform;
 
   void applyFade(const vec4_t in, vec4_t out) const;
+  [[nodiscard]] float scaledX(float x) const;
+  [[nodiscard]] float scaledY(float y) const;
 
 public:
   enum class Align {
@@ -49,7 +54,7 @@ public:
     Right,
   };
 
-  explicit ScoreboardCanvas(float fade);
+  ScoreboardCanvas(float fade, const ScoreboardLayout::Transform &transform);
 
   void fillRect(float x, float y, float w, float h, const vec4_t color) const;
   void drawBorder(float x, float y, float w, float h, const vec4_t color) const;

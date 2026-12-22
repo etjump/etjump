@@ -22,16 +22,26 @@
  * SOFTWARE.
  */
 
+#include <algorithm>
+
 #include "cg_local.h"
 #include "etj_scoreboard_boards.h"
 #include "etj_scoreboard_canvas.h"
 #include "etj_scoreboard_fixed_width_row.h"
 
 namespace ETJump {
-static constexpr float BOARD_WIDTH  = 600.0f;
-static constexpr float BOARD_HEIGHT = 460.0f;
+static constexpr float BOARD_Y     = 10.0f;
+static constexpr float BOARD_WIDTH = 600.0f;
+static constexpr float MIN_HEIGHT  = 460.0f;
+static constexpr float PADDING     = 3.0f; // below the last row
 
 static constexpr float SPECTATORS_X = 320.0f;
+
+// relative to the top edge of the board
+static constexpr float HEADER_Y        = 10.0f;
+static constexpr float TITLES_Y        = HEADER_Y + 3 * FixedWidthRow::HEIGHT;
+static constexpr float COLUMN_TITLES_Y = TITLES_Y + FixedWidthRow::HEIGHT + 5;
+static constexpr float ROWS_Y          = COLUMN_TITLES_Y + FixedWidthRow::HEIGHT;
 
 static constexpr FixedWidthRow ROW_STYLE = {105.0f, 12, 1, 19.0f};
 
@@ -49,26 +59,26 @@ static void drawHeader(const ScoreboardCanvas &canvas, float y, const Scoreboard
   }
 }
 
+ScoreboardLayout::Rect AltScoreboard1::getBounds(const ScoreboardData &data) const {
+  const auto rowCount = static_cast<float>(std::max(data.players.size(), data.spectators.size()));
+  const float height  = ROWS_Y + rowCount * FixedWidthRow::HEIGHT + PADDING;
+  return {SCREEN_OFFSET_X + 20, BOARD_Y, BOARD_WIDTH, std::max(height, MIN_HEIGHT)};
+}
+
 void AltScoreboard1::draw(const ScoreboardCanvas &canvas, const ScoreboardData &data) const {
-  float x = SCREEN_OFFSET_X + 20;
-  float y = 10;
+  const auto bounds = getBounds(data);
+  const float x     = bounds.x + 20;
+  const float y     = bounds.y;
 
-  canvas.drawBox(x, y, BOARD_WIDTH, BOARD_HEIGHT, BACK_COLOR, BORDER_COLOR);
-  x += 20;
-  y += 10;
+  canvas.drawBox(bounds.x, bounds.y, bounds.w, bounds.h, BACK_COLOR, BORDER_COLOR);
+  drawHeader(canvas, y + HEADER_Y, data);
 
-  drawHeader(canvas, y, data);
-  y += 3 * FixedWidthRow::HEIGHT;
+  canvas.drawFixedWidthText(x, y + TITLES_Y, SMALLCHAR_HEIGHT, "PLAYING");
+  canvas.drawFixedWidthText(x + SPECTATORS_X, y + TITLES_Y, SMALLCHAR_HEIGHT, "SPECTATING");
 
-  canvas.drawFixedWidthText(x, y, SMALLCHAR_HEIGHT, "PLAYING");
-  canvas.drawFixedWidthText(x + SPECTATORS_X, y, SMALLCHAR_HEIGHT, "SPECTATING");
-  y += FixedWidthRow::HEIGHT + 5;
-
-  FixedWidthRow::drawTitles(canvas, x, y, ROW_STYLE.nameWidth);
-  canvas.drawFixedWidthText(x + SPECTATORS_X, y, MINICHAR_HEIGHT, "Player");
-  y += FixedWidthRow::HEIGHT;
-
-  ROW_STYLE.drawRows(canvas, x, y, data.players);
-  ROW_STYLE.drawRows(canvas, x + SPECTATORS_X, y, data.spectators);
+  FixedWidthRow::drawTitles(canvas, x, y + COLUMN_TITLES_Y, ROW_STYLE.nameWidth);
+  canvas.drawFixedWidthText(x + SPECTATORS_X, y + COLUMN_TITLES_Y, MINICHAR_HEIGHT, "Player");
+  ROW_STYLE.drawRows(canvas, x, y + ROWS_Y, data.players);
+  ROW_STYLE.drawRows(canvas, x + SPECTATORS_X, y + ROWS_Y, data.spectators);
 }
 } // namespace ETJump

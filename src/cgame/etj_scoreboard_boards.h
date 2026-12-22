@@ -27,6 +27,8 @@
 #include <string>
 #include <vector>
 
+#include "etj_scoreboard_layout.h"
+
 #include "../game/bg_public.h"
 
 namespace ETJump {
@@ -76,27 +78,33 @@ struct ScoreboardData {
 
 class IScoreboard {
 public:
-  virtual ~IScoreboard()                                                              = default;
-  virtual void draw(const ScoreboardCanvas &canvas, const ScoreboardData &data) const = 0;
+  virtual ~IScoreboard() = default;
+  // size of the unscaled board, can be taller than the screen
+  [[nodiscard]] virtual ScoreboardLayout::Rect getBounds(const ScoreboardData &data) const = 0;
+  virtual void draw(const ScoreboardCanvas &canvas, const ScoreboardData &data) const      = 0;
 };
 
 class DefaultScoreboard : public IScoreboard {
 public:
+  [[nodiscard]] ScoreboardLayout::Rect getBounds(const ScoreboardData &data) const override;
   void draw(const ScoreboardCanvas &canvas, const ScoreboardData &data) const override;
 };
 
 class AltScoreboard1 : public IScoreboard {
 public:
+  [[nodiscard]] ScoreboardLayout::Rect getBounds(const ScoreboardData &data) const override;
   void draw(const ScoreboardCanvas &canvas, const ScoreboardData &data) const override;
 };
 
 class AltScoreboard2 : public IScoreboard {
 public:
+  [[nodiscard]] ScoreboardLayout::Rect getBounds(const ScoreboardData &data) const override;
   void draw(const ScoreboardCanvas &canvas, const ScoreboardData &data) const override;
 };
 
 class AltScoreboard3 : public IScoreboard {
 public:
+  [[nodiscard]] ScoreboardLayout::Rect getBounds(const ScoreboardData &data) const override;
   void draw(const ScoreboardCanvas &canvas, const ScoreboardData &data) const override;
 };
 } // namespace ETJump

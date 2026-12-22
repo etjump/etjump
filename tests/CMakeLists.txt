@@ -5,6 +5,7 @@ add_executable(tests
 	"../src/cgame/etj_color_parser.cpp"
 	"../src/cgame/etj_entity_events_handler.cpp"
 	"../src/cgame/etj_inline_command_parser.cpp"
+	"../src/cgame/etj_scoreboard_layout.cpp"
 	"../src/game/etj_command_parser.cpp"
 	"../src/game/etj_database_v2.cpp"
 	"../src/game/etj_deathrun_system.cpp"
@@ -34,6 +35,7 @@ add_executable(tests
 	"timerun_repository_tests.cpp"
 	"timerun_shared_tests.cpp"
 	"savepos_shared_tests.cpp"
+	"scoreboard_layout_tests.cpp"
 )
 target_link_libraries(tests PRIVATE gtest_main libsha1 libsqlite libsqlite_modern_cpp fmt::fmt cxx_compiler_opts)
 target_compile_options(tests PRIVATE $<$<AND:$<CONFIG:Debug>,$<CXX_COMPILER_ID:GNU,Clang>>:-ggdb>)

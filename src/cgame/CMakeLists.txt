@@ -105,6 +105,7 @@ add_library(cgame MODULE
 	"etj_scoreboard_canvas.cpp"
 	"etj_scoreboard_default.cpp"
 	"etj_scoreboard_fixed_width_row.cpp"
+	"etj_scoreboard_layout.cpp"
 	"etj_servercommands.cpp"
 	"etj_snaphud_data.cpp"
 	"etj_snaphud_v2.cpp"

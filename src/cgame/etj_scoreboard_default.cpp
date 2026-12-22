@@ -31,6 +31,7 @@
 #include "../game/etj_string_utilities.h"
 
 namespace ETJump {
+static constexpr int32_t BOARD_Y       = 10;
 static constexpr int32_t BOARD_WIDTH   = 600;
 static constexpr int32_t HEADER_HEIGHT = 26;
 static constexpr int32_t HEADER_GAP    = 5;
@@ -38,7 +39,7 @@ static constexpr int32_t HEADER_GAP    = 5;
 static constexpr int32_t TEAM_WIDTH        = 280;
 static constexpr int32_t TEAM_TITLE_HEIGHT = 20;
 static constexpr int32_t ROW_HEIGHT        = 16;
-static constexpr int32_t MAX_ROWS          = 22;
+static constexpr int32_t MIN_ROWS          = 22;
 
 static constexpr int32_t NAME_WIDTH  = 151;
 static constexpr int32_t FPS_WIDTH   = 25;
@@ -173,47 +174,81 @@ static void drawColumnTitles(const ScoreboardCanvas &canvas, int32_t x, const in
   canvas.drawText(x, textY, font, colorWhite, "Ping");
 }
 
-static void drawTeam(const ScoreboardCanvas &canvas, const int32_t x, int32_t y, const team_t team,
-                     const ScoreboardData &data) {
-  const auto playerCount = std::count_if(data.players.cbegin(), data.players.cend(), [team](const ScoreboardRow &row) {
+static int32_t getPlayerCount(const ScoreboardData &data, const team_t team) {
+  const auto count = std::count_if(data.players.cbegin(), data.players.cend(), [team](const ScoreboardRow &row) {
     return row.team == team;
   });
 
-  drawTeamTitle(canvas, x, y, team, static_cast<int32_t>(playerCount));
+  return static_cast<int32_t>(count);
+}
+
+// spectators are split between both teams
+static bool isListedUnder(const ScoreboardRow &spectator, const team_t team) {
+  return spectator.scoreIndex % 2 == (team == TEAM_AXIS ? 0 : 1);
+}
+
+static int32_t getRowCount(const ScoreboardData &data) {
+  int32_t rowCount = MIN_ROWS;
+
+  for (const auto team : {TEAM_AXIS, TEAM_ALLIES}) {
+    const auto spectatorCount =
+      std::count_if(data.spectators.cbegin(), data.spectators.cend(), [team](const ScoreboardRow &row) {
+        return isListedUnder(row, team);
+      });
+    const int32_t separator = spectatorCount > 0 ? 1 : 0;
+    rowCount = std::max(rowCount, getPlayerCount(data, team) + separator + static_cast<int32_t>(spectatorCount));
+  }
+
+  return rowCount;
+}
+
+static void drawTeam(const ScoreboardCanvas &canvas, const int32_t x, int32_t y, const team_t team,
+                     const ScoreboardData &data) {
+  drawTeamTitle(canvas, x, y, team, getPlayerCount(data, team));
   y += TEAM_TITLE_HEIGHT;
 
   drawColumnTitles(canvas, x, y);
   y += ROW_HEIGHT;
 
-  for (int32_t i = 0; i < MAX_ROWS; i++) {
+  const int32_t rowCount = getRowCount(data);
+
+  for (int32_t i = 0; i < rowCount; i++) {
     const int32_t rowY = y + i * ROW_HEIGHT;
     canvas.fillRect(x, rowY, TEAM_WIDTH, ROW_HEIGHT, i % 2 == 0 ? EVEN_ROW_COLOR : ODD_ROW_COLOR);
     canvas.fillRect(x, rowY + ROW_HEIGHT, TEAM_WIDTH, 1, ROW_BORDER_COLOR);
   }
 
   for (const auto &row : data.players) {
-    if (row.team == team && row.scoreIndex < MAX_ROWS) {
+    if (row.team == team) {
       drawRow(canvas, x, y, row);
       y += ROW_HEIGHT;
     }
   }
 
-  // spectators are split between both teams
   for (const auto &row : data.spectators) {
-    if (row.scoreIndex % 2 == (team == TEAM_AXIS ? 0 : 1) && row.scoreIndex < MAX_ROWS) {
+    if (isListedUnder(row, team)) {
       y += ROW_HEIGHT;
       drawRow(canvas, x, y, row);
     }
   }
 }
 
+static int32_t getBoardX() {
+  return static_cast<int32_t>(SCREEN_OFFSET_X + 20);
+}
+
+ScoreboardLayout::Rect DefaultScoreboard::getBounds(const ScoreboardData &data) const {
+  const int32_t height =
+    HEADER_HEIGHT + HEADER_GAP + TEAM_TITLE_HEIGHT + ROW_HEIGHT + getRowCount(data) * ROW_HEIGHT + 1;
+  return {static_cast<float>(getBoardX()), BOARD_Y, BOARD_WIDTH, static_cast<float>(height)};
+}
+
 void DefaultScoreboard::draw(const ScoreboardCanvas &canvas, const ScoreboardData &data) const {
-  const auto x    = static_cast<int32_t>(SCREEN_OFFSET_X + 20);
-  const int32_t y = 10;
+  const int32_t x = getBoardX();
 
-  drawHeader(canvas, x, y, data);
+  drawHeader(canvas, x, BOARD_Y, data);
 
-  const int32_t teamY = y + HEADER_HEIGHT + HEADER_GAP;
+  const int32_t teamY = BOARD_Y + HEADER_HEIGHT + HEADER_GAP;
   drawTeam(canvas, x, teamY, TEAM_AXIS, data);
   drawTeam(canvas, x + BOARD_WIDTH - TEAM_WIDTH, teamY, TEAM_ALLIES, data);
 }
