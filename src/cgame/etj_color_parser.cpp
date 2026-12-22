@@ -49,13 +49,25 @@ void ColorParser::parseColorString(const std::string &colorString, vec4_t &color
 }
 
 void ColorParser::parseNamedColorString(const std::string &token, vec4_t &color) {
-  const auto *validColor = validColorNames[token];
+  const auto it = validColorNames.find(token);
 
-  if (validColor) {
-    color[0] = (*validColor)[0];
-    color[1] = (*validColor)[1];
-    color[2] = (*validColor)[2];
+  // no-op on invalid token, don't change anything (defaults to black)
+  if (it == validColorNames.cend()) {
+    // exclude error message on tests
+#if defined(CGAMEDLL) || defined(UIDLL)
+    std::string msg = StringUtils::format("Invalid color name ^3'%s'^7, valid color names are:\n", token);
+
+    for (const auto &[name, rgba] : validColorNames) {
+      msg += StringUtils::format(" %-10s (%.2f %.2f %.2f)\n", name, (*rgba)[0], (*rgba)[1], (*rgba)[2]);
+    }
+
+    Com_Printf("%s", msg.c_str());
+#endif
+
+    return;
   }
+
+  VectorCopy(*it->second, color);
 }
 
 void ColorParser::parseRGBAValuedColorString(const std::string &colorString, vec4_t &color) {

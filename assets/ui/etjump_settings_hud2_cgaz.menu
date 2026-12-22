@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -86,7 +86,7 @@ menuDef {
         CVARFLOATLABEL      (SETTINGS_ITEM_POS(24), "etj_CGaz2Thickness2", 0.2, ITEM_ALIGN_RIGHT, $evalfloat(SLIDER_LABEL_X), SETTINGS_ITEM_H)
         SLIDER              (SETTINGS_ITEM_POS(24), "CGaz 2 secondary thickness:", 0.2, SETTINGS_ITEM_H, etj_CGaz2Thickness2 2 0.5 100 0.5, "Line thickness for wishdir direction lines CGaz2, requires etj_CGaz2HighRes to apply\netj_CGaz2Thickness2")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI

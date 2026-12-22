@@ -64,36 +64,36 @@ void PlayerBBox::drawBBox(const clientInfo_t *ci, const centity_t *cent) const {
   }
 
   BBox box;
-  int pType;
+  PlayerType pType{};
 
   const int drawFlags   = etj_drawPlayerBBox.integer;
   const bool inFireteam = CG_IsOnSameFireteam(cg.clientNum, cent->currentState.clientNum);
 
   if (cent->currentState.clientNum == cg.snap->ps.clientNum) {
-    if (!(drawFlags & static_cast<int>(DrawFlags::Self))) {
+    if (!(drawFlags & static_cast<int>(DrawFlags::SELF))) {
       return;
     }
 
-    pType = static_cast<int>(PlayerType::Self);
+    pType = PlayerType::SELF;
   } else {
     if (inFireteam) {
-      if (!(drawFlags & static_cast<int>(DrawFlags::Fireteam))) {
+      if (!(drawFlags & static_cast<int>(DrawFlags::FIRETEAM))) {
         return;
       }
 
-      pType = static_cast<int>(PlayerType::Fireteam);
+      pType = PlayerType::FIRETEAM;
     } else {
-      if (!(drawFlags & static_cast<int>(DrawFlags::Others))) {
+      if (!(drawFlags & static_cast<int>(DrawFlags::OTHERS))) {
         return;
       }
 
-      pType = static_cast<int>(PlayerType::Other);
+      pType = PlayerType::OTHER;
     }
   }
 
   setupBBoxExtents(cent, box);
 
-  if (pType == static_cast<int>(PlayerType::Self)) {
+  if (pType == PlayerType::SELF) {
     Vector4Copy(colorSelf, box.color);
   } else {
     Vector4Copy(inFireteam ? colorFireteam : colorOther, box.color);
@@ -135,7 +135,11 @@ void PlayerBBox::drawBBox(const clientInfo_t *ci, const centity_t *cent) const {
   //           |/      |/
   //           1 ----- 2
 
-  VectorAdd(cent->lerpOrigin, box.mins, corners[0]);
+  if (pType == PlayerType::SELF && etj_lerpPmove.integer) {
+    VectorAdd(cgame.displayPlayerState.origin, box.mins, corners[0]);
+  } else {
+    VectorAdd(cent->lerpOrigin, box.mins, corners[0]);
+  }
 
   // push bottom corners away from origin
   VectorCopy(corners[0], corners[1]);
@@ -212,14 +216,14 @@ void PlayerBBox::setupBBoxExtents(const centity_t *cent, BBox &box) {
   }
 }
 
-bool PlayerBBox::bottomOnly(const int &pType) {
-  switch (static_cast<PlayerType>(pType)) {
-    case PlayerType::Self:
-      return etj_playerBBoxBottomOnly.integer & static_cast<int>(DrawFlags::Self);
-    case PlayerType::Other:
-      return etj_playerBBoxBottomOnly.integer & static_cast<int>(DrawFlags::Others);
-    case PlayerType::Fireteam:
-      return etj_playerBBoxBottomOnly.integer & static_cast<int>(DrawFlags::Fireteam);
+bool PlayerBBox::bottomOnly(const PlayerType pType) {
+  switch (pType) {
+    case PlayerType::SELF:
+      return etj_playerBBoxBottomOnly.integer & static_cast<int>(DrawFlags::SELF);
+    case PlayerType::OTHER:
+      return etj_playerBBoxBottomOnly.integer & static_cast<int>(DrawFlags::OTHERS);
+    case PlayerType::FIRETEAM:
+      return etj_playerBBoxBottomOnly.integer & static_cast<int>(DrawFlags::FIRETEAM);
     default: // shouldn't happen
       return false;
   }

@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -61,7 +61,7 @@ menuDef {
         MULTI               (SETTINGS_ITEM_POS(3), "Speed meter unit:", 0.2, SETTINGS_ITEM_H, "etj_speedunit", cvarFloatList { "UPS" 0 "MPH" 1 "KPH" 2 }, "Speed measurement unit of original speed meter\netj_speedunit")
         YESNO               (SETTINGS_ITEM_POS(4), "Ignore vertical speed:", 0.2, SETTINGS_ITEM_H, "etj_speedXYonly", "Ignore vertical speed on original speed meter\netj_speedXYonly")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI

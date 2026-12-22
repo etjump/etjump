@@ -3,7 +3,7 @@
 * ETJump uses [Google Test](https://github.com/google/googletest) framework for unit testing. 
 * Some newer parts of the mod have unit tests. 
 * New features ideally should have unit tests as well, this guarantees code quality. 
-* Basic guide on how to use googletest is [here](https://github.com/google/googletest/blob/master/googletest/docs/primer.md).
+* Basic guide on how to use googletest is [here](https://google.github.io/googletest/primer.html).
 
 ## Invoking tests
 
@@ -79,3 +79,26 @@ To add new test:
     1. Add to `add_executable` file list your own class.
     2. Add to `add_executable` file list your own test file.
 * Upon invoking tests next time, cmake will automatically reconfigure itself to include your test suite.
+
+## Testing database code
+
+The SQLite-backed modules (`TimerunRepository`, `DatabaseV2`) are compiled into the test binary and run against real SQLite, not mocks.
+`DatabaseV2` takes a filename, so a test fixture can hand out a private in-memory database per test:
+
+```cpp
+class TimerunRepositoryTests : public testing::Test {
+protected:
+    void SetUp() override {
+        repository = std::make_unique<ETJump::TimerunRepository>(
+            std::make_unique<ETJump::DatabaseV2>("tests", ":memory:"),
+            std::make_unique<ETJump::DatabaseV2>("tests-legacy", ":memory:"));
+        repository->initialize(); // runs migrations
+    }
+
+    std::unique_ptr<ETJump::TimerunRepository> repository;
+};
+```
+
+Most tests can be performed with `":memory:"`, for things that need persistence across connections or WAL behaviour,
+the `TempDatabase` class can be used. It writes the database to a temp directory, using gtest's `testing::TempDir()` function to pick the path.
+The temporary files are automatically cleaned up afterwards.

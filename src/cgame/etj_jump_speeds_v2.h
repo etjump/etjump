@@ -76,6 +76,8 @@ private:
   void adjustTextSize(const vmCvar_t &cvar);
   void computeTextOffsets();
 
+  void queueReset();
+  void printJumpSpeeds() const;
   void updateJumpSpeeds();
   void updateCurrentUpmove();
   void setSpeedRelation();
@@ -92,6 +94,8 @@ private:
   };
 
   std::deque<Jump> jumpSpeeds;
+  // all jumps since the last reset, including ones dropped from 'jumpSpeeds'
+  int32_t totalJumps{};
   int32_t maxJumps{};
   int32_t jumpsPerColumn{};
   int32_t jumpsPerRow{};

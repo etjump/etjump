@@ -25,12 +25,17 @@
 #include "etj_func_static_client.h"
 
 #include <algorithm>
+#include <stdexcept>
 
 #include "etj_entity_utilities.h"
 #include "etj_entity_utilities_shared.h"
 #include "etj_portalgun_shared.h"
+#include "etj_session.h"
 
 namespace ETJump {
+std::unordered_map<std::string, std::vector<FuncStaticClient::State>> FuncStaticClient::funcStaticClientSessionState;
+static constexpr const char *DEFAULT_ANIM_FPS = "20";
+
 /*
  * 'ent->s.effect1Time' and 'ent->s.effect2Time' are treated as boolean
  * bitsets by this entity. Clients 0-31 map to 'effect1Time',
@@ -41,6 +46,13 @@ namespace ETJump {
  * completely invisible to the client.
  *
  * If 'model2' is set, the entity's brushmodel will be used for collision.
+ *
+ * 'model2' can optionally be animated with the 'ANIMATE' spawnflag, configured
+ * with the 'frames', 'start' and 'fps' keys. The 'animtype' key selects the
+ * animation type: 'loop' (default), 'on', 'off' or 'both', the last of which
+ * plays the same clip once on both state transitions. One-off animations play
+ * when the entity is turned on or off for a client, and hold on their last
+ * frame. The 'offModel' shares the animation parameters with 'model2'.
  */
 void FuncStaticClient::spawn(gentity_t *ent) {
   trap_SetBrushModel(ent, ent->model);
@@ -91,7 +103,16 @@ void FuncStaticClient::spawn(gentity_t *ent) {
       modelscale[2] = modelscale[0];
       VectorCopy(modelscale, ent->s.angles2);
     }
+
+    if (ent->spawnflags & Spawnflags::ANIMATE) {
+      setupAnimations(ent);
+    }
   } else {
+    // animations are only supported for 'model2/offModel'
+    if (ent->spawnflags & Spawnflags::ANIMATE) {
+      G_Printf(S_COLOR_YELLOW "WARNING: 'ANIMATE' spawnflag on '%s' requires 'model2', ignoring\n", ent->classname);
+    }
+
     // custom shader when the brush is in "off" state
     if (G_SpawnString("offShader", "", &s)) {
       ent->s.density = G_ShaderIndex(s);
@@ -140,12 +161,87 @@ void FuncStaticClient::pain(gentity_t *self, gentity_t *attacker, [[maybe_unused
   G_UseTargets(self, self->activator);
 }
 
-void FuncStaticClient::turnOn(gentity_t *self, const int32_t clientNum) {
-  if (clientNum < MAX_CLIENTS / 2) {
-    COM_BitClear(&self->s.effect1Time, clientNum);
+void FuncStaticClient::forceVisibility(gentity_t *self, gentity_t *activator, bool hide) {
+  const int32_t clientNum = ClientNum(activator);
+  const bool hidden       = EntityUtilsShared::funcStaticClientIsHidden(&self->s, clientNum);
+
+  // make sure this is a no-op if the entity is already in the requested state,
+  // so we don't re-trigger script events for example
+  if (hide) {
+    if (!hidden) {
+      turnOff(self, clientNum);
+    }
   } else {
-    COM_BitClear(&self->s.effect2Time, clientNum);
+    if (hidden) {
+      turnOn(self, clientNum);
+    }
   }
+}
+
+void FuncStaticClient::reset(gentity_t *self, const int32_t clientNum) {
+  if (self->spawnflags & Spawnflags::START_INVIS) {
+    turnOffForClient(self, clientNum);
+  } else {
+    turnOnForClient(self, clientNum);
+  }
+}
+
+void FuncStaticClient::setupAnimations(gentity_t *self) {
+  int32_t numFrames  = 0;
+  int32_t startFrame = 0;
+  int32_t fps        = 0;
+  char *animtype     = nullptr;
+
+  // 'frames' has no sensible default, so it will error if the user forgets to set it
+  G_SpawnInt("frames", "0", &numFrames);
+  G_SpawnInt("start", "0", &startFrame);
+  G_SpawnInt("fps", DEFAULT_ANIM_FPS, &fps);
+  G_SpawnString("animtype", "loop", &animtype);
+
+  if (numFrames <= 0 || numFrames > 1023) {
+    G_Error("%s: value %i for 'frames' is outside of allowed range (1-1023)", self->classname, numFrames);
+  }
+
+  if (startFrame < 0 || startFrame > 1022) {
+    G_Error("%s: value %i for 'start' is outside of allowed range (0-1022)", self->classname, startFrame);
+  }
+
+  // we can reasonably fall back to default here
+  // 4 is the lower boundary for fps, as we transmit the duration as a 8-bit unsigned int (1000 / 3 = ~333)
+  if (fps < 4 || fps > 1000) {
+    G_Printf(S_COLOR_YELLOW
+             "WARNING: value %i for 'fps' on '%s' is outside of allowed range (4-1000), setting to default (%s)\n",
+             fps, self->classname, DEFAULT_ANIM_FPS);
+    fps = Q_atoi(DEFAULT_ANIM_FPS);
+  }
+
+  FuncStaticClientAnimType type = FuncStaticClientAnimType::ANIM_LOOP;
+
+  if (!Q_stricmp(animtype, "loop")) {
+    type = FuncStaticClientAnimType::ANIM_LOOP;
+  } else if (!Q_stricmp(animtype, "on")) {
+    type = FuncStaticClientAnimType::ANIM_ON;
+  } else if (!Q_stricmp(animtype, "off")) {
+    type = FuncStaticClientAnimType::ANIM_OFF;
+  } else if (!Q_stricmp(animtype, "both")) {
+    type = FuncStaticClientAnimType::ANIM_BOTH;
+  } else {
+    G_Printf(
+      S_COLOR_YELLOW
+      "WARNING: unknown 'animtype' value '%s' in '%s', expected 'loop', 'on', 'off' or 'both' - setting to default ('loop')\n",
+      animtype, self->classname);
+    type = FuncStaticClientAnimType::ANIM_LOOP;
+  }
+
+  self->s.torsoAnim  = numFrames;
+  self->s.frame      = rand() % self->s.torsoAnim;
+  self->s.legsAnim   = startFrame + 1;
+  self->s.weapon     = static_cast<int32_t>(1000.f / static_cast<float>(fps));
+  self->s.nextWeapon = static_cast<int32_t>(type);
+}
+
+void FuncStaticClient::turnOn(gentity_t *self, const int32_t clientNum) {
+  turnOnForClient(self, clientNum);
 
   if (self->spawnflags & Spawnflags::GIB_INSIDE && activatorIsInsideEnt(self, clientNum)) {
     G_Damage(g_entities + clientNum, self, self, nullptr, nullptr, 9999, DAMAGE_NO_PROTECTION, MOD_CRUSH);
@@ -161,14 +257,26 @@ void FuncStaticClient::turnOn(gentity_t *self, const int32_t clientNum) {
 }
 
 void FuncStaticClient::turnOff(gentity_t *self, const int32_t clientNum) {
+  turnOffForClient(self, clientNum);
+
+  if (self->scriptName) {
+    scriptEvent(self, "disabled");
+  }
+}
+
+void FuncStaticClient::turnOffForClient(gentity_t *self, int32_t clientNum) {
   if (clientNum < MAX_CLIENTS / 2) {
     COM_BitSet(&self->s.effect1Time, clientNum);
   } else {
     COM_BitSet(&self->s.effect2Time, clientNum);
   }
+}
 
-  if (self->scriptName) {
-    scriptEvent(self, "disabled");
+void FuncStaticClient::turnOnForClient(gentity_t *self, int32_t clientNum) {
+  if (clientNum < MAX_CLIENTS / 2) {
+    COM_BitClear(&self->s.effect1Time, clientNum);
+  } else {
+    COM_BitClear(&self->s.effect2Time, clientNum);
   }
 }
 
@@ -239,5 +347,82 @@ void FuncStaticClient::scriptEvent(gentity_t *self, const char *trigger) {
   } else {
     G_Script_ScriptEvent(self, trigger, nullptr);
   }
+}
+
+void FuncStaticClient::saveStatesForClient(const gentity_t *client) {
+  const int32_t clientNum = ClientNum(client);
+  const std::string guid  = session->Guid(client);
+
+  // shouldn't happen
+  if (guid.empty()) {
+    G_Printf(S_COLOR_YELLOW "Failed to save 'func_static_client' state for client %i - empty GUID\n", clientNum);
+    return;
+  }
+
+  // clear existing states from this map, if any are present
+  funcStaticClientSessionState[guid].clear();
+
+  gentity_t *ent = &g_entities[MAX_CLIENTS + BODY_QUEUE_SIZE];
+
+  for (int32_t i = MAX_CLIENTS + BODY_QUEUE_SIZE; i < level.num_entities; i++, ent++) {
+    if (ent->s.eType != ET_STATIC_CLIENT) {
+      continue;
+    }
+
+    if (!(ent->spawnflags & Spawnflags::RETAIN_STATE)) {
+      continue;
+    }
+
+    funcStaticClientSessionState[guid].push_back(
+      {ent->s.number, EntityUtilsShared::funcStaticClientIsHidden(&ent->s, clientNum)});
+  }
+}
+
+void FuncStaticClient::resetEntsForClient(int32_t clientNum) {
+  gentity_t *ent = &g_entities[MAX_CLIENTS + BODY_QUEUE_SIZE];
+
+  for (int32_t i = MAX_CLIENTS + BODY_QUEUE_SIZE; i < level.num_entities; i++, ent++) {
+    if (ent->s.eType != ET_STATIC_CLIENT) {
+      continue;
+    }
+
+    reset(ent, clientNum);
+  }
+}
+
+void FuncStaticClient::restoreStatesForClient(const gentity_t *client) {
+  const int32_t clientNum = ClientNum(client);
+  const std::string guid  = session->Guid(client);
+
+  // shouldn't happen
+  if (guid.empty()) {
+    G_Printf(S_COLOR_YELLOW "Failed to restore 'func_static_client' state for client %i - empty GUID\n", clientNum);
+    return;
+  }
+
+  try {
+    const auto &states = funcStaticClientSessionState.at(guid);
+
+    for (const auto &state : states) {
+      gentity_t *ent = &g_entities[state.entityNum];
+
+      if (ent->s.eType != ET_STATIC_CLIENT) {
+        continue;
+      }
+
+      if (state.hidden) {
+        turnOffForClient(ent, clientNum);
+      } else {
+        turnOnForClient(ent, clientNum);
+      }
+    }
+  } catch (std::out_of_range &) {
+    // client has no saved states (no-op)
+    return;
+  }
+}
+
+void FuncStaticClient::clearSavedStates() {
+  funcStaticClientSessionState.clear();
 }
 } // namespace ETJump

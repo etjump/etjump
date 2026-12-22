@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -65,7 +65,7 @@ menuDef {
         COMBO               (SETTINGS_COMBO_POS(9), "CHS 1 Info 7:", 0.2, SETTINGS_ITEM_H, "etj_CHS1Info7", CHS_LIST, none, "CHS 1 info to display on position 7\netj_CHS1Info7")
         COMBO               (SETTINGS_COMBO_POS(10), "CHS 1 Info 8:", 0.2, SETTINGS_ITEM_H, "etj_CHS1Info8", CHS_LIST, none, "CHS 1 info to display on position 8\netj_CHS1Info8")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI

@@ -25,7 +25,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -92,7 +92,7 @@ menuDef {
         SLIDER              (SETTINGS_ITEM_POS_REVERSE(NUM_SETTINGS - 9), "Line thickness:", 0.2, SETTINGS_ITEM_H, etj_crosshairThickness 1.0 0.0 5.0 0.1, "Line thickness of ETJump crosshairs\netj_crosshairThickness")
         YESNO               (SETTINGS_ITEM_POS_REVERSE(NUM_SETTINGS - 10), "Crosshair outline:", 0.2, SETTINGS_ITEM_H, "etj_crosshairOutline", "Draw outline on ETJump crosshairs\netj_crosshairOutline")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI

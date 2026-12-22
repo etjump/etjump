@@ -89,7 +89,8 @@ void DrawSpeed2::setSize(const vmCvar_t &cvar) {
 }
 
 void DrawSpeed2::setAccelColorStyle(const vmCvar_t &cvar) {
-  accelColorStyle = static_cast<AccelColorV2::Style>(std::clamp(cvar.integer, 0, 2));
+  cvarAccelColorStyle = static_cast<AccelColorV2::Style>(std::clamp(cvar.integer, 0, 2));
+  accelColorStyle     = cvarAccelColorStyle;
 
   // re-parse the base color if we're turning off accel-based coloring
   if (accelColorStyle == AccelColorV2::Style::NONE) {
@@ -170,16 +171,21 @@ bool DrawSpeed2::beforeRender() {
   currentSpeed = VectorLength2(s.pm.ps->velocity);
   maxSpeed     = std::max(currentSpeed, maxSpeed);
 
-  // pps must be accurate in order to use advanced accel coloring
-  // TODO: revisit with 'g_synchronousClients'
-  if (!cgame.hudData.pmoveV2->ppsIsAccurate(s.pm) && accelColorStyle == AccelColorV2::Style::ADVANCED) {
+  // accel coloring never lerps, so it uses the accurate state,
+  // and advanced coloring requires it to actually be accurate
+  const PmoveUtilsV2::State &accurate = cgame.hudData.pmoveV2->getAccurateState();
+  const float accurateSpeed           = VectorLength2(accurate.pm.ps->velocity);
+
+  accelColorStyle = cvarAccelColorStyle;
+
+  if (!cgame.hudData.pmoveV2->ppsIsAccurate(accurate.pm) && accelColorStyle == AccelColorV2::Style::ADVANCED) {
     accelColorStyle = AccelColorV2::Style::SIMPLE;
   }
 
   if (accelColorStyle == AccelColorV2::Style::SIMPLE ||
       (accelColorStyle == AccelColorV2::Style::ADVANCED &&
-       AccelColorV2::lowSpeedOnGround(currentSpeed, s.pm.ps->groundEntityNum))) {
-    storedSpeeds.push_back({lastUpdateTime, currentSpeed});
+       AccelColorV2::lowSpeedOnGround(accurateSpeed, accurate.pm.ps->groundEntityNum))) {
+    storedSpeeds.push_back({lastUpdateTime, accurateSpeed});
     AccelColorV2::popOldStoredSpeeds(storedSpeeds, lastUpdateTime);
   } else if (!storedSpeeds.empty()) {
     storedSpeeds.clear();
@@ -187,12 +193,12 @@ bool DrawSpeed2::beforeRender() {
 
   // reset last speed if 'pm_type' changed (e.g. we exited noclip),
   // to avoid nonsensical accel deltas
-  if (lastPmType != s.pm.ps->pm_type) {
-    Vector2Copy(s.pm.ps->velocity, lastSpeed);
+  if (lastPmType != accurate.pm.ps->pm_type) {
+    Vector2Copy(accurate.pm.ps->velocity, lastSpeed);
   }
 
   if (lastPmType != PM_NOCLIP) {
-    if (s.pm.ps->pm_type == PM_NOCLIP) {
+    if (accurate.pm.ps->pm_type == PM_NOCLIP) {
       if (accelColorStyle != AccelColorV2::Style::NONE) {
         parseColor("white");
       } else {
@@ -202,23 +208,23 @@ bool DrawSpeed2::beforeRender() {
       // capture the previous real update time before 'skipUpdate' mutates it
       const int32_t prevRealUpdateTime = oldLastUpdateTime;
 
-      if (!cgame.hudData.pmoveV2->skipUpdate(oldLastUpdateTime, std::nullopt, s.pm)) {
+      if (!cgame.hudData.pmoveV2->skipUpdate(oldLastUpdateTime, std::nullopt, accurate.pm)) {
         // NOTE: only update the speed values used for accel calculations
         // when we do an update, so accel values stay true without lerping,
         // even if the speed meter itself is lerped
-        Vector2Subtract(s.pm.ps->velocity, lastSpeed, accelVec);
+        Vector2Subtract(accurate.pm.ps->velocity, lastSpeed, accelVec);
 
         // rescale to a single physics frame, as a sample interval can span
         // multiple physics frames if FPS dips below 125
-        AccelColorV2::normalizeAccelVec(accelVec, oldLastUpdateTime - prevRealUpdateTime, s.pm.pmove_msec);
-        Vector2Copy(s.pm.ps->velocity, lastSpeed);
+        AccelColorV2::normalizeAccelVec(accelVec, oldLastUpdateTime - prevRealUpdateTime, accurate.pm.pmove_msec);
+        Vector2Copy(accurate.pm.ps->velocity, lastSpeed);
 
-        setupAccelColor(s, currentSpeed);
+        setupAccelColor(accurate, accurateSpeed);
       }
     }
   }
 
-  lastPmType = static_cast<pmtype_t>(s.pm.ps->pm_type);
+  lastPmType = static_cast<pmtype_t>(accurate.pm.ps->pm_type);
 
   speedStr  = getSpeedString();
   textStyle = etj_speedShadow.integer ? ITEM_TEXTSTYLE_SHADOWED : ITEM_TEXTSTYLE_NORMAL;

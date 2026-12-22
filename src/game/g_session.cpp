@@ -42,7 +42,7 @@ static void G_WriteClientSessionData(gclient_t *client, qboolean restart, bool l
     va("%i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i "
        "%i %i %i %i %i",
        client->sess.sessionTeam, client->sess.spectatorTime, client->sess.spectatorState, client->sess.spectatorClient,
-       client->sess.specLocked, client->sess.specInvitedClients[0], client->sess.specInvitedClients[1],
+       client->sess.specLocked, client->sess.specLockExceptions[0], client->sess.specLockExceptions[1],
        client->sess.playerType,   // DHM - Nerve
        client->sess.playerWeapon, // DHM - Nerve
        client->sess.playerWeapon2,
@@ -168,8 +168,8 @@ void G_ReadSessionData(gclient_t *client) {
          "%i %i %i %i",
          reinterpret_cast<int *>(&client->sess.sessionTeam), &client->sess.spectatorTime,
          reinterpret_cast<int *>(&client->sess.spectatorState), &client->sess.spectatorClient,
-         reinterpret_cast<int *>(&client->sess.specLocked), &client->sess.specInvitedClients[0],
-         &client->sess.specInvitedClients[1],
+         reinterpret_cast<int *>(&client->sess.specLocked), &client->sess.specLockExceptions[0],
+         &client->sess.specLockExceptions[1],
          &client->sess.playerType,   // DHM - Nerve
          &client->sess.playerWeapon, // DHM - Nerve
          &client->sess.playerWeapon2,

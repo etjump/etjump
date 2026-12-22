@@ -8,6 +8,7 @@ add_library(ui MODULE
 	"etj_menu_integrity_checker.cpp"
 	"etj_quick_connect.cpp"
 	"etj_utilities.cpp"
+	"etj_vid_restart_tracker.cpp"
 	"ui_atoms.cpp"
 	"ui_gameinfo.cpp"
 	"ui_loadpanel.cpp"

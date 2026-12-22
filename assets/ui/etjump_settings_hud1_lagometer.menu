@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -65,7 +65,7 @@ menuDef {
         SLIDER              (SETTINGS_ITEM_POS(5), "Lagometer alpha:", 0.2, SETTINGS_ITEM_H, etj_lagometerAlpha 1 0 1 0.05, "Sets transparency of lagometer background\netj_lagometerAlpha")
         YESNO               (SETTINGS_ITEM_POS(6), "Draw connection issues:", 0.2, SETTINGS_ITEM_H, "etj_drawConnectionIssues", "Draw connection interrupted message with high ping\netj_drawConnectionIssues")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI

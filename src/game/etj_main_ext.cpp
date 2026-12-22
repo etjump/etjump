@@ -54,6 +54,41 @@
 Game game;
 
 namespace ETJump {
+static void computeBspHash() {
+  std::string bspHash = "-";
+
+  const auto hashFile = [](const std::string &path) {
+    File fIn(path);
+    // Crypto::sha1 hashes the full length, so null bytes in the BSP are included
+    return Crypto::sha1(fIn.readString());
+  };
+
+  try {
+    bspHash = hashFile(StringUtils::format("maps/%s.bsp", level.rawmapname));
+  } catch (const File::FileIOException &) {
+    // direct open via syscall failed - this may be a non-pure environment,
+    // perform a case-insensitive lookup in case the host operating system has a case-sensitive filesystem
+    const std::string bspFilename = std::string(level.rawmapname) + ".bsp";
+
+    for (const auto &bsp : FileSystem::getFileList("maps/", ".bsp", false)) {
+      if (StringUtils::iEqual(bsp, bspFilename)) {
+        try {
+          bspHash = hashFile("maps/" + bsp);
+        } catch (const File::FileIOException &) {
+          G_Printf(S_COLOR_YELLOW "Failed to compute BSP hash for the current map!\n");
+        }
+
+        break;
+      }
+    }
+  }
+
+  char cs[MAX_STRING_CHARS];
+  trap_GetConfigstring(CS_ETJUMP_MAPINFO, cs, sizeof(cs));
+  Info_SetValueForKey(cs, "bsph", bspHash.c_str());
+  trap_SetConfigstring(CS_ETJUMP_MAPINFO, cs);
+}
+
 /*
  * Computes SHA-1 hashes for any custom mapscript and/or entity file that
  * is loaded for the current map. We save this to configstrings, so a client
@@ -283,6 +318,7 @@ void OnGameInit() {
 
   game.mapStatistics->writeMapsToDisk("maps.json");
 
+  ETJump::computeBspHash();
   ETJump::computeCustomMapDataHashes();
 
   ETJump::Log::processMessages();

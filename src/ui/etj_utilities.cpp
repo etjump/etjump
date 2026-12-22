@@ -24,6 +24,8 @@
 
 #include "etj_utilities.h"
 
+#include "etj_local.h"
+#include "etj_vid_restart_tracker.h"
 #include "ui_local.h"
 
 namespace ETJump::Utilities {
@@ -139,11 +141,33 @@ void toggleSettingsMenu() {
   const menuDef_t *activeMenu = Menu_GetFocused();
 
   if (activeMenu && StringUtils::startsWith(activeMenu->window.name, "etjump_settings_")) {
-    Menus_CloseAll();
+    closeSettingsMenu();
   } else {
     trap_Key_SetCatcher(KEYCATCH_UI);
     Menus_CloseAll();
+    ui.vidRestartTracker->snapshot();
     Menus_OpenByName("etjump_settings_general_gameplay");
+  }
+}
+
+void closeSettingsMenu() {
+  const menuDef_t *activeMenu = Menu_GetFocused();
+  const bool promptOpen       = activeMenu && !Q_stricmp(activeMenu->window.name, VID_RESTART_POPUP_MENU);
+
+  // color picker and writeconfig menus run an exit script that restores
+  // the previously opened menu, so if we have either of them open,
+  // we end up with a menu open after Menus_CloseAll call
+  // if either is open, close them manually first
+  if (activeMenu && (!Q_stricmp(activeMenu->window.name, "etjump_settings_popup_colorpicker") ||
+                     !Q_stricmp(activeMenu->window.name, "etjump_settings_popup_writeconfig"))) {
+    Menus_CloseByName(activeMenu->window.name);
+  }
+
+  Menus_CloseAll();
+
+  // closing the prompt itself counts as declining it, don't reopen it
+  if (!promptOpen && ui.vidRestartTracker->isRestartRequired()) {
+    Menus_OpenByName(VID_RESTART_POPUP_MENU);
   }
 }
 

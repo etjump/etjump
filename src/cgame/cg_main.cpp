@@ -234,9 +234,6 @@ vmCvar_t cg_popupLimboMenu;
 vmCvar_t cg_descriptiveText;
 // -NERVE - SMF
 
-vmCvar_t cg_redlimbotime;
-vmCvar_t cg_bluelimbotime;
-
 vmCvar_t cg_antilag;
 
 vmCvar_t developer;
@@ -255,7 +252,6 @@ vmCvar_t cg_crosshairAlphaAlt;
 vmCvar_t cg_crosshairColor;
 vmCvar_t cg_crosshairColorAlt;
 vmCvar_t cg_crosshairPulse;
-vmCvar_t cg_drawReinforcementTime;
 vmCvar_t cg_drawWeaponIconFlash;
 vmCvar_t cg_noAmmoAutoSwitch;
 vmCvar_t cg_printObjectiveInfo;
@@ -673,6 +669,7 @@ vmCvar_t etj_jumpSpeedsMaxJumps;
 vmCvar_t etj_jumpSpeedsMaxJumpsPerColumn;
 vmCvar_t etj_jumpSpeedsMaxJumpsPerRow;
 vmCvar_t etj_jumpSpeedsShowUpmove;
+vmCvar_t etj_jumpSpeedsLog;
 
 // Strafe quality
 vmCvar_t etj_drawStrafeQuality;
@@ -888,8 +885,6 @@ cvarTable_t cvarTable[] = {
   {&cg_gameType,                       "g_gametype",                        "0",                      0                        }, // communicated by systeminfo
   {&cg_norender,                       "cg_norender",                       "0",                      0                        }, // only used during single player, to suppress rendering until the
                                          // server is ready
-  {&cg_bluelimbotime,                  "",                                  "30000",                  0                        }, // communicated by systeminfo
-  {&cg_redlimbotime,                   "",                                  "30000",                  0                        }, // communicated by systeminfo
   {&cg_animState,                      "cg_animState",                      "0",                      CVAR_CHEAT               },
   {&cg_drawCompass,                    "cg_drawCompass",                    "1",                      CVAR_ARCHIVE             },
   {&cg_drawNotifyText,                 "cg_drawNotifyText",                 "1",                      CVAR_ARCHIVE             },
@@ -910,7 +905,6 @@ cvarTable_t cvarTable[] = {
   {&cg_crosshairColor,                 "cg_crosshairColor",                 "White",                  CVAR_ARCHIVE             },
   {&cg_crosshairColorAlt,              "cg_crosshairColorAlt",              "White",                  CVAR_ARCHIVE             },
   {&cg_crosshairPulse,                 "cg_crosshairPulse",                 "0",                      CVAR_ARCHIVE             },
-  {&cg_drawReinforcementTime,          "cg_drawReinforcementTime",          "1",                      CVAR_ARCHIVE             },
   {&cg_drawWeaponIconFlash,            "cg_drawWeaponIconFlash",            "0",                      CVAR_ARCHIVE             },
   {&cg_noAmmoAutoSwitch,               "cg_noAmmoAutoSwitch",               "1",                      CVAR_ARCHIVE             },
   {&cg_printObjectiveInfo,             "cg_printObjectiveInfo",             "1",                      CVAR_ARCHIVE             },
@@ -1297,6 +1291,7 @@ cvarTable_t cvarTable[] = {
   {&etj_jumpSpeedsMaxJumpsPerColumn,   "etj_jumpSpeedsMaxJumpsPerColumn",   "5",                      CVAR_ARCHIVE             },
   {&etj_jumpSpeedsMaxJumpsPerRow,      "etj_jumpSpeedsMaxJumpsPerRow",      "10",                     CVAR_ARCHIVE             },
   {&etj_jumpSpeedsShowUpmove,          "etj_jumpSpeedsShowUpmove",          "0",                      CVAR_ARCHIVE             },
+  {&etj_jumpSpeedsLog,                 "etj_jumpSpeedsLog",                 "0",                      CVAR_ARCHIVE             },
 
   // Strafe quality
   {&etj_drawStrafeQuality,             "etj_drawStrafeQuality",             "0",                      CVAR_ARCHIVE             },
@@ -3438,7 +3433,6 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum, qbo
 
   // OSP
   CG_ParseServerVersionInfo(CG_ConfigString(CS_VERSIONINFO));
-  CG_ParseReinforcementTimes(CG_ConfigString(CS_REINFSEEDS));
 
   CG_initStrings();
   CG_windowInit();
@@ -3576,7 +3570,10 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum, qbo
     ETJump::execFile(va("%sautoexec_default", path), ETJump::ExecFileType::MAP_AUTOEXEC);
   }
 
-  if (!Q_stricmp(cgs.rawmapname, "solstice") || !Q_stricmp(cgs.rawmapname, "stonehalls2")) {
+  const char *bspHash = Info_ValueForKey(CG_ConfigString(CS_ETJUMP_MAPINFO), "bsph");
+
+  if (!Q_stricmp(bspHash, ETJump::Constants::SOLSTICE_BSP_HASH) ||
+      !Q_stricmp(bspHash, ETJump::Constants::STONEHALLS2_BSP_HASH)) {
     cg.jumpDelayBug = true;
   }
 

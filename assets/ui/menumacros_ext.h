@@ -272,7 +272,7 @@
     forecolor         .6 .6 .6 1                                               \
     cvar              NUMERICFIELD_CVAR                                        \
     maxChars          NUMERICFIELD_MAXCHARS                                    \
-    maxChars          NUMERICFIELD_MAXPAINTCHARS                               \
+    maxPaintChars     NUMERICFIELD_MAXPAINTCHARS                               \
     visible           1                                                        \
     tooltip           NUMERICFIELD_TOOLTIP                                     \
   }
@@ -313,7 +313,7 @@
     forecolor         .6 .6 .6 1                                               \
     cvar              NUMERICFIELD_CVAR                                        \
     maxChars          NUMERICFIELD_MAXCHARS                                    \
-    maxChars          NUMERICFIELD_MAXPAINTCHARS                               \
+    maxPaintChars     NUMERICFIELD_MAXPAINTCHARS                               \
     visible           1                                                        \
     tooltip           NUMERICFIELD_TOOLTIP                                     \
     cacheCvar                                                                  \
@@ -357,7 +357,7 @@
     forecolor         .6 .6 .6 1                                               \
     cvar              NUMERICFIELD_CVAR                                        \
     maxChars          NUMERICFIELD_MAXCHARS                                    \
-    maxChars          NUMERICFIELD_MAXPAINTCHARS                               \
+    maxPaintChars     NUMERICFIELD_MAXPAINTCHARS                               \
     visible           1                                                        \
     tooltip           NUMERICFIELD_TOOLTIP                                     \
     cacheCvar                                                                  \

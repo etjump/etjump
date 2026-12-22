@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -51,7 +51,7 @@ menuDef {
         SLIDER              (SETTINGS_ITEM_POS(4), "Demo stop delay:", 0.2, SETTINGS_ITEM_H, etj_ad_stopDelay 2000 0 10000 100, "Delay in milliseconds to wait before stopping demo recording when timerun finishes\netj_ad_stopDelay")
         EDITFIELD_EXT       (SETTINGS_EF_POS(5), "Autodemo path:", 0.2, SETTINGS_ITEM_H, "etj_ad_targetPath", SETTINGS_EF_MAXCHARS, SETTINGS_EF_MAXPAINTCHARS, "Path to store autodemo demos in (demos/...)\netj_ad_targetPath")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI

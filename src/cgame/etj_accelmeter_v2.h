@@ -75,6 +75,7 @@ private:
 
   pmtype_t lastPmType{};
   int32_t lastUpdateTime{};
+  int32_t lastClientNum = -1;
   std::list<AccelColorV2::StoredSpeed> storedSpeeds;
 
   std::shared_ptr<CvarUpdateHandler> cvarUpdate;

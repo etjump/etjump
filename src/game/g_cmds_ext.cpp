@@ -1,13 +1,15 @@
 // g_cmds_ext.c: Extended command set handling
 // -------------------------------------------
 //
+#include <algorithm>
+
 #include "etj_printer.h"
 #include "etj_string_utilities.h"
 #include "g_local.h"
+#include "utilities.hpp"
 
 int iWeap = WS_MAX;
 
-static void Cmd_SpecInvite_f(gentity_t *ent, unsigned int dwCommand, qboolean invite /* or uninvite */);
 static void Cmd_SpecLock_f(gentity_t *ent, unsigned int dwCommand, qboolean lock);
 static void Cmd_SpecList_f(gentity_t *ent, unsigned int dwCommand, qboolean notUsed);
 
@@ -61,15 +63,13 @@ static const cmd_reference_t aCommandInfo[] = {
 
   {"scores",         qtrue,  qtrue,  G_scores_cmd,         ":^7 Displays current match stat info"                               },
 
-  {"specinvite",     qtrue,  qtrue,  Cmd_SpecInvite_f,     ":^7 Invites a player to spectate"                                   },
+  {"speclock",       qtrue,  qtrue,  Cmd_SpecLock_f,
+   " [name|slot ...]:^7 Locks everybody, or only the given players, from spectating you"                                        },
 
-  {"specuninvite",   qtrue,  qfalse, Cmd_SpecInvite_f,     ":^7 Uninvites a player to spectate"                                 },
+  {"specunlock",     qtrue,  qfalse, Cmd_SpecLock_f,
+   " [name|slot ...]:^7 Unlocks everybody, or only the given players, for spectating you"                                       },
 
-  {"speclock",       qtrue,  qtrue,  Cmd_SpecLock_f,       ":^7 Locks a player from spectators"                                 },
-
-  {"specunlock",     qtrue,  qfalse, Cmd_SpecLock_f,       ":^7Unlocks a player from spectators"                                },
-
-  {"speclist",       qtrue,  qtrue,  Cmd_SpecList_f,       ":^7Lists specinvited players"                                       },
+  {"speclist",       qtrue,  qtrue,  Cmd_SpecList_f,       ":^7 Lists who can or can't spectate you"                            },
 
   {"statsall",       qtrue,  qfalse, G_statsall_cmd,       ":^7 Shows weapon accuracy stats for all players"                    },
 
@@ -114,7 +114,7 @@ qboolean G_commandHelp(gentity_t *ent, const char *pszCommand, unsigned int dwCo
     return (qfalse);
   }
   trap_Argv(1, arg, sizeof(arg));
-  if (!Q_stricmp(arg, "?")) {
+  if (!Q_stricmp(arg, "?") || !Q_stricmp(arg, "--help") || !Q_stricmp(arg, "-h")) {
     CP(va("print \"\n^3%s%s\n\n\"", pszCommand, aCommandInfo[dwCommand].pszHelpInfo));
     return (qtrue);
   }
@@ -645,143 +645,148 @@ void G_weaponRankings_cmd(gentity_t *ent, unsigned int dwCommand, qboolean state
   CP(va("astats%s %d %d %d%s", ((state) ? "" : "b"), c, iWeap, wBestAcc, z));
 }
 
-/*
- * Sends an invitation to a client to spectate him.
- */
-static void Cmd_SpecInvite_f(gentity_t *ent, unsigned int dwCommand, qboolean invite /* or uninvite */) {
-  int selfClient, targetClient;
-  gentity_t *other;
-  char arg[MAX_TOKEN_CHARS];
-  std::string selfMsg, otherMsg;
+namespace ETJump {
+static bool hasSpecLockExceptions(const gentity_t *ent) {
+  const auto &exceptions = ent->client->sess.specLockExceptions;
+  return std::any_of(exceptions.cbegin(), exceptions.cend(), [](const int bits) {
+    return bits != 0;
+  });
+}
 
-  selfClient = ent - g_entities;
+static void stopDisallowedFollowers(gentity_t *target) {
+  for (int i = 0; i < level.numConnectedClients; i++) {
+    gentity_t *follower = g_entities + level.sortedClients[i];
 
-  if (ClientIsFlooding(ent)) {
-    selfMsg = "^1Spam Protection:^7 Specinvite ignored\n";
-    Printer::console(selfClient, selfMsg);
-    return;
-  }
-
-  // find the client to invite
-  trap_Argv(1, arg, sizeof(arg));
-  if ((targetClient = ClientNumberFromString(ent, arg)) == -1) {
-    return;
-  }
-
-  other = g_entities + targetClient;
-
-  // can't invite self
-  if (other == ent) {
-    selfMsg = StringUtils::format("You can not spec%sinvite yourself!\n", invite ? "" : "un");
-    Printer::console(selfClient, selfMsg);
-    return;
-  }
-
-  if (invite) {
-    if (COM_BitCheck(ent->client->sess.specInvitedClients, targetClient)) {
-      selfMsg = StringUtils::format("%s^7 is already specinvited.\n", other->client->pers.netname);
-      Printer::console(selfClient, selfMsg);
-      return;
+    if (follower->client->sess.sessionTeam == TEAM_SPECTATOR &&
+        follower->client->sess.spectatorState == SPECTATOR_FOLLOW &&
+        follower->client->sess.spectatorClient == ClientNum(target) && !G_AllowFollow(follower, target)) {
+      StopFollowing(follower);
     }
-    COM_BitSet(ent->client->sess.specInvitedClients, targetClient);
-
-    selfMsg = StringUtils::format("%s^7 has been sent a spectator invitation.\n", other->client->pers.netname);
-    Printer::console(selfClient, selfMsg);
-    otherMsg = StringUtils::format("You have been invited to spectate %s^7.", ent->client->pers.netname);
-    Printer::popup(targetClient, otherMsg);
-  } else {
-    if (!COM_BitCheck(ent->client->sess.specInvitedClients, targetClient)) {
-      selfMsg = StringUtils::format("%s^7 is not specinvited.\n", other->client->pers.netname);
-      Printer::console(selfClient, selfMsg);
-      return;
-    }
-
-    COM_BitClear(ent->client->sess.specInvitedClients, targetClient);
-    if (other->client->sess.spectatorState == SPECTATOR_FOLLOW && other->client->sess.spectatorClient == selfClient &&
-        !G_AllowFollow(other, ent)) {
-      StopFollowing(other);
-    }
-
-    selfMsg = StringUtils::format("%s^7 was removed from invited spectators.\n", other->client->pers.netname);
-    Printer::console(selfClient, selfMsg);
-    otherMsg = StringUtils::format("^7You are no longer invited to spectate %s^7.", ent->client->pers.netname);
-    Printer::popup(targetClient, otherMsg);
   }
 }
 
-/*
- * Locks/unlocks a client from spectators.
- */
-static void Cmd_SpecLock_f(gentity_t *ent, unsigned int dwCommand, qboolean lock) {
-  int i;
-  gentity_t *other;
-  auto client = ClientNum(ent);
-  std::string msg;
+static void setSpecLockForAll(gentity_t *ent, const qboolean lock) {
+  const int clientNum = ClientNum(ent);
 
-  // turning off speclock clears speclock status, so we don't need to worry
-  // about clients trying to turn off speclock when g_allowSpeclock is 0
-  if (!g_allowSpeclock.integer) {
-    msg = "Speclock is disabled on this server.\n";
-    Printer::console(client, msg);
+  if (ent->client->sess.specLocked == lock && !hasSpecLockExceptions(ent)) {
+    Printer::console(clientNum, "You are already %slocked from spectators.\n", lock ? "" : "un");
     return;
   }
 
-  if (ent->client->sess.sessionTeam == TEAM_SPECTATOR) {
-    msg = StringUtils::format("^7You cannot use ^3spec%slock ^7while spectating!\n", lock ? "" : "un");
-    Printer::console(client, msg);
-    return;
-  }
+  if (lock) {
+    if (hasSpecLockExceptions(ent)) {
+      Printer::popup(clientNum, "You have revoked speclock exceptions from all players.");
+    } else {
+      Printer::popup(clientNum, "You have enabled speclock.");
+    }
 
-  if (ent->client->sess.specLocked == lock) {
-    msg = StringUtils::format("You are already %slocked from spectators!\n", lock ? "" : "un");
-    Printer::console(client, msg);
-    return;
+    Printer::popup(clientNum, "Use ^3specunlock <name|slot> ^7to allow specific players to spectate you.");
+  } else {
+    Printer::popup(clientNum, "You have disabled speclock.");
   }
 
   ent->client->sess.specLocked = lock;
-  ETJump::UpdateClientConfigString(*ent);
+  ent->client->sess.specLockExceptions.fill(0);
+}
 
-  // unlocked
-  if (!ent->client->sess.specLocked) {
-    Printer::popup(client, "You are now unlocked from spectators!");
+static void setSpecLockForPlayer(gentity_t *ent, const char *arg, const qboolean lock) {
+  const int clientNum = ClientNum(ent);
+  const char *cmd     = lock ? "speclock" : "specunlock";
+
+  std::string err;
+  gentity_t *target = PlayerGentityFromString(arg, err);
+
+  if (!target) {
+    Printer::console(clientNum, "^3%s: ^7%s\n", cmd, err);
     return;
   }
 
-  // locked
-  Printer::popup(client, "You are now locked from spectators!");
-  Printer::popup(client, "Use ^3specinvite ^7to invite people to spectate.");
+  if (target == ent) {
+    Printer::console(clientNum, "^3%s: ^7you can't %s yourself.\n", cmd, cmd);
+    return;
+  }
 
-  // update following players
-  for (i = 0; i < level.numConnectedClients; i++) {
-    other = g_entities + level.sortedClients[i];
+  const char *targetName = target->client->pers.netname;
 
-    if (other->client->sess.sessionTeam != TEAM_SPECTATOR) {
-      continue;
+  if (G_AllowFollow(target, ent) != lock) {
+    if (lock) {
+      Printer::console(clientNum, "%s is already locked from spectating you", targetName);
+    } else {
+      Printer::console(clientNum, "%s is already allowed to spectate you", targetName);
     }
 
-    if (other->client->sess.spectatorState == SPECTATOR_FOLLOW &&
-        other->client->sess.spectatorClient == ent->client->ps.clientNum && !G_AllowFollow(other, ent)) {
-      StopFollowing(other);
+    return;
+  }
+
+  const int targetNum = ClientNum(target);
+
+  // the player differs from the default only if the default is the opposite
+  if (ent->client->sess.specLocked != lock) {
+    COM_BitSet(ent->client->sess.specLockExceptions.data(), targetNum);
+  } else {
+    COM_BitClear(ent->client->sess.specLockExceptions.data(), targetNum);
+  }
+
+  if (lock) {
+    Printer::console(clientNum, "%s ^7can no longer spectate you.\n", targetName);
+    Printer::popup(targetNum, "You can no longer spectate %s^7.\n", ent->client->pers.netname);
+  } else {
+    Printer::console(clientNum, "%s ^7is now allowed to spectate you.\n", targetName);
+    Printer::popup(targetNum, "You are now allowed to spectate %s^7.\n", ent->client->pers.netname);
+  }
+}
+} // namespace ETJump
+
+/*
+ * speclock/specunlock: locks/unlocks everybody, or the given players.
+ */
+static void Cmd_SpecLock_f(gentity_t *ent, unsigned int dwCommand, qboolean lock) {
+  if (!g_allowSpeclock.integer) {
+    Printer::console(ent, "Speclock is disabled on this server.\n");
+    return;
+  }
+
+  if (ClientIsFlooding(ent)) {
+    Printer::console(ent, "^1Spam Protection:^7 command %s ignored\n", lock ? "speclock" : "specunlock");
+    return;
+  }
+
+  if (const int argc = trap_Argc(); argc < 2) {
+    ETJump::setSpecLockForAll(ent, lock);
+  } else {
+    for (int i = 1; i < argc; i++) {
+      char arg[MAX_TOKEN_CHARS];
+      trap_Argv(i, arg, sizeof(arg));
+      ETJump::setSpecLockForPlayer(ent, arg, lock);
     }
   }
+
+  ETJump::stopDisallowedFollowers(ent);
+  ETJump::UpdateClientConfigString(*ent);
 }
 
 /*
- * Lists specinvited players.
+ * Lists who can or can't spectate you.
  */
 static void Cmd_SpecList_f(gentity_t *ent, unsigned int dwCommand, qboolean notUsed) {
-  int i;
-  auto client = ClientNum(ent);
-  std::string msg;
+  const int clientNum = ClientNum(ent);
+  const bool locked   = ent->client->sess.specLocked;
 
-  // print zza warning
-  if (!ent->client->sess.specLocked) {
-    Printer::console(client, "You are not speclocked.\n");
+  if (!ETJump::hasSpecLockExceptions(ent)) {
+    Printer::console(clientNum, "You are %s spectators.\n", locked ? "locked from all" : "not locked from any");
+    return;
   }
 
-  for (i = 0; i < level.numConnectedClients; i++)
-    if (COM_BitCheck(ent->client->sess.specInvitedClients, level.sortedClients[i])) {
-      msg = StringUtils::format("%s ^7is specinvited.\n", level.clients[level.sortedClients[i]].pers.netname);
-      Printer::console(client, msg);
+  std::string msg = locked ? "You have allowed the following players to spectate you:\n"
+                           : "You have locked the following players from spectating you:\n";
+
+  for (int i = 0; i < level.numConnectedClients; i++) {
+    const int other = level.sortedClients[i];
+
+    if (COM_BitCheck(ent->client->sess.specLockExceptions.data(), other)) {
+      msg += StringUtils::format(" %s\n", level.clients[other].pers.netname);
     }
+  }
+
+  Printer::console(clientNum, msg);
 }

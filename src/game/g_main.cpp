@@ -5,6 +5,7 @@
 #include "etj_deathrun_system.h"
 #include "etj_entity_utilities.h"
 #include "etj_fatal_error_shared.h"
+#include "etj_func_static_client.h"
 #include "etj_game_failure.h"
 #include "etj_printer.h"
 #include "etj_progression_tracker.h"
@@ -107,8 +108,6 @@ vmCvar_t g_warmup;
 
 // NERVE - SMF
 vmCvar_t g_userTimeLimit;
-vmCvar_t g_userAlliedRespawnTime;
-vmCvar_t g_userAxisRespawnTime;
 vmCvar_t g_gamestate;
 vmCvar_t g_swapteams;
 // -NERVE - SMF
@@ -138,9 +137,6 @@ vmCvar_t g_developer;
 
 vmCvar_t g_userAim;
 
-// JPW NERVE multiplayer reinforcement times
-vmCvar_t g_redlimbotime;
-vmCvar_t g_bluelimbotime;
 // charge times for character class special weapons
 vmCvar_t g_medicChargeTime;
 vmCvar_t g_engineerChargeTime;
@@ -314,8 +310,6 @@ cvarTable_t gameCvarTable[] = {
   {&g_gametype, "g_gametype", "2", CVAR_SERVERINFO | CVAR_LATCH, 0, qfalse},
 
   // JPW NERVE multiplayer stuffs
-  {&g_redlimbotime, "g_redlimbotime", "30000", CVAR_SERVERINFO | CVAR_LATCH, 0, qfalse},
-  {&g_bluelimbotime, "g_bluelimbotime", "30000", CVAR_SERVERINFO | CVAR_LATCH, 0, qfalse},
   {&g_medicChargeTime, "g_medicChargeTime", "1", CVAR_LATCH, 0, qfalse, qtrue},
   {&g_engineerChargeTime, "g_engineerChargeTime", "1", CVAR_LATCH, 0, qfalse, qtrue},
   {&g_LTChargeTime, "g_LTChargeTime", "1", CVAR_LATCH, 0, qfalse, qtrue},
@@ -339,8 +333,6 @@ cvarTable_t gameCvarTable[] = {
   {&g_gamestate, "gamestate", "-1", CVAR_WOLFINFO | CVAR_ROM, 0, qfalse},
 
   {&g_userTimeLimit, "g_userTimeLimit", "0", 0, 0, qfalse, qtrue},
-  {&g_userAlliedRespawnTime, "g_userAlliedRespawnTime", "0", 0, 0, qfalse, qtrue},
-  {&g_userAxisRespawnTime, "g_userAxisRespawnTime", "0", 0, 0, qfalse, qtrue},
 
   {&g_swapteams, "g_swapteams", "0", CVAR_ROM, 0, qfalse, qtrue},
   // -NERVE - SMF
@@ -1693,10 +1685,12 @@ void G_UpdateCvars(void) {
               gentity_t *ent = g_entities + level.sortedClients[i];
 
               if (ent->client->sess.specLocked) {
-                ent->client->sess.specLocked = qfalse;
                 Printer::popup(ClientNum(ent), "You are no longer locked from spectators.");
-                ETJump::UpdateClientConfigString(*ent);
               }
+
+              ent->client->sess.specLocked = qfalse;
+              ent->client->sess.specLockExceptions.fill(0);
+              ETJump::UpdateClientConfigString(*ent);
             }
           }
         } else if (cv->vmCvar == &g_mapScriptDir) {
@@ -2015,8 +2009,10 @@ void G_InitGame(int levelTime, int randomSeed, int restart) {
   level.timerunNamesCount = 0;
   ETJump::TimerunEntity::resetTimerunIndices();
 
+  ETJump::FuncStaticClient::clearSavedStates();
+
   // before mapscript is loaded, so remapshaders from mapscripts work properly
-  ETJump::shaderConfigHandler = std::make_unique<ETJump::ShaderConfigHandler>();
+  ETJump::shaderConfigHandler = std::make_unique<ETJump::ShaderConfigHandler>(restart);
 
   // load level script
   G_Script_ScriptLoad();
@@ -2851,7 +2847,7 @@ qboolean ScoreIsTied(void) {
   return a == -1 ? qtrue : qfalse;
 }
 
-qboolean G_ScriptAction_SetWinner(gentity_t *ent, char *params);
+qboolean G_ScriptAction_SetWinner(gentity_t *ent, const char *params);
 
 /*
 =================

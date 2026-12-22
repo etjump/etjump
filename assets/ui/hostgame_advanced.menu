@@ -46,7 +46,7 @@ menuDef {
 	
 // Match //
 
-	SUBWINDOW( 6, 114, (SUBWINDOW_WIDTH), 208, "MATCH" )
+	SUBWINDOW( 6, 114, (SUBWINDOW_WIDTH), 184, "MATCH" )
 	YESNO( 8, 130, (SUBWINDOW_WIDTH)-4, 10, "Wait for Ready:", .2, 8, "g_doWarmup", "Whether the server should require players to be ready before a match can start" )
 	NUMERICFIELD( 8, 142, (SUBWINDOW_WIDTH)-4, 10, "Minimum Players:", .2, 8, "match_minplayers", 2, "Specifies the minimum number of players required before a match can start" )
 	NUMERICFIELD( 8, 154, (SUBWINDOW_WIDTH)-4, 10, "Ready percentage:", .2, 8, "match_readypercent", 3, "Specifies the minimum percentage of players that must hit their ready key before a match can start" )
@@ -58,11 +58,9 @@ menuDef {
 	NUMERICFIELD( 8, 226, (SUBWINDOW_WIDTH)-4, 10, "Maximum Complaints:", .2, 8, "g_complaintlimit", 2, "The maximum number of complaints a player may receive before being kicked from a server" )
 	MULTI( 8, 238, (SUBWINDOW_WIDTH)-4, 10, "Maximum Complainees:", .2, 8, "g_ipcomplaintlimit", cvarFloatList { "Off" 0 "1" 1 "2" 2 "3" 3 "4" 4 "5" 5 "6" 6 }, "The number of unique complaints a player may receive before being kicked from a server" )
 	NUMERICFIELD( 8, 250, (SUBWINDOW_WIDTH)-4, 10, "Map Time Limit:", .2, 8, "ui_userTimeLimit", 6, "Override the default time limit" )
-	NUMERICFIELD( 8, 262, (SUBWINDOW_WIDTH)-4, 10, "Allied Spawn Time:", .2, 8, "ui_userAlliedRespawnTime", 2, "Override the default Allied spawn time" )
-	NUMERICFIELD( 8, 274, (SUBWINDOW_WIDTH)-4, 10, "Axis Spawn Time:", .2, 8, "ui_userAxisRespawnTime", 2, "Override the default Axis spawn time" )
-	NUMERICFIELD( 8, 286, (SUBWINDOW_WIDTH)-4, 10, "Allied Max Lives:", .2, 8, "g_alliedmaxlives", 3, "Specify the number of Allied lives in a max lives game" )
-	NUMERICFIELD( 8, 298, (SUBWINDOW_WIDTH)-4, 10, "Axis Max Lives:", .2, 8, "g_axismaxlives", 3, "Specify the number of Axis lives in a max lives game" )
-	MULTI( 8, 310, (SUBWINDOW_WIDTH)-4, 10, "Stopwatch Round-Type:", .2, 8, "g_altStopwatchMode", cvarFloatList { "ABBA" 0 "ABAB" 1 }, "Determines the type of Stopwatch round (ABBA = swap sides, ABAB = retain sides)" )
+	NUMERICFIELD( 8, 262, (SUBWINDOW_WIDTH)-4, 10, "Allied Max Lives:", .2, 8, "g_alliedmaxlives", 3, "Specify the number of Allied lives in a max lives game" )
+	NUMERICFIELD( 8, 274, (SUBWINDOW_WIDTH)-4, 10, "Axis Max Lives:", .2, 8, "g_axismaxlives", 3, "Specify the number of Axis lives in a max lives game" )
+	MULTI( 8, 286, (SUBWINDOW_WIDTH)-4, 10, "Stopwatch Round-Type:", .2, 8, "g_altStopwatchMode", cvarFloatList { "ABBA" 0 "ABAB" 1 }, "Determines the type of Stopwatch round (ABBA = swap sides, ABAB = retain sides)" )
 
 // Admin //
 

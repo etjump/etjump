@@ -21,114 +21,115 @@ vmCvar_t g_scriptDebug;
 //
 // action functions need to be declared here so they can be accessed in the
 // scriptAction table
-qboolean G_ScriptAction_GotoMarker(gentity_t *ent, char *params);
-qboolean G_ScriptAction_Wait(gentity_t *ent, char *params);
-qboolean G_ScriptAction_Trigger(gentity_t *ent, char *params);
-qboolean G_ScriptAction_PlaySound(gentity_t *ent, char *params);
-qboolean G_ScriptAction_PlayAnim(gentity_t *ent, char *params);
-qboolean G_ScriptAction_AlertEntity(gentity_t *ent, char *params);
-qboolean G_ScriptAction_ToggleSpeaker(gentity_t *ent, char *params);
-qboolean G_ScriptAction_DisableSpeaker(gentity_t *ent, char *params);
-qboolean G_ScriptAction_EnableSpeaker(gentity_t *ent, char *params);
-qboolean G_ScriptAction_Accum(gentity_t *ent, char *params);
-qboolean G_ScriptAction_GlobalAccum(gentity_t *ent, char *params);
-qboolean G_ScriptAction_Print(gentity_t *ent, char *params);
-qboolean G_ScriptAction_FaceAngles(gentity_t *ent, char *params);
-qboolean G_ScriptAction_ResetScript(gentity_t *ent, char *params);
-qboolean G_ScriptAction_TagConnect(gentity_t *ent, char *params);
-qboolean G_ScriptAction_Halt(gentity_t *ent, char *params);
-qboolean G_ScriptAction_StopSound(gentity_t *ent, char *params);
+qboolean G_ScriptAction_GotoMarker(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_Wait(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_Trigger(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_PlaySound(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_PlayAnim(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_AlertEntity(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_ToggleSpeaker(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_DisableSpeaker(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_EnableSpeaker(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_Accum(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_GlobalAccum(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_Print(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_FaceAngles(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_ResetScript(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_TagConnect(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_Halt(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_StopSound(gentity_t *ent, const char *params);
 // qboolean G_ScriptAction_StartCam( gentity_t *ent, char *params );
-qboolean G_ScriptAction_EntityScriptName(gentity_t *ent, char *params);
-qboolean G_ScriptAction_AIScriptName(gentity_t *ent, char *params);
-qboolean G_ScriptAction_AxisRespawntime(gentity_t *ent, char *params);
-qboolean G_ScriptAction_AlliedRespawntime(gentity_t *ent, char *params);
-qboolean G_ScriptAction_NumberofObjectives(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetWinner(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetDefendingTeam(gentity_t *ent, char *params);
-qboolean G_ScriptAction_Announce(gentity_t *ent, char *params);
-qboolean G_ScriptAction_Announce_Icon(gentity_t *ent, char *params);
-qboolean G_ScriptAction_AddTeamVoiceAnnounce(gentity_t *ent, char *params);
-qboolean G_ScriptAction_RemoveTeamVoiceAnnounce(gentity_t *ent, char *params);
-qboolean G_ScriptAction_TeamVoiceAnnounce(gentity_t *ent, char *params);
-qboolean G_ScriptAction_EndRound(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetRoundTimelimit(gentity_t *ent, char *params);
-qboolean G_ScriptAction_RemoveEntity(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetState(gentity_t *ent, char *params);
-qboolean G_ScriptAction_VoiceAnnounce(gentity_t *ent, char *params);
-qboolean G_ScriptAction_FollowSpline(gentity_t *ent, char *params);
-qboolean G_ScriptAction_FollowPath(gentity_t *ent, char *params);
-qboolean G_ScriptAction_AbortMove(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetSpeed(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetRotation(gentity_t *ent, char *params);
-qboolean G_ScriptAction_StopRotation(gentity_t *ent, char *params);
-qboolean G_ScriptAction_StartAnimation(gentity_t *ent, char *params);
-qboolean G_ScriptAction_AttatchToTrain(gentity_t *ent, char *params);
-qboolean G_ScriptAction_FreezeAnimation(gentity_t *ent, char *params);
-qboolean G_ScriptAction_UnFreezeAnimation(gentity_t *ent, char *params);
-qboolean G_ScriptAction_ShaderRemap(gentity_t *ent, char *params);
-qboolean G_ScriptAction_ShaderRemapFlush(gentity_t *ent, char *params);
-qboolean G_ScriptAction_ChangeModel(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetChargeTimeFactor(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetDamagable(gentity_t *ent, char *params);
-qboolean G_ScriptAction_StartCam(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetInitialCamera(gentity_t *ent, char *params);
-qboolean G_ScriptAction_StopCam(gentity_t *ent, char *params);
-qboolean G_ScriptAction_RepairMG42(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetHQStatus(gentity_t *ent, char *params);
-qboolean G_ScriptAction_PrintAccum(gentity_t *ent, char *params);
-qboolean G_ScriptAction_PrintGlobalAccum(gentity_t *ent, char *params);
-qboolean G_ScriptAction_ObjectiveStatus(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetModelFromBrushmodel(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetPosition(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetAutoSpawn(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetMainObjective(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SpawnRubble(gentity_t *ent, char *params);
-qboolean G_ScriptAction_AllowTankExit(gentity_t *ent, char *params);
-qboolean G_ScriptAction_AllowTankEnter(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetTankAmmo(gentity_t *ent, char *params);
-qboolean G_ScriptAction_AddTankAmmo(gentity_t *ent, char *params);
-qboolean G_ScriptAction_Kill(gentity_t *ent, char *params);
-qboolean G_ScriptAction_DisableMessage(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetGlobalFog(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SpawnBot(gentity_t *ent, char *params);
-qboolean G_ScriptAction_Cvar(gentity_t *ent, char *params);
-qboolean G_ScriptAction_AbortIfWarmup(gentity_t *ent, char *params);
-qboolean G_ScriptAction_AbortIfNotSinglePlayer(gentity_t *ent, char *params);
-qboolean G_ScriptAction_MusicStart(gentity_t *ent, char *params);
-qboolean G_ScriptAction_MusicPlay(gentity_t *ent, char *params);
-qboolean G_ScriptAction_MusicStop(gentity_t *ent, char *params);
-qboolean G_ScriptAction_MusicQueue(gentity_t *ent, char *params);
-qboolean G_ScriptAction_MusicFade(gentity_t *ent, char *params);
-qboolean G_ScriptAction_SetDebugLevel(gentity_t *ent, char *params);
-qboolean G_ScriptAction_FadeAllSounds(gentity_t *ent, char *params);
-qboolean G_ScriptAction_Construct(gentity_t *ent, char *params);
-qboolean G_ScriptAction_ConstructibleClass(gentity_t *ent, char *params);
-qboolean G_ScriptAction_ConstructibleChargeBarReq(gentity_t *ent, char *params);
-qboolean G_ScriptAction_ConstructibleConstructXPBonus(gentity_t *ent, char *params);
-qboolean G_ScriptAction_ConstructibleDestructXPBonus(gentity_t *ent, char *params);
-qboolean G_ScriptAction_ConstructibleHealth(gentity_t *ent, char *params);
-qboolean G_ScriptAction_ConstructibleWeaponclass(gentity_t *ent, char *params);
-qboolean G_ScriptAction_ConstructibleDuration(gentity_t *ent, char *params);
+qboolean G_ScriptAction_EntityScriptName(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_AIScriptName(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_Respawntime(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_NumberofObjectives(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetWinner(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetDefendingTeam(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_Announce(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_Announce_Icon(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_AddTeamVoiceAnnounce(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_RemoveTeamVoiceAnnounce(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_TeamVoiceAnnounce(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_EndRound(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetRoundTimelimit(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_RemoveEntity(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetState(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_VoiceAnnounce(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_FollowSpline(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_FollowPath(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_AbortMove(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetSpeed(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetRotation(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_StopRotation(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_StartAnimation(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_AttatchToTrain(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_FreezeAnimation(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_UnFreezeAnimation(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_ShaderRemap(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_ShaderRemapFlush(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_ChangeModel(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetChargeTimeFactor(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetDamagable(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_StartCam(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetInitialCamera(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_StopCam(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_RepairMG42(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetHQStatus(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_PrintAccum(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_PrintGlobalAccum(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_ObjectiveStatus(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetModelFromBrushmodel(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetPosition(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetAutoSpawn(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetMainObjective(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SpawnRubble(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_AllowTankExit(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_AllowTankEnter(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetTankAmmo(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_AddTankAmmo(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_Kill(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_DisableMessage(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetGlobalFog(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SpawnBot(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_Cvar(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_AbortIfWarmup(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_AbortIfNotSinglePlayer(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_MusicStart(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_MusicPlay(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_MusicStop(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_MusicQueue(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_MusicFade(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_SetDebugLevel(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_FadeAllSounds(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_Construct(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_ConstructibleClass(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_ConstructibleChargeBarReq(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_ConstructibleConstructXPBonus(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_ConstructibleDestructXPBonus(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_ConstructibleHealth(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_ConstructibleWeaponclass(gentity_t *ent, const char *params);
+qboolean G_ScriptAction_ConstructibleDuration(gentity_t *ent, const char *params);
 
 // bani
-qboolean etpro_ScriptAction_SetValues(gentity_t *ent, char *params);
+qboolean etpro_ScriptAction_SetValues(gentity_t *ent, const char *params);
 
 namespace ETJump::ScriptActions {
-qboolean setPlayerAutoSpawn(gentity_t *ent, char *params);
-qboolean setPlayerSpawn(gentity_t *ent, char *params);
+qboolean setPlayerAutoSpawn(gentity_t *ent, const char *params);
+qboolean setPlayerSpawn(gentity_t *ent, const char *params);
 
-qboolean damagePlayer(gentity_t *ent, char *params);
-qboolean killPlayer(gentity_t *ent, char *params);
+qboolean damagePlayer(gentity_t *ent, const char *params);
+qboolean killPlayer(gentity_t *ent, const char *params);
 
-qboolean create(gentity_t *ent, char *params);
-qboolean deleteAction(gentity_t *ent, char *params);
+qboolean create(gentity_t *ent, const char *params);
+qboolean deleteAction(gentity_t *ent, const char *params);
 
-qboolean useTarget(gentity_t *ent, char *params);
-qboolean wmAnnouncePrivate(gentity_t *ent, char *params);
-qboolean tracker(gentity_t *ent, char *params);
-qboolean changeSkin(gentity_t *ent, char *params);
-qboolean editEntity(gentity_t *ent, char *params);
+qboolean useTarget(gentity_t *ent, const char *params);
+qboolean wmAnnouncePrivate(gentity_t *ent, const char *params);
+qboolean tracker(gentity_t *ent, const char *params);
+qboolean changeSkin(gentity_t *ent, const char *params);
+qboolean editEntity(gentity_t *ent, const char *params);
+
+qboolean setVisibility(gentity_t *ent, const char *params);
 } // namespace ETJump::ScriptActions
 
 // these are the actions that each event can call
@@ -152,8 +153,8 @@ g_script_stack_action_t gScriptActions[] = {
   {"stopsound",                      G_ScriptAction_StopSound                    },
   {"entityscriptname",               G_ScriptAction_EntityScriptName             },
   {"aiscriptname",                   G_ScriptAction_AIScriptName                 },
-  {"wm_axis_respawntime",            G_ScriptAction_AxisRespawntime              },
-  {"wm_allied_respawntime",          G_ScriptAction_AlliedRespawntime            },
+  {"wm_axis_respawntime",            G_ScriptAction_Respawntime                  },
+  {"wm_allied_respawntime",          G_ScriptAction_Respawntime                  },
   {"wm_number_of_objectives",        G_ScriptAction_NumberofObjectives           },
   {"wm_setwinner",                   G_ScriptAction_SetWinner                    },
   {"wm_set_defending_team",          G_ScriptAction_SetDefendingTeam             },
@@ -246,6 +247,8 @@ g_script_stack_action_t gScriptActions[] = {
   {"tracker",                        ETJump::ScriptActions::tracker              },
   {"changeskin",                     ETJump::ScriptActions::changeSkin           },
   {"editentity",                     ETJump::ScriptActions::editEntity           },
+
+  {"setvisibility",                  ETJump::ScriptActions::setVisibility        },
   {nullptr,                          nullptr                                     }
 };
 
@@ -936,23 +939,33 @@ int G_Script_GetEventIndex(gentity_t *ent, const char *eventStr, const char *par
     return -1;
   }
 
-  // show debugging info
-  if (g_scriptDebug.integer) {
-    G_Printf("%i : (%s) GScript event: %s %s\n", level.time, ent->scriptName ? ent->scriptName : "n/a", eventStr,
-             params ? params : "");
-  }
+  int matched = -1; // event not found/matched in this ent
 
   // see if this entity has this event
   for (i = 0; i < ent->numScriptEvents; i++) {
     if (ent->scriptEvents[i].eventNum == eventNum) {
       if ((!ent->scriptEvents[i].params) ||
           (!gScriptEvents[eventNum].eventMatch || gScriptEvents[eventNum].eventMatch(&ent->scriptEvents[i], params))) {
-        return i;
+        matched = i;
+        break;
       }
     }
   }
 
-  return -1; // event not found/matched in this ent
+  // show debugging info
+  if (g_scriptDebug.integer) {
+    G_Printf("%i : (%s) GScript event: %s %s -> ", level.time, ent->scriptName ? ent->scriptName : "n/a", eventStr,
+             params ? params : "");
+
+    if (matched < 0) {
+      G_Printf("no matching block\n");
+    } else {
+      const char *blockParams = ent->scriptEvents[matched].params;
+      G_Printf("matched block: %s %s\n", eventStr, blockParams ? blockParams : "");
+    }
+  }
+
+  return matched;
 }
 
 /*

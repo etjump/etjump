@@ -54,6 +54,10 @@ inline const std::unordered_map<int32_t, std::string> operatingSystemStrings = {
   {OS_MACOS_AARCH64, "macOS AArch64"    },
 };
 
+// for jump delay bug detection
+inline constexpr const char *SOLSTICE_BSP_HASH    = "8DD197F9C15CDA9B930318B1B35E9F8B7AA11F62";
+inline constexpr const char *STONEHALLS2_BSP_HASH = "AF64ED7F1665930CE61B2320D94A1D912CFB40F7";
+
 namespace Authentication {
 #ifdef NEW_AUTH
 enum class MigrationType {

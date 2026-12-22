@@ -24,6 +24,8 @@
 
 #pragma once
 
+#include <unordered_map>
+
 #include "g_local.h"
 
 namespace ETJump {
@@ -37,19 +39,41 @@ public:
     static constexpr int32_t FT_TEAMJUMP_SYNC = 1 << 3;
     static constexpr int32_t CONSUME_PORTALS  = 1 << 4;
     static constexpr int32_t PORTAL_TARGET    = 1 << 5;
+    static constexpr int32_t RETAIN_STATE     = 1 << 6;
+    static constexpr int32_t ANIMATE          = 1 << 7;
   };
 
   static void spawn(gentity_t *ent);
   static void use(gentity_t *self, gentity_t *other, gentity_t *activator);
   static void pain(gentity_t *self, gentity_t *attacker, int32_t damage, vec3_t point);
 
+  static void forceVisibility(gentity_t *self, gentity_t *activator, bool hide);
+
+  static void reset(gentity_t *self, int32_t clientNum);
   static void syncToFireteamLeaderState(int32_t clientNum, int32_t leaderNum);
 
+  static void saveStatesForClient(const gentity_t *client);
+  static void resetEntsForClient(int32_t clientNum);
+  static void restoreStatesForClient(const gentity_t *client);
+  static void clearSavedStates();
+
 private:
+  struct State {
+    int32_t entityNum;
+    bool hidden;
+  };
+
+  static void setupAnimations(gentity_t *self);
+
   static void turnOn(gentity_t *self, int32_t clientNum);
   static void turnOff(gentity_t *self, int32_t clientNum);
+  static void turnOffForClient(gentity_t *self, int32_t clientNum);
+  static void turnOnForClient(gentity_t *self, int32_t clientNum);
   static bool activatorIsInsideEnt(const gentity_t *self, int32_t clientNum);
   static void deleteTouchingPortals(const gentity_t *self, int32_t clientNum);
   static void scriptEvent(gentity_t *self, const char *trigger);
+
+  // stores the state for each entity on client disconnect, if 'RETAIN_STATE' spawnflag is set
+  static std::unordered_map<std::string, std::vector<State>> funcStaticClientSessionState;
 };
 } // namespace ETJump

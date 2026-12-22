@@ -67,6 +67,7 @@ JumpSpeedsV2::~JumpSpeedsV2() {
   playerEvents->unsubscribe("respawn");
 
   consoleCommands->unsubscribe("resetJumpSpeeds");
+  consoleCommands->unsubscribe("printJumpSpeeds");
   serverCommands->unsubscribe("resetJumpSpeeds");
 
   cvarUpdate->unsubscribe(&etj_jumpSpeedsColor);
@@ -82,15 +83,19 @@ void JumpSpeedsV2::startListeners() {
   });
 
   playerEvents->subscribe("respawn", [this](const std::vector<std::string> &) {
-    resetQueued = true;
+    queueReset();
   });
 
   consoleCommands->subscribe("resetJumpSpeeds", [this](const std::vector<std::string> &) {
-    resetQueued = true;
+    queueReset();
+  });
+
+  consoleCommands->subscribe("printJumpSpeeds", [this](const std::vector<std::string> &) {
+    printJumpSpeeds();
   });
 
   serverCommands->subscribe("resetJumpSpeeds", [this](const std::vector<std::string> &) {
-    resetQueued = true;
+    queueReset();
   });
 
   cvarUpdate->subscribe(&etj_jumpSpeedsColor, [this](const vmCvar_t *cvar) {
@@ -152,11 +157,55 @@ void JumpSpeedsV2::computeTextOffsets() {
                         (HOR_FIRSTJUMP_OFFSET * (size.x / DEFAULT_TEXT_SIZE));
 }
 
+void JumpSpeedsV2::queueReset() {
+  if (!resetQueued && etj_jumpSpeedsLog.integer && !jumpSpeeds.empty()) {
+    printJumpSpeeds();
+  }
+
+  resetQueued = true;
+}
+
+void JumpSpeedsV2::printJumpSpeeds() const {
+  if (jumpSpeeds.empty()) {
+    CG_Printf("No jump speeds recorded.\n");
+    return;
+  }
+
+  static constexpr size_t JUMPS_PER_LINE = 10;
+  const bool showUpmove                  = etj_jumpSpeedsShowUpmove.integer;
+
+  std::string out = "Jump speeds (";
+
+  if (totalJumps > static_cast<int32_t>(jumpSpeeds.size())) {
+    out += StringUtils::format("last %zu of %i jumps)", jumpSpeeds.size(), totalJumps);
+  } else {
+    out += StringUtils::getPluralizedString(jumpSpeeds.size(), "jump") + ")";
+  }
+
+  out += showUpmove ? ", upmove in brackets (ms):\n" : ":\n";
+
+  for (size_t i = 0; i < jumpSpeeds.size(); i++) {
+    const Jump &jump  = jumpSpeeds[i];
+    out              += jump.speedStr;
+
+    if (showUpmove) {
+      out += " (" + jump.upmoveStr + ")";
+    }
+
+    out += (i + 1) % JUMPS_PER_LINE == 0 || i + 1 == jumpSpeeds.size() ? "\n" : " ";
+  }
+
+  CG_Printf("%s", out.c_str());
+}
+
 void JumpSpeedsV2::updateJumpSpeeds() {
   if (resetQueued) {
     jumpSpeeds.clear();
+    totalJumps  = 0;
     resetQueued = false;
   }
+
+  totalJumps++;
 
   // events are processed at playerstate transition before interpolation
   // runs, so we can't rely on 'cg.predictedPlayerState' on spec/demo playback,

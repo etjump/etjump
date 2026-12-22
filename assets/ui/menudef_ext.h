@@ -77,6 +77,9 @@
 
 #define LOWERBUTTON(pos, text, cmd) BUTTON(BTN_LOWER_X + ((BTN_LOWER_W + MAIN_ELEMENT_MARGIN) * (pos - 1)), BTN_LOWER_Y, BTN_LOWER_W, BTN_LOWER_H, text, 0.25, BTN_LOWER_TEXT_ALIGN, cmd)
 
+// leaves the settings menu, prompting for vid_restart if a changed setting requires it
+#define SETTINGS_EXIT close MENU_NAME; open etjump; conditionalscript settingsVidRestartRequired 2 ( "open etjump_settings_popup_vidrestart" ) ( "none" )
+
 // color picker menu
 #define COLOR_PICKER_MENU "etjump_settings_popup_colorpicker"
 #define OPEN_COLOR_PICKER "openColorPicker" // magic string that opens the color picker

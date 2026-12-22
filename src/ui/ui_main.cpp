@@ -17,6 +17,7 @@ USER INTERFACE MAIN
 #include "etj_menu_integrity_checker.h"
 #include "etj_quick_connect.h"
 #include "etj_utilities.h"
+#include "etj_vid_restart_tracker.h"
 #include "ui_local.h"
 
 #include "../cgame/etj_color_parser.h"
@@ -1763,14 +1764,10 @@ static void UI_DrawCrosshair(const rectDef_t *rect) {
   }
 
   if (uiInfo.currentCrosshair < 10) {
-    vec4_t crosshairColor    = {1.0, 1.0, 1.0, 1.0};
-    vec4_t crosshairColorAlt = {1.0, 1.0, 1.0, 1.0};
-
-    ETJump::ui.colorParser->parseColorString(cg_crosshairColor.string, crosshairColor);
-    crosshairColor[3] = std::clamp(cg_crosshairAlpha.value, 0.0f, 1.0f);
-
-    ETJump::ui.colorParser->parseColorString(cg_crosshairColorAlt.string, crosshairColorAlt);
-    crosshairColorAlt[3] = std::clamp(cg_crosshairAlphaAlt.value, 0.0f, 1.0f);
+    // R G B are parsed in 'UI_UpdateCvars()' since they need to resolve regex,
+    // and would cause spammy prints if color string is invalid
+    ETJump::ui.crosshairColor[3]    = std::clamp(cg_crosshairAlpha.value, 0.0f, 1.0f);
+    ETJump::ui.crosshairColorAlt[3] = std::clamp(cg_crosshairAlphaAlt.value, 0.0f, 1.0f);
 
     auto size = ETJump::CvarValueParser::parse<ETJump::CvarValue::Size>(cg_crosshairSize, -256, 256);
 
@@ -1791,11 +1788,11 @@ static void UI_DrawCrosshair(const rectDef_t *rect) {
       size.y = std::abs(size.y);
     }
 
-    trap_R_SetColor(crosshairColor);
+    trap_R_SetColor(ETJump::ui.crosshairColor);
     UI_DrawHandlePic(rect->x + (rect->w - size.x) / 2, rect->y + (rect->h - size.y) / 2, size.x, size.y,
                      uiInfo.uiDC.Assets.crosshairShader[uiInfo.currentCrosshair]);
 
-    trap_R_SetColor(crosshairColorAlt);
+    trap_R_SetColor(ETJump::ui.crosshairColorAlt);
     UI_DrawHandlePic(rect->x + (rect->w - size.x) / 2, rect->y + (rect->h - size.y) / 2, size.x, size.y,
                      uiInfo.uiDC.Assets.crosshairAltShader[uiInfo.currentCrosshair]);
   } else {
@@ -3121,24 +3118,6 @@ void UI_RunMenuScript(const char **args) {
       } else {
         trap_Cvar_Set("g_userTimelimit", "0");
       }
-
-      // set axis respawn time
-      val = static_cast<int>(trap_Cvar_VariableValue("ui_userAxisRespawnTime"));
-
-      if (val && val != uiInfo.mapList[ui_mapIndex.integer].AxisRespawnTime) {
-        trap_Cvar_Set("g_userAxisRespawnTime", va("%i", val));
-      } else {
-        trap_Cvar_Set("g_userAxisRespawnTime", "0");
-      }
-
-      // set allied respawn time
-      val = static_cast<int>(trap_Cvar_VariableValue("ui_userAlliedRespawnTime"));
-
-      if (val && val != uiInfo.mapList[ui_mapIndex.integer].AlliedRespawnTime) {
-        trap_Cvar_Set("g_userAlliedRespawnTime", va("%i", val));
-      } else {
-        trap_Cvar_Set("g_userAlliedRespawnTime", "0");
-      }
       // -NERVE - SMF
       return;
     }
@@ -4401,6 +4380,11 @@ void UI_RunMenuScript(const char **args) {
     if (!Q_stricmp(name, "voteAutoRtv")) {
       trap_Cmd_ExecuteText(EXEC_APPEND,
                            va("callvote autoRtv %i\n", static_cast<int>(trap_Cvar_VariableValue("ui_voteAutoRtv"))));
+      return;
+    }
+
+    if (!Q_stricmp(name, "settingsVidRestartSnapshot")) {
+      ETJump::ui.vidRestartTracker->snapshot();
       return;
     }
 
@@ -6665,17 +6649,7 @@ void _UI_KeyEvent(int key, qboolean down) {
       if (bindBuf[0] != '\0' && down && !g_editingField && !g_waitingForKey &&
           !Q_stricmp(bindBuf, "toggleETJumpSettings") &&
           StringUtils::startsWith(menu->window.name, "etjump_settings_")) {
-        // color picker and writeconfig menus run an exit script that restores
-        // the previously opened menu, so if we have either of them open,
-        // we end up with a menu open after Menus_CloseAll call
-        // if either is open, close them manually first
-        if (!Q_stricmp(menu->window.name, "etjump_settings_popup_colorpicker")) {
-          Menus_CloseByName("etjump_settings_popup_colorpicker");
-        } else if (!Q_stricmp(menu->window.name, "etjump_settings_popup_writeconfig")) {
-          Menus_CloseByName("etjump_settings_popup_writeconfig");
-        }
-
-        Menus_CloseAll();
+        ETJump::Utilities::closeSettingsMenu();
         return;
       }
 
@@ -7128,8 +7102,6 @@ vmCvar_t ui_isSpectator;
 vmCvar_t ui_friendlyFire;
 
 vmCvar_t ui_userTimeLimit;
-vmCvar_t ui_userAlliedRespawnTime;
-vmCvar_t ui_userAxisRespawnTime;
 vmCvar_t ui_glCustom; // JPW NERVE missing from q3ta
 // -NERVE - SMF
 
@@ -7199,8 +7171,6 @@ cvarTable_t cvarTable[] = {
   {&ui_friendlyFire,                 "g_friendlyFire",                  "1",                          CVAR_ARCHIVE                  },
 
   {&ui_userTimeLimit,                "ui_userTimeLimit",                "0",                          0                             },
-  {&ui_userAlliedRespawnTime,        "ui_userAlliedRespawnTime",        "0",                          0                             },
-  {&ui_userAxisRespawnTime,          "ui_userAxisRespawnTime",          "0",                          0                             },
   // -NERVE - SMF
 
   // JPW NERVE
@@ -7308,7 +7278,6 @@ cvarTable_t cvarTable[] = {
   {NULL,                             "cg_drawGun",                      "1",                          CVAR_ARCHIVE                  },
   {NULL,                             "cg_drawCompass",                  "1",                          CVAR_ARCHIVE                  },
   {NULL,                             "cg_drawRoundTimer",               "1",                          CVAR_ARCHIVE                  },
-  {NULL,                             "cg_drawReinforcementTime",        "0",                          CVAR_ARCHIVE                  },
   {NULL,                             "cg_cursorHints",                  "1",                          CVAR_ARCHIVE                  },
   {NULL,                             "cg_crosshairPulse",               "0",                          CVAR_ARCHIVE                  },
   {NULL,                             "cg_drawCrosshairNames",           "1",                          CVAR_ARCHIVE                  },
@@ -7445,6 +7414,16 @@ void UI_UpdateCvars(void) {
       trap_Cvar_Update(cv->vmCvar);
       if (cv->modificationCount != cv->vmCvar->modificationCount) {
         cv->modificationCount = cv->vmCvar->modificationCount;
+
+        // FIXME: this causes doubled error messages if the crosshair preview is open,
+        // while cgame is also loaded, since both cgame and ui listen to this cvar
+        // TODO: should eventually share the crosshair renderer between modules,
+        // so this goes away completely, but it's kinda harmless and rare so whatever
+        if (cv->vmCvar == &cg_crosshairColor) {
+          ETJump::ui.colorParser->parseColorString(cv->vmCvar->string, ETJump::ui.crosshairColor);
+        } else if (cv->vmCvar == &cg_crosshairColorAlt) {
+          ETJump::ui.colorParser->parseColorString(cv->vmCvar->string, ETJump::ui.crosshairColorAlt);
+        }
       }
     }
   }

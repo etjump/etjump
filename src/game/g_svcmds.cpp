@@ -1,6 +1,8 @@
 // this file holds commands that can be executed by the server console, but not
 // remote clients
 
+#include "etj_entity_utilities.h"
+#include "etj_file.h"
 #include "etj_local.h"
 #include "etj_timerun_v2.h"
 #include "g_local.h"
@@ -616,6 +618,113 @@ void G_ListIPMutes() {
 
 char *ConcatArgs(int start);
 
+namespace ETJump {
+static void dumpEntities() {
+  const auto &entities = EntityUtilities::getParsedEntities();
+
+  // check if the vector is empty too in order to avoid dumping an empty
+  // file if the user tires to dump without reloading the map
+  // the vector is never empty if the map was loaded with 'developer 1'
+  // because worldspawn is an entity (and you need a spawnpoint to load the map)
+  if (!g_developer.integer || entities.empty()) {
+    G_Printf("You must be in developer mode to dump entities.\n"
+             "Set ^3'developer 1' ^7and reload the map to dump entities.\n");
+    return;
+  }
+
+  std::string arg            = ConcatArgs(1);
+  const std::string filename = StringUtils::format("maps/%s.ent", arg.empty() ? level.rawmapname : arg);
+
+  try {
+    File out(filename, File::Mode::Write);
+    std::string contents;
+
+    for (const auto &entity : entities) {
+      contents += entity;
+    }
+
+    out.write(contents);
+    G_Printf("Dumped entities to ^3'%s'\n", filename.c_str());
+  } catch (const File::FileIOException &e) {
+    G_Printf("Failed to write file ^3'%s'\n", e.what());
+  }
+}
+
+static void listScriptEvents(const gentity_t *target) {
+  if (!target->numScriptEvents) {
+    G_Printf("No event blocks found for ^3'%s'\n", target->scriptName);
+    return;
+  }
+
+  std::string blocks = StringUtils::format("Event blocks of ^3'%s'^7:\n", target->scriptName);
+
+  for (int i = 0; i < target->numScriptEvents; i++) {
+    const g_script_event_t &block = target->scriptEvents[i];
+    blocks +=
+      StringUtils::format("  %s %s\n", gScriptEvents[block.eventNum].eventStr, block.params ? block.params : "");
+  }
+
+  G_Printf("%s", blocks.c_str());
+}
+
+// fires the event on every entity with the given scriptname, with the caller as the activator
+static void fireScriptEvent(gentity_t *ent, const char *name) {
+  char event[MAX_QPATH];
+  char param[MAX_STRING_TOKENS];
+  trap_Argv(2, event, sizeof(event));
+  Q_strlwr(event);
+  trap_Argv(3, param, sizeof(param)); // empty if not given
+
+  if (G_Script_EventForString(event) < 0) {
+    G_Printf("Unknown script event ^3'%s'\n", event);
+    return;
+  }
+
+  gentity_t *target = nullptr;
+
+  while ((target = G_Find(target, FOFS(scriptName), name)) != nullptr) {
+    target->activator = ent;
+    G_Script_ScriptEvent(target, event, param);
+  }
+}
+
+static void runScriptEvent() {
+  if (!g_cheats.integer) {
+    G_Printf("Cheats are not enabled on this server.\n");
+    return;
+  }
+
+  const int argc = trap_Argc();
+
+  if (argc < 2 || argc > 4) {
+    G_Printf("^3Usage: ^7script_event <scriptname> [event] [parameter]\n"
+             "Runs the matching event block of every entity with the given scriptname.\n"
+             "The activator will be the player with client number 0\n."
+             "Lists the available event blocks if no event is given.\n"
+             "Only the script runs, e.g. 'death' does not kill the entity.\n");
+    return;
+  }
+
+  char name[MAX_STRING_TOKENS];
+  trap_Argv(1, name, sizeof(name));
+
+  const gentity_t *target = G_Find(nullptr, FOFS(scriptName), name);
+
+  if (!target) {
+    G_Printf("No entity found with scriptname ^3'%s'\n", name);
+    return;
+  }
+
+  if (argc == 2) {
+    // entities sharing a scriptname run the same script, so listing the first one is enough
+    listScriptEvents(target);
+  } else {
+    gentity_t *ent = g_entities[0].client ? &g_entities[0] : nullptr;
+    fireScriptEvent(ent, name);
+  }
+}
+} // namespace ETJump
+
 /*
 =================
 ConsoleCommand
@@ -697,6 +806,16 @@ qboolean ConsoleCommand(void) {
 
   if (!Q_stricmp(cmd, "mod_information")) {
     G_LogPrintf("%s %s %s\n", GAME_NAME, GAME_VERSION_DATED, __TIME__);
+    return qtrue;
+  }
+
+  if (!Q_stricmp(cmd, "dumpEntities")) {
+    ETJump::dumpEntities();
+    return qtrue;
+  }
+
+  if (!Q_stricmp(cmd, "script_event")) {
+    ETJump::runScriptEvent();
     return qtrue;
   }
 

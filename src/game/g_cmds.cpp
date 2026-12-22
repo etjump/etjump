@@ -1104,36 +1104,6 @@ void clearSaves(gentity_t *ent) {
   Printer::center(clientNum, "^7Your saves were removed.\n");
 }
 
-static void dumpEntities(gentity_t *ent) {
-  const auto &entities = EntityUtilities::getParsedEntities();
-
-  // check if the vector is empty too in order to avoid dumping an empty
-  // file if the user tires to dump without reloading the map
-  // the vector is never empty if the map was loaded with 'developer 1'
-  // because worldspawn is an entity (and you need a spawnpoint to load the map)
-  if (!g_developer.integer || entities.empty()) {
-    Printer::console(ent, "You must be in developer mode to dump entities.\nSet "
-                          "^3'developer 1' ^7and reload the map to dump entities.\n");
-    return;
-  }
-
-  std::string arg            = ConcatArgs(1);
-  const std::string filename = StringUtils::format("maps/%s.ent", arg.empty() ? level.rawmapname : arg);
-
-  try {
-    File out(filename, File::Mode::Write);
-    std::string contents;
-
-    for (const auto &entity : entities) {
-      contents += entity;
-    }
-
-    out.write(contents);
-    Printer::console(ent, "Dumped entities to ^3'%s'\n", filename);
-  } catch (const File::FileIOException &e) {
-    Printer::console(ent, "Failed to write file ^3'%s'\n", e.what());
-  }
-}
 } // namespace ETJump
 
 /*
@@ -4437,10 +4407,13 @@ void Cmd_noCall_f(gentity_t *ent) {
  * Figures out if we are allowed to follow a given client.
  */
 qboolean G_AllowFollow(gentity_t *ent, gentity_t *other) {
-  // Check if target is speclocked, if it is check if we're invited
-  return (!other->client->sess.specLocked || COM_BitCheck(other->client->sess.specInvitedClients, ClientNum(ent)))
-           ? qtrue
-           : qfalse;
+  if (!g_allowSpeclock.integer) {
+    return qtrue;
+  }
+
+  // exceptions flip the default, so locked + exception or unlocked + no exception
+  const bool isException = COM_BitCheck(other->client->sess.specLockExceptions.data(), ClientNum(ent));
+  return other->client->sess.specLocked == isException ? qtrue : qfalse;
 }
 
 /*
@@ -4679,8 +4652,6 @@ void Cmd_SwapPlacesWithBot_f(gentity_t *ent, int botNum) {
   client->ps.clientNum = ent->s.number;
   ent->health          = client->ps.stats[STAT_HEALTH];
   SetClientViewAngle(ent, cl.ps.viewangles);
-  // make sure they dont respawn immediately after they die
-  client->pers.lastReinforceTime = 0;
 }
 
 typedef struct {
@@ -4740,7 +4711,6 @@ static const command_t noIntermissionCommands[] = {
   {"tracker_print",   qtrue,  ETJump::printTracker   },
   {"tracker_set",     qtrue,  ETJump::setTracker     },
   {"clearsaves",      qtrue,  ETJump::clearSaves     },
-  {"dumpEntities",    qtrue,  ETJump::dumpEntities   },
 };
 
 qboolean ClientIsFlooding(gentity_t *ent) {
@@ -4979,6 +4949,16 @@ void ClientCommand(int clientNum) {
   }
 
   if (G_commandCheck(ent, cmd, qtrue)) {
+    return;
+  }
+
+  if (!Q_stricmp(cmd, "specinvite")) {
+    Printer::console(ent, "^3specinvite ^7was replaced by: ^3specunlock <player>\n");
+    return;
+  }
+
+  if (!Q_stricmp(cmd, "specuninvite")) {
+    Printer::console(ent, "^3specuninvite ^7was replaced by: ^3speclock <player>\n");
     return;
   }
 

@@ -155,7 +155,24 @@ bool PmoveUtilsV2::check() const {
 }
 
 void PmoveUtilsV2::runFrame() {
-  s.ps       = cg.predictedPlayerState;
+  runPmove(predictedState, cg.predictedPlayerState);
+
+  // in spec/demo playback, 'cg.predictedPlayerState' is interpolated between
+  // snapshots, so HUDs that need real per-frame values use the snapshot itself
+  // if it contains every physics frame
+  useSnapState = (cg.demoPlayback || (cg.snap->ps.pm_flags & PMF_FOLLOW)) && snapCadenceMatchesPmove();
+
+  // the snapshot only changes when a new one arrives,
+  // so avoid recomputing its pmove state on every rendered frame at high FPS
+  if (useSnapState && (!snapStateValid || snapStateTime != cg.snap->serverTime)) {
+    runPmove(snapState, cg.snap->ps);
+    snapStateTime  = cg.snap->serverTime;
+    snapStateValid = true;
+  }
+}
+
+void PmoveUtilsV2::runPmove(State &s, const playerState_t &ps) {
+  s.ps       = ps;
   s.pm.ps    = &s.ps;
   s.pm.pmext = &s.pmext;
   setupPmove(s.pm);
@@ -164,10 +181,10 @@ void PmoveUtilsV2::runFrame() {
 
   switch (s.result) {
     case PmoveSingleResult::WALK:
-      walkMove();
+      walkMove(s);
       break;
     case PmoveSingleResult::AIR:
-      airMove();
+      airMove(s);
       break;
     default:
       break;
@@ -178,10 +195,14 @@ void PmoveUtilsV2::runFrame() {
 }
 
 const PmoveUtilsV2::State &PmoveUtilsV2::getState() const {
-  return s;
+  return predictedState;
 }
 
-void PmoveUtilsV2::updateState(const float wishspeed, const float accel) {
+const PmoveUtilsV2::State &PmoveUtilsV2::getAccurateState() const {
+  return useSnapState ? snapState : predictedState;
+}
+
+void PmoveUtilsV2::updateState(State &s, const float wishspeed, const float accel) {
   s.vfSquared = VectorLengthSquared2(s.pm.ps->velocity);
   s.wishspeed = wishspeed;
 
@@ -321,7 +342,7 @@ void PmoveUtilsV2::setWaterLevel(pmove_t &pm) {
   }
 }
 
-void PmoveUtilsV2::walkMove() {
+void PmoveUtilsV2::walkMove(State &s) {
   if (s.pm.waterlevel > 2 && DotProduct(s.pml.forward, s.pml.groundTrace.plane.normal) > 0) {
     return;
   }
@@ -332,7 +353,7 @@ void PmoveUtilsV2::walkMove() {
   if (checkJump(s.pm, s.pml, isLerpFrame)) {
     // jumped away
     if (s.pm.waterlevel <= 1) {
-      airMove();
+      airMove(s);
     }
 
     if (!isLerpFrame && !(s.pm.cmd.serverTime - s.pm.pmext->jumpTime < JUMP_DELAY_TIME)) {
@@ -404,13 +425,13 @@ void PmoveUtilsV2::walkMove() {
   // when a player gets hit, they temporarily lose
   // full control, which allows them to be moved a bit
   if ((s.pml.groundTrace.surfaceFlags & SURF_SLICK) || s.pm.ps->pm_flags & PMF_TIME_KNOCKBACK) {
-    accelerate(wishspeed, pm_airaccelerate);
+    accelerate(s, wishspeed, pm_airaccelerate);
   } else {
-    accelerate(wishspeed, pm_accelerate);
+    accelerate(s, wishspeed, pm_accelerate);
   }
 }
 
-void PmoveUtilsV2::airMove() {
+void PmoveUtilsV2::airMove(State &s) {
   const float scale = cmdScale(s.pm, s.pm.cmd, true);
 
   // project moves down to flat plane
@@ -422,7 +443,7 @@ void PmoveUtilsV2::airMove() {
   updateWishvel(s.wishvel, s.pm, s.pml);
 
   // not on ground, so little effect on velocity
-  accelerate(scale * VectorLength2(s.wishvel), pm_airaccelerate);
+  accelerate(s, scale * VectorLength2(s.wishvel), pm_airaccelerate);
 
   // FIXME: no slopes :(
   // we may have a ground plane that is very steep,
@@ -434,8 +455,8 @@ void PmoveUtilsV2::airMove() {
   // }
 }
 
-void PmoveUtilsV2::accelerate(const float wishspeed, const float accel) {
-  updateState(wishspeed, accel);
+void PmoveUtilsV2::accelerate(State &s, const float wishspeed, const float accel) {
+  updateState(s, wishspeed, accel);
 }
 
 bool PmoveUtilsV2::canProne(const pmove_t &pm) {
@@ -1075,11 +1096,17 @@ bool PmoveUtilsV2::snapCadenceMatchesPmove() {
   const int32_t snapTime = cg.snap->serverTime;
 
   if (snapTime != prevSnapTime) {
-    snapInterval = prevSnapTime && snapTime > prevSnapTime ? snapTime - prevSnapTime : 0;
-    prevSnapTime = snapTime;
+    const int32_t snapInterval = prevSnapTime && snapTime > prevSnapTime ? snapTime - prevSnapTime : 0;
+    prevSnapTime               = snapTime;
+
+    if (snapInterval == cgs.pmove_msec) {
+      snapCadenceMisses = 0;
+    } else if (snapCadenceMisses < SNAP_CADENCE_MAX_MISSES) {
+      snapCadenceMisses++;
+    }
   }
 
-  return snapInterval == cgs.pmove_msec;
+  return snapCadenceMisses < SNAP_CADENCE_MAX_MISSES;
 }
 
 bool PmoveUtilsV2::ppsIsAccurate(const pmove_t &pm) {
@@ -1087,11 +1114,11 @@ bool PmoveUtilsV2::ppsIsAccurate(const pmove_t &pm) {
     return false;
   }
 
-  if (pm.ps->clientNum == cg.clientNum) {
-    return cg.demoPlayback ? snapCadenceMatchesPmove() : true;
+  if (pm.ps->clientNum == cg.clientNum && !cg.demoPlayback) {
+    return true;
   }
 
-  return false;
+  return snapCadenceMatchesPmove();
 }
 
 void PmoveUtilsV2::setDefaultInput(pmove_t &pm, const int8_t scale, const EnumBitset<PmoveDefaultInput> &defaultInput) {

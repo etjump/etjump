@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -62,7 +62,7 @@ menuDef {
         COMBO               (SETTINGS_COMBO_POS(12), "BBox color (fireteam):", 0.2, SETTINGS_ITEM_H, "etj_playerBBoxColorFireteam", COLOR_LIST, uiScript uiPreviousMenu MENU_NAME, "Sets the color of the bounding box on fireteam members\nNote: might not work correctly with custom shader\netj_playerBBoxColorFireteam")
         EDITFIELD_EXT       (SETTINGS_EF_POS(13), "BBox shader:", 0.2, SETTINGS_ITEM_H, "etj_playerBBoxShader", SETTINGS_EF_MAXCHARS, SETTINGS_EF_MAXPAINTCHARS, "Shader to use for player bounding box (vid_restart required)\netj_playerBBoxShader")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI

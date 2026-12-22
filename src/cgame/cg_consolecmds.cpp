@@ -1505,8 +1505,6 @@ void CG_InitConsoleCommands() {
   trap_AddCommand("say_admin");
   trap_AddCommand("ma"); // message-admin
   trap_AddCommand("scores");
-  trap_AddCommand("specinvite");
-  trap_AddCommand("specuninvite");
   trap_AddCommand("speclock");
   trap_AddCommand("specunlock");
   trap_AddCommand("speclist");
@@ -1537,6 +1535,7 @@ void CG_InitConsoleCommands() {
   trap_AddCommand("resetmaxspeed");
   trap_AddCommand("resetStrafeQuality");
   trap_AddCommand("resetJumpSpeeds");
+  trap_AddCommand("printJumpSpeeds");
   trap_AddCommand("resetUpmoveMeter");
   trap_AddCommand("class");
   trap_AddCommand("startTimer");
@@ -1593,6 +1592,7 @@ void CG_InitConsoleCommands() {
   trap_AddCommand("generateMotd");
 
   trap_AddCommand("dumpEntities");
+  trap_AddCommand("script_event");
 
   trap_AddCommand("m");
   trap_AddCommand("enc_m");

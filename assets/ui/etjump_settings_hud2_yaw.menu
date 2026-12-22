@@ -24,7 +24,7 @@ menuDef {
     }
 
     onESC {
-        close MENU_NAME; open etjump
+        SETTINGS_EXIT
     }
 
     WINDOW("ETJUMP SETTINGS", 90)
@@ -64,7 +64,7 @@ menuDef {
         YESNO               (SETTINGS_ITEM_POS(6), "Yaw shadow:", 0.2, SETTINGS_ITEM_H, "etj_yawShadow", "Draw shadow on yaw\netj_yawShadow")
         MULTI               (SETTINGS_ITEM_POS(7), "Yaw size:", 0.2, SETTINGS_ITEM_H, "etj_yawSize", cvarFloatList { "Tiny" 1 "Small" 2 "Medium" 3 "Big" 4 }, "Sets size of yaw\netj_yawSize")
 
-    LOWERBUTTON(1, "BACK", close MENU_NAME; open etjump)
+    LOWERBUTTON(1, "BACK", SETTINGS_EXIT)
     LOWERBUTTON(2, "WRITE CONFIG", clearfocus; uiScript uiPreviousMenu MENU_NAME; open etjump_settings_popup_writeconfig)
 
 #ifndef FUI
