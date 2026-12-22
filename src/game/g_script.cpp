@@ -255,15 +255,26 @@ g_script_stack_action_t gScriptActions[] = {
 qboolean G_Script_EventMatch_StringEqual(g_script_event_t *event, const char *eventParm);
 qboolean G_Script_EventMatch_IntInRange(g_script_event_t *event, const char *eventParm);
 
+namespace ETJump {
+// 'activate player' matches any player activator, clients pass their team as the parameter
+static qboolean matchActivateEvent(g_script_event_t *event, const char *eventParm) {
+  if (eventParm && eventParm[0] && !Q_stricmp(event->params, "player")) {
+    return qtrue;
+  }
+
+  return G_Script_EventMatch_StringEqual(event, eventParm);
+}
+} // namespace ETJump
+
 // the list of events that can start an action sequence
 g_script_event_define_t gScriptEvents[] = {
   {"spawn",       NULL                           }, // called as each character is spawned into the game
   {"trigger",     G_Script_EventMatch_StringEqual}, // something has triggered us (always
-                                                 // followed by an identifier)
+                                                // followed by an identifier)
   {"pain",        G_Script_EventMatch_IntInRange }, // we've been hurt
   {"death",       NULL                           }, // RIP
-  {"activate",    G_Script_EventMatch_StringEqual}, // something has triggered us
-                                                 // [activator team]
+  {"activate",    ETJump::matchActivateEvent     }, // something has triggered us
+                                                // [activator team or 'player']
   {"stopcam",     NULL                           },
   {"playerstart", NULL                           },
   {"built",       G_Script_EventMatch_StringEqual},
