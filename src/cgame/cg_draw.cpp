@@ -8,6 +8,7 @@
 #include "etj_crosshair.h"
 #include "etj_cvar_parser.h"
 #include "etj_demo_compatibility.h"
+#include "etj_scoreboard.h"
 #include "etj_trace_utils.h"
 #include "etj_utilities.h"
 
@@ -4056,7 +4057,7 @@ static void CG_Draw2D() {
   }
 
   // don't draw center string if scoreboard is up
-  if (!CG_DrawScoreboard()) {
+  if (!ETJump::cgame.hud.scoreboard->draw()) {
     if (cg.snap->ps.persistant[PERS_TEAM] != TEAM_SPECTATOR && !cgs.demoCam.renderingFreeCam) {
       rectDef_t rect;
 
