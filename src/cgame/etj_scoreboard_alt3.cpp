@@ -149,8 +149,9 @@ static void drawSpectator(const ScoreboardCanvas &canvas, const float x, const f
   int32_t followedLimit = 0;
 
   if (row.status == ScoreboardRow::Status::Following) {
-    const float halfArrow     = static_cast<float>(ScoreboardCanvas::textWidth(rowFont(), "^3>")) * 0.5f;
-    const float nameWidth     = nameX - (row.idle ? 20.0f : 0.0f) + TEXT_OFFSET + halfArrow;
+    const float halfArrow = static_cast<float>(ScoreboardCanvas::textWidth(rowFont(), "^3>")) * 0.5f;
+    // the limit includes the character that crosses the width, so leave more space than needed
+    const float nameWidth     = LIST_WIDTH / 2 - (nameX - x) - TEXT_OFFSET * 2 - halfArrow;
     const float followedWidth = LIST_WIDTH / 2 - TEXT_OFFSET * 3 - PING_WIDTH - halfArrow;
 
     nameLimit     = MaxCharsForWidth(row.name.c_str(), rowFont().scaleX, nameWidth, rowFont().font);
