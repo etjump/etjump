@@ -13,10 +13,14 @@
 #include "etj_custom_command_menu_drawable.h"
 #include "etj_cvar_update_handler.h"
 #include "etj_demo_compatibility.h"
+#include "etj_map_sounds.h"
 #include "etj_rtv_drawable.h"
 #include "etj_utilities.h"
 
 #include "../game/etj_fatal_error_shared.h"
+#include "../game/etj_file.h"
+#include "../game/etj_filesystem.h"
+#include "../game/etj_string_utilities.h"
 #include "../game/etj_syscalls.h"
 #include "../game/etj_test_fault.h"
 
@@ -1921,6 +1925,46 @@ static void CG_RegisterItemSounds(int itemNum) {
   }
 }
 
+static void CG_RegisterMapSound(const std::string &file, const std::string &path, sfxHandle_t &handle) {
+  if (path.empty()) {
+    return;
+  }
+
+  if (!FileSystem::exists(path)) {
+    CG_Printf("^3Warning: %s: sound '%s' not found, using the default sound\n", file.c_str(), path.c_str());
+    return;
+  }
+
+  handle = trap_S_RegisterSound(path.c_str(), qfalse);
+}
+
+static void CG_RegisterMapSounds() {
+  const std::string file = va(ETJump::MapSounds::MAP_SOUNDS_FILE, cgs.rawmapname);
+
+  if (!FileSystem::exists(file)) {
+    return;
+  }
+
+  const auto overrides = ETJump::MapSounds::parse(File(file).readString());
+
+  for (auto warning : overrides.warnings) {
+    StringUtils::escapeColorCodes(warning, '7');
+    CG_Printf("^3Warning: %s: %s\n", file.c_str(), warning.c_str());
+  }
+
+  static_assert(static_cast<int>(ETJump::MapSounds::FOOTSTEP_SURFACES.size()) == FOOTSTEP_TOTAL);
+
+  for (int i = 0; i < FOOTSTEP_TOTAL; i++) {
+    const auto &sounds = overrides.footsteps[i];
+
+    for (int j = 0; j < ETJump::MapSounds::NUM_STEP_SOUNDS; j++) {
+      CG_RegisterMapSound(file, sounds.steps[j], cgs.media.footsteps[i][j]);
+    }
+
+    CG_RegisterMapSound(file, sounds.jump, cgs.media.landSound[i]);
+  }
+}
+
 /*
 =================
 CG_RegisterSounds
@@ -2020,6 +2064,8 @@ static void CG_RegisterSounds(void) {
     Com_sprintf(name, sizeof(name), "sound/player/footsteps/carpet%i.wav", i + 1);
     cgs.media.footsteps[FOOTSTEP_CARPET][i] = trap_S_RegisterSound(name, qfalse);
   }
+
+  CG_RegisterMapSounds();
 
   for (i = 1; i < bg_numItems; i++) {
     CG_RegisterItemSounds(i);
