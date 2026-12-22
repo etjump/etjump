@@ -5,12 +5,31 @@
 * `setvisibility` script action to set "visibility" of a entity for a client [#2059](https://github.com/etjump/etjump/pull/2059)
   * currently only works with `func_static_client` entities to force their state to on/off
 * animation support for `func_static_client` models [#2064](https://github.com/etjump/etjump/pull/2064)
+* `etj_jumpSpeedsLog` cvar to log jump speeds to console after session [#2081](https://github.com/etjump/etjump/pull/2081)
+  * `printJumpSpeeds` console commands does the same, on demand
+* `script_event` server command to execute a script event from console [#2088](https://github.com/etjump/etjump/pull/2088)
 * ETJump settings menu now prompts for `vid_restart` if changing a cvar that requires one [#2075](https://github.com/etjump/etjump/pull/2075)
 * `g_debugTrackers` prints failed conditions when trying to active trackers with unmet requirements [#2071](https://github.com/etjump/etjump/pull/2071)
 
+## Changed
+* `speclock/specunlock` can now take client name or number as an argument, to only lock/unlock a specific client [#2082](https://github.com/etjump/etjump/pull/2082)
+* `nowallbug` now requires 10 consecutive physics frames and position not changing before velocity is reset [#2096](https://github.com/etjump/etjump/pull/2096)
+  * this fixes things such as not being able to proneslide, or being able to prone climb steep slopes with prone
+* default timerun season is no longer editable [#2095](https://github.com/etjump/etjump/pull/2095)
+* `dumpEntities` is now a server command [#2090](https://github.com/etjump/etjump/pull/2090)
+
+## Removed
+* `specinvite` and `specuninvite` commands, functionality provided by `speclock/specunlock [target]` [#2082](https://github.com/etjump/etjump/pull/2082)
+
 ## Fixed
+* player bbox rendering was choppy on high fps with `etj_lerpPmove` [#2072](https://github.com/etjump/etjump/pull/2072)
+* `etj_drawAccel` and advanced accel coloring now work in spec/demo playback on `snaps/sv_fps 125` [#2070](https://github.com/etjump/etjump/pull/2070)
 * remapped shaders were not reset after `map_restart` [#2067](https://github.com/etjump/etjump/pull/2067)
 * `g_scriptDebug` could crash the server with excessive temp entities when drawing railboxes for entities [#2069](https://github.com/etjump/etjump/pull/2069)
+* numeric field UI elements had incorrect limit on the amount of characters rendered [#2076](https://github.com/etjump/etjump/pull/2076)
+* incorrect tooltip on `etj_onDemoPlaybackEnd` menu item [#2076](https://github.com/etjump/etjump/pull/2076)
+* incorrect string formatting argument handling when loading user-provided strings from external files [#2094](https://github.com/etjump/etjump/pull/2094)
+* memory leak with color parser when providing invalid color strings to cvar values [#2093](https://github.com/etjump/etjump/pull/2093)
 
 # ETJump 3.7.1
 
