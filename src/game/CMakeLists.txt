@@ -85,6 +85,8 @@ add_library(qagame MODULE
 	"etj_savepos_command_handler.cpp"
 	"etj_savepos_shared.cpp"
 	"etj_session.cpp"
+	"etj_session_admin_commands.cpp"
+	"etj_session_auth.cpp"
 	"etj_session_v2.cpp"
 	"etj_shader_config_handler.cpp"
 	"etj_string_utilities.cpp"

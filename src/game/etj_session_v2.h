@@ -36,7 +36,8 @@
   #include "q_shared.h"
 
 namespace ETJump {
-inline constexpr int32_t MAX_COMMANDS = 256;
+inline constexpr int32_t MAX_COMMANDS         = 256;
+inline constexpr int32_t CLIENT_NOT_CONNECTED = -1;
 
 class SessionV2 {
 public:
