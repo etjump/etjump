@@ -3840,6 +3840,36 @@ bool UserInfo(gentity_t *ent, Arguments argv) {
   return true;
 }
 
+#ifdef NEW_AUTH
+bool MigrateUser(gentity_t *ent, Arguments argv) {
+  if (argv->size() != 3) {
+    PrintManual(ent, "migrate-user");
+    return false;
+  }
+
+  int oldId = 0;
+  int newId = 0;
+
+  if (!ToInt(argv->at(1), oldId) || oldId <= 0) {
+    Printer::chat(ent, "^3migrate-user: ^7invalid user ID " + argv->at(1));
+    return false;
+  }
+
+  if (!ToInt(argv->at(2), newId) || newId <= 0) {
+    Printer::chat(ent, "^3migrate-user: ^7invalid user ID " + argv->at(2));
+    return false;
+  }
+
+  if (oldId == newId) {
+    Printer::chat(ent, "^3migrate-user: ^7user IDs must be different.");
+    return false;
+  }
+
+  game.sessionV2->migrateUser(ent, oldId, newId);
+  return true;
+}
+#endif
+
 bool MoverScale(gentity_t *ent, Arguments argv) {
   auto moverScaleValue = g_moverScale.value;
   if (argv->size() > 1) {
@@ -4180,10 +4210,13 @@ Commands::Commands() {
   adminCommands_["listusers"]   = AdminCommandPair(AdminCommands::ListUsers, CommandFlags::EDIT);
   adminCommands_["map"]         = AdminCommandPair(AdminCommands::Map, CommandFlags::MAP);
   adminCommands_["mapinfo"]     = AdminCommandPair(AdminCommands::MapInfo, CommandFlags::BASIC);
-  adminCommands_["mostplayed"]  = AdminCommandPair(AdminCommands::MostPlayed, CommandFlags::BASIC);
-  adminCommands_["mute"]        = AdminCommandPair(AdminCommands::Mute, CommandFlags::MUTE);
-  adminCommands_["noclip"]      = AdminCommandPair(AdminCommands::Noclip, CommandFlags::NOCLIP);
-  adminCommands_["passvote"]    = AdminCommandPair(AdminCommands::Passvote, CommandFlags::PASSVOTE);
+#ifdef NEW_AUTH
+  adminCommands_["migrate-user"] = AdminCommandPair(AdminCommands::MigrateUser, CommandFlags::USER_MANAGEMENT);
+#endif
+  adminCommands_["mostplayed"] = AdminCommandPair(AdminCommands::MostPlayed, CommandFlags::BASIC);
+  adminCommands_["mute"]       = AdminCommandPair(AdminCommands::Mute, CommandFlags::MUTE);
+  adminCommands_["noclip"]     = AdminCommandPair(AdminCommands::Noclip, CommandFlags::NOCLIP);
+  adminCommands_["passvote"]   = AdminCommandPair(AdminCommands::Passvote, CommandFlags::PASSVOTE);
   //    adminCommands_["readconfig"] =
   //    AdminCommandPair(AdminCommands::ReadConfig,
   //    CommandFlags::READCONFIG);

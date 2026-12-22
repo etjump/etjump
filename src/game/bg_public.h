@@ -2789,6 +2789,12 @@ static constexpr Manual commandManuals[] = {
   {"listusers",     "!listusers [page]",                                                      "Lists 20 users per page."                                            },
   {"map",           "!map [map name]",                                                        "Changes map."                                                        },
   {"mapinfo",       "!mapinfo [map name]",                                                    "Prints information about map."                                       },
+#ifdef NEW_AUTH
+  {"migrate-user",  "!migrate-user [old id] [new id]",
+   "Migrates an old user account to the GUID of a new user account. The old account keeps its data and "
+   "receives the new account's GUID, and the new account is removed. The new account is typically the "
+   "currently connected account."                                                                                                                                   },
+#endif
   {"mostplayed",    "!mostplayed [(optional) count]",                                         "Prints the most played maps on the server."                          },
   {"moverscale",    "!moverscale [scale]",                                                    "Scales vehicle movement speed."                                      },
   {"mute",          "!mute [target]",                                                         "Mutes target player."                                                },

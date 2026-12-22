@@ -108,7 +108,7 @@ bool Levels::CreateDefaultLevels() {
   tempLevel = std::make_shared<Level>(1, "Friend", "Welcome Friend [n]^7! Your last visit was [d] ago!", "a");
   levels_.push_back(std::move(tempLevel));
 
-  tempLevel = std::make_shared<Level>(2, "Moderator", "Welcome Moderator [n]^7!", "*-Asv");
+  tempLevel = std::make_shared<Level>(2, "Moderator", "Welcome Moderator [n]^7!", "*-Asuv");
   levels_.push_back(std::move(tempLevel));
 
   tempLevel = std::make_shared<Level>(3, "Administrator", "Welcome Administrator [n]^7!", "*");

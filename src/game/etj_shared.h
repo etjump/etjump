@@ -60,14 +60,6 @@ inline constexpr const char *STONEHALLS2_BSP_HASH = "AF64ED7F1665930CE61B2320D94
 
 namespace Authentication {
 #ifdef NEW_AUTH
-enum class MigrationType {
-  AUTO   = 0,
-  MANUAL = 1,
-  // forces the server to perform migration again even if
-  // the user database contains old GUID for the client
-  MANUAL_FORCE = 2,
-};
-
 inline constexpr char AUTH_REQUEST[]         = "auth_request";
 inline constexpr char GUID_MIGRATE_REQUEST[] = "guid_migrate_request";
 

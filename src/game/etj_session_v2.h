@@ -87,6 +87,7 @@ public:
   void deleteLevel(const gentity_t *ent, int32_t deletedLevel);
   void ban(const gentity_t *ent, const UserModels::BanParams &params);
   void unban(const gentity_t *ent, int32_t banId);
+  void migrateUser(const gentity_t *ent, int32_t oldId, int32_t newId);
 
   bool readSessionData(int clientNum);
   void writeSessionData() const;

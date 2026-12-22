@@ -53,7 +53,7 @@ private:
 
   static void authResponse();
   static void migrationResponse();
-  static void manualMigration(Constants::Authentication::MigrationType type);
+  static void manualMigration();
 
   static std::string getGuid(GUIDVersion version);
   static int getOS();

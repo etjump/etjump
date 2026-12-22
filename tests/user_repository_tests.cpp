@@ -125,3 +125,14 @@ TEST_F(UserRepositoryTests, getBans_StillListsExpiredBans) {
 
   EXPECT_EQ(repository->getBans().size(), 1);
 }
+
+TEST_F(UserRepositoryTests, migrateGuid_MovesNewGuidToOldUser) {
+  const int oldId = addUser("OLD");
+  const int newId = addUser("NEW");
+
+  repository->migrateGuid(oldId, "NEW");
+
+  EXPECT_EQ(repository->getUserData("NEW").id, oldId);
+  EXPECT_EQ(repository->getUserData(newId).id, 0);
+  EXPECT_EQ(repository->getUserData("OLD").id, 0);
+}

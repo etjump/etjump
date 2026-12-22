@@ -862,6 +862,133 @@ void SessionV2::unban(const gentity_t *ent, const int32_t banId) {
 
   sc->postTask(std::move(task), std::move(callback), std::move(error));
 }
+
+namespace {
+class MigrateUserResult : public SynchronizationContext::ResultBase {
+public:
+  enum class Status {
+    MIGRATED,
+    OLD_NOT_FOUND,  // no user with the old ID exists
+    NEW_NOT_FOUND,  // no user with the new ID exists
+    NEW_NO_GUID,    // the new user has never authenticated with a GUID
+    ALREADY_LINKED, // the old user already uses the new user's GUID
+    ABOVE_CALLER,   // the old user's level is higher than or equal to the caller's
+  };
+
+  explicit MigrateUserResult(const Status status) : status(status) {}
+
+  Status status;
+};
+} // namespace
+
+void SessionV2::migrateUser(const gentity_t *ent, const int32_t oldId, const int32_t newId) {
+  const int32_t clientNum   = ent ? ClientNum(ent) : Printer::CONSOLE_CLIENT_NUMBER;
+  const bool actorIsConsole = !ent;
+  const int32_t actorLevel  = actorIsConsole ? 0 : clients[clientNum].level->level;
+  const std::string func    = __func__;
+
+  // capture the clients currently using these user IDs here, the
+  // task must not read client state while the main thread can change it
+  const int32_t targetClientNum = clientNumFromID(newId);
+  const int32_t oldClientNum    = clientNumFromID(oldId);
+
+  // the account that is currently connected is the one whose GUID the player
+  // is using, so if that's the 'old' account, the arguments are likely swapped
+  if (oldClientNum != CLIENT_NOT_CONNECTED) {
+    Printer::chat(clientNum,
+                  "^3migrate-user: ^7user ID ^3%i ^7is currently connected. The connected account should be "
+                  "the new ID, as its GUID is the one being migrated to.",
+                  oldId);
+
+    if (targetClientNum == CLIENT_NOT_CONNECTED) {
+      Printer::chat(clientNum, "^3migrate-user: ^7did you mean '!migrate-user %i %i'?", newId, oldId);
+    }
+
+    return;
+  }
+
+  auto task = [this, oldId, newId, actorIsConsole, actorLevel]() {
+    const auto oldUser = repository->getUserData(oldId);
+
+    if (oldUser.id == 0) {
+      return std::make_unique<MigrateUserResult>(MigrateUserResult::Status::OLD_NOT_FOUND);
+    }
+
+    const auto newUser = repository->getUserData(newId);
+
+    if (newUser.id == 0) {
+      return std::make_unique<MigrateUserResult>(MigrateUserResult::Status::NEW_NOT_FOUND);
+    }
+
+    if (!actorIsConsole && oldUser.level >= actorLevel) {
+      return std::make_unique<MigrateUserResult>(MigrateUserResult::Status::ABOVE_CALLER);
+    }
+
+    if (newUser.guid.empty()) {
+      return std::make_unique<MigrateUserResult>(MigrateUserResult::Status::NEW_NO_GUID);
+    }
+
+    if (oldUser.guid == newUser.guid) {
+      return std::make_unique<MigrateUserResult>(MigrateUserResult::Status::ALREADY_LINKED);
+    }
+
+    repository->migrateGuid(oldId, newUser.guid);
+
+    return std::make_unique<MigrateUserResult>(MigrateUserResult::Status::MIGRATED);
+  };
+
+  auto callback = [this, clientNum, oldId, newId, targetClientNum,
+                   func](const std::unique_ptr<SynchronizationContext::ResultBase> migrateUserResult) {
+    const auto *const r = dynamic_cast<MigrateUserResult *>(migrateUserResult.get());
+
+    if (r == nullptr) {
+      logger->error("%s: internal error: unexpected callback result type (expected MigrateUserResult)", func);
+      throw std::runtime_error(StringUtils::format("%s: internal error: failed to process the task result. "
+                                                   "The user may still have been migrated. Please report this bug.",
+                                                   func));
+    }
+
+    switch (r->status) {
+      case MigrateUserResult::Status::OLD_NOT_FOUND:
+        Printer::chat(clientNum, "^3migrate-user: ^7user with ID ^3%i ^7does not exist.", oldId);
+        return;
+      case MigrateUserResult::Status::NEW_NOT_FOUND:
+        Printer::chat(clientNum, "^3migrate-user: ^7user with ID ^3%i ^7does not exist.", newId);
+        return;
+      case MigrateUserResult::Status::NEW_NO_GUID:
+        Printer::chat(clientNum, "^3migrate-user: ^7user ID ^3%i ^7has not authenticated with a GUID yet.", newId);
+        return;
+      case MigrateUserResult::Status::ALREADY_LINKED:
+        Printer::chat(clientNum, "^3migrate-user: ^7user ID ^3%i ^7is already using the GUID of user ID ^3%i^7.", oldId,
+                      newId);
+        return;
+      case MigrateUserResult::Status::ABOVE_CALLER:
+        Printer::chat(clientNum, "^3migrate-user: ^7you cannot migrate a fellow admin.");
+        return;
+      case MigrateUserResult::Status::MIGRATED:
+        break;
+    }
+
+    Printer::chat(clientNum,
+                  "^3migrate-user: ^7user ID ^3%i ^7is now linked to the GUID of user ID ^3%i^7. "
+                  "User ID ^3%i ^7was removed.",
+                  oldId, newId, newId);
+
+    // apply the migrated account data on the affected client, if they're still connected
+    if (targetClientNum != CLIENT_NOT_CONNECTED && clients[targetClientNum].user &&
+        clients[targetClientNum].user->id == newId) {
+      Printer::chat(targetClientNum, "^3migrate-user: ^7your account has been migrated by an administrator.");
+      onAuthSuccess(targetClientNum);
+    }
+  };
+
+  auto error = [this, clientNum, oldId, newId, func](const std::runtime_error &e) {
+    logger->error("%s: %s (client %i, old user ID %i, new user ID %i)", func, e.what(), clientNum, oldId, newId);
+    Printer::chat(clientNum, "^3migrate-user: ^7failed to migrate user: %s", e.what());
+  };
+
+  sc->postTask(std::move(task), std::move(callback), std::move(error));
+}
 } // namespace ETJump
 
 #endif

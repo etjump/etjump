@@ -74,10 +74,11 @@ constexpr char MOVERSCALE         = 'v';
 constexpr char TIMERUN_MANAGEMENT = 'T';
 constexpr char CUSTOMVOTES        = 'c';
 constexpr char ADMINCHAT          = 'S';
+constexpr char USER_MANAGEMENT    = 'u'; // currently just for 'migrate-user'
 
 // usage of admin commmands with these flags gets logged to g_adminLog
 constexpr char loggedCommandFlags[] = {
-  BAN, CANCELVOTE, EDIT, KICK, MUTE, PASSVOTE, RENAME, SETLEVEL, TIMERUN_MANAGEMENT, CUSTOMVOTES,
+  BAN, CANCELVOTE, EDIT, KICK, MUTE, PASSVOTE, RENAME, SETLEVEL, TIMERUN_MANAGEMENT, CUSTOMVOTES, USER_MANAGEMENT,
 };
 
 } // namespace CommandFlags

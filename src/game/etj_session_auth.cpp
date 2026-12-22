@@ -216,19 +216,25 @@ bool SessionV2::authenticate(const gentity_t *ent) {
 namespace {
 class GuidMigrationResult : public SynchronizationContext::ResultBase {
 public:
-  GuidMigrationResult(const int userID, const bool migrated, const bool isBanned, std::string message)
-    : userID(userID), migrated(migrated), isBanned(isBanned), message(std::move(message)) {}
+  enum class Status {
+    MIGRATED,        // old GUID was migrated to the current GUID
+    NOT_FOUND,       // no account is linked to the old GUID
+    ALREADY_LINKED,  // the account already uses the current GUID
+    LINKED_TO_OTHER, // the account is already linked to a different GUID
+    BANNED,
+  };
 
-  int userID;
-  bool migrated;
-  bool isBanned;
+  explicit GuidMigrationResult(const Status status, std::string message = "")
+    : status(status), message(std::move(message)) {}
+
+  Status status;
   std::string message;
 };
 } // namespace
 
 bool SessionV2::migrateGuid(const gentity_t *ent) {
   const int argc                  = trap_Argc();
-  constexpr int NUM_EXPECTED_ARGS = 3;
+  constexpr int NUM_EXPECTED_ARGS = 2;
   const int clientNum             = ClientNum(ent);
   const std::string cleanName     = StringUtils::sanitize(ent->client->pers.netname);
   const std::string spoofAttempt = StringUtils::format("%s: Potential spoof attempt by %i %s (%s)", __func__, clientNum,
@@ -240,7 +246,7 @@ bool SessionV2::migrateGuid(const gentity_t *ent) {
     return false;
   }
 
-  // client sends 'guid_migrate <oldGuid> <migrationType>'
+  // client sends 'guid_migrate <oldGuid>'
   if (argc != NUM_EXPECTED_ARGS) {
     Printer::logAdminLn(spoofAttempt);
     return false;
@@ -256,10 +262,6 @@ bool SessionV2::migrateGuid(const gentity_t *ent) {
 
   const std::string oldGuid = Crypto::sha1(guidBuf);
 
-  char typeBuf[2]{};
-  trap_Argv(2, typeBuf, sizeof(typeBuf));
-  const auto migrationType = static_cast<Constants::Authentication::MigrationType>(Q_atoi(typeBuf));
-
   const auto &client                   = clients[clientNum];
   const std::string &guid              = client.guid;
   const std::vector<std::string> &hwid = client.hwid;
@@ -268,7 +270,7 @@ bool SessionV2::migrateGuid(const gentity_t *ent) {
   const std::string &ipv6              = client.ipv6;
   const std::string func               = __func__;
 
-  auto task = [this, oldGuid, clientNum, migrationType, guid, hwid, platform, ipv4, ipv6]() {
+  auto task = [this, oldGuid, clientNum, guid, hwid, platform, ipv4, ipv6]() {
     const auto legacyAuth = repository->getLegacyAuthData(oldGuid);
     const auto user       = repository->getUserData(legacyAuth.userID);
 
@@ -276,28 +278,28 @@ bool SessionV2::migrateGuid(const gentity_t *ent) {
     // an old GUID that has never been registered on the server,
     // and is also visiting for the first time (new GUID not in the db)
     if (user.id == 0) {
-      return std::make_unique<GuidMigrationResult>(user.id, false, false, "");
+      return std::make_unique<GuidMigrationResult>(GuidMigrationResult::Status::NOT_FOUND);
     }
 
     if (isBanned(guid, hwid, user.id, oldGuid)) {
-      return std::make_unique<GuidMigrationResult>(user.id, false, true, "");
+      return std::make_unique<GuidMigrationResult>(GuidMigrationResult::Status::BANNED);
     }
 
     // the account is already associated with the GUID we're currently using,
     // so there is nothing to migrate
     if (!guid.empty() && user.guid == guid) {
       return std::make_unique<GuidMigrationResult>(
-        user.id, false, false, "Your current GUID is already linked to your old GUID. Nothing to do.\n");
+        GuidMigrationResult::Status::ALREADY_LINKED,
+        "Your current GUID is already linked to your old GUID. Nothing to do.\n");
     }
 
-    // forced manual migration overrides the GUID in the database,
-    // otherwise we only perform migration if the GUID in database is empty
-    if (migrationType != Constants::Authentication::MigrationType::MANUAL_FORCE && !user.guid.empty()) {
+    // only perform migration if the GUID in the database is empty, as the old
+    // GUID is no longer valid once the account has been migrated
+    if (!user.guid.empty()) {
       return std::make_unique<GuidMigrationResult>(
-        user.id, false, false,
+        GuidMigrationResult::Status::LINKED_TO_OTHER,
         "Your old GUID is already linked to a different GUID on this server.\n"
-        "Run 'migrateGuid -f' to link it to your current GUID instead.\n"
-        "Warning: this discards the data associated with your current GUID and cannot be undone.\n");
+        "If you believe this is a mistake, contact a server administrator.\n");
     }
 
     repository->migrateGuid(user.id, guid);
@@ -307,7 +309,8 @@ bool SessionV2::migrateGuid(const gentity_t *ent) {
     updateLastKnownIP(user.id, ipv4, ipv6);
 
     return std::make_unique<GuidMigrationResult>(
-      user.id, true, false, "Old GUID migrated successfully. Your old user data is now linked to your current GUID.\n");
+      GuidMigrationResult::Status::MIGRATED,
+      "Old GUID migrated successfully. Your old user data is now linked to your current GUID.\n");
   };
 
   auto callback = [this, clientNum, cleanName, guid,
@@ -322,30 +325,37 @@ bool SessionV2::migrateGuid(const gentity_t *ent) {
                             func));
     }
 
-    if (result->isBanned) {
-      // the banned client may have left and the slot been reused while the task ran
-      if (isCurrentClient(clientNum, guid)) {
-        dropBannedClient(clientNum);
-      }
+    switch (result->status) {
+      case GuidMigrationResult::Status::BANNED:
+        // the banned client may have left and the slot been reused while the task ran
+        if (isCurrentClient(clientNum, guid)) {
+          dropBannedClient(clientNum);
+        }
 
-      return;
-    }
-
-    if (result->userID == 0) {
-      addNewUser(clientNum);
-      return;
-    }
-
-    if (result->migrated) {
-      logger->info("GUID migration successfully performed for client %i %s.", clientNum, cleanName);
-    } else {
-      logger->info("No GUID migration performed for client %i %s.", clientNum, cleanName);
-    }
-
-    Printer::console(clientNum, result->message);
-
-    if (result->migrated) {
-      onAuthSuccess(clientNum);
+        return;
+      case GuidMigrationResult::Status::NOT_FOUND:
+        // the old GUID is not linked to any account, register a new user
+        addNewUser(clientNum);
+        return;
+      case GuidMigrationResult::Status::ALREADY_LINKED:
+        // the account already uses our current GUID, nothing to migrate
+        logger->info("No GUID migration performed for client %i %s.", clientNum, cleanName);
+        Printer::console(clientNum, result->message);
+        onAuthSuccess(clientNum);
+        return;
+      case GuidMigrationResult::Status::LINKED_TO_OTHER:
+        // the old GUID belongs to another GUID already, register a new user
+        // for the current GUID so the client isn't left unauthenticated
+        logger->info("No GUID migration performed for client %i %s, registering a new user instead.", clientNum,
+                     cleanName);
+        Printer::console(clientNum, result->message);
+        addNewUser(clientNum);
+        return;
+      case GuidMigrationResult::Status::MIGRATED:
+        logger->info("GUID migration successfully performed for client %i %s.", clientNum, cleanName);
+        Printer::console(clientNum, result->message);
+        onAuthSuccess(clientNum);
+        return;
     }
   };
 

@@ -86,16 +86,12 @@ void ClientAuth::startListeners() {
     migrationResponse();
   });
 
-  consoleCommands->subscribe(MIGRATE_CMD, [&](const std::vector<std::string> &args) {
+  consoleCommands->subscribe(MIGRATE_CMD, [](const std::vector<std::string> &) {
     if (cg.demoPlayback) {
       return;
     }
 
-    if (!args.empty() && (args[0] == "-f" || args[0] == "--force")) {
-      manualMigration(Constants::Authentication::MigrationType::MANUAL_FORCE);
-    } else {
-      manualMigration(Constants::Authentication::MigrationType::MANUAL);
-    }
+    manualMigration();
   });
 }
 
@@ -127,27 +123,17 @@ void ClientAuth::migrationResponse() {
   if (oldGuid.empty()) {
     trap_SendClientCommand(Constants::Authentication::GUID_MIGRATE_FAIL);
   } else {
-    trap_SendClientCommand(va("%s %s %i", Constants::Authentication::GUID_MIGRATE, Crypto::sha1(oldGuid).c_str(),
-                              static_cast<int>(Constants::Authentication::MigrationType::AUTO)));
+    trap_SendClientCommand(va("%s %s", Constants::Authentication::GUID_MIGRATE, Crypto::sha1(oldGuid).c_str()));
   }
 }
 
-void ClientAuth::manualMigration(const Constants::Authentication::MigrationType type) {
+void ClientAuth::manualMigration() {
   // the user might have deleted the auth file at runtime,
   // or it might be unusable, so make sure we have a valid file
   ensureAuthFile();
 
   const bool oldGuidFileExists = FileSystem::exists(GUID_FILE_OLD);
-
-  // a forced migration always re-reads the old GUID file, so that a swapped
-  // 'etguid.dat' is used instead of whatever was migrated last time
-  if (type == Constants::Authentication::MigrationType::MANUAL_FORCE && oldGuidFileExists) {
-    if (!migrateOldGuid()) {
-      return;
-    }
-  }
-
-  std::string oldGuid = getGuid(GUIDVersion::GUID_V1);
+  std::string oldGuid          = getGuid(GUIDVersion::GUID_V1);
 
   // normally the GUID shouldn't be empty here since we auto-migrate on init,
   // but it can happen in two scenarios:
@@ -172,8 +158,7 @@ void ClientAuth::manualMigration(const Constants::Authentication::MigrationType 
     }
   }
 
-  trap_SendClientCommand(
-    va("%s %s %i", Constants::Authentication::GUID_MIGRATE, Crypto::sha1(oldGuid).c_str(), static_cast<int>(type)));
+  trap_SendClientCommand(va("%s %s", Constants::Authentication::GUID_MIGRATE, Crypto::sha1(oldGuid).c_str()));
 }
 
 int ClientAuth::getOS() {
