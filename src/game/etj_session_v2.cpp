@@ -1088,118 +1088,118 @@ void SessionV2::listBans(const gentity_t *ent, const int32_t page) const {
  *   'params.level' isn't higher than your current level
  */
 void SessionV2::setLevel(const gentity_t *ent, const UserModels::SetLevelParams &params) {
-  const int32_t clientNum = ent ? ClientNum(ent) : Printer::CONSOLE_CLIENT_NUMBER;
-  const std::string func  = __func__;
+  const int32_t clientNum   = ent ? ClientNum(ent) : Printer::CONSOLE_CLIENT_NUMBER;
+  const bool actorIsConsole = !ent;
+  const std::string func    = __func__;
+
+  // resolve the target and capture any live state the task needs here,
+  // the task must not touch client or level state while the main thread can change it
+  int32_t targetClientNum = CLIENT_NOT_CONNECTED;
+
+  if (params.targetClientNum.has_value()) {
+    targetClientNum = params.targetClientNum.value();
+  } else if (params.id.has_value()) {
+    targetClientNum = clientNumFromID(params.id.value());
+  } else {
+    // shouldn't happen, 'id' or 'targetClientNum' should always be set
+    Printer::chat(clientNum,
+                  "^3setlevel: ^7no valid target found. This is a bug, please report this to the developers.");
+    logger->error("%s: called by client %i with no valid target! (id: %s targetClientNum: %s)", func, clientNum,
+                  params.id.has_value() ? std::to_string(params.id.value()) : "null",
+                  params.targetClientNum.has_value() ? std::to_string(params.targetClientNum.value()) : "null");
+    return;
+  }
+
+  // e.g. the target is still connecting, or ignored the auth request
+  if (targetClientNum != CLIENT_NOT_CONNECTED && (!clients[targetClientNum].level || !clients[targetClientNum].user)) {
+    Printer::chat(clientNum, "^3setlevel: ^7target has not finished authenticating yet.");
+    return;
+  }
+
+  // console has no level and can set any level to anyone
+  const int32_t actorLevel = actorIsConsole ? 0 : clients[clientNum].level->level;
+  const int32_t targetUserId =
+    targetClientNum == CLIENT_NOT_CONNECTED ? params.id.value() : clients[targetClientNum].user->id;
+
+  // only valid if the target is connected
+  const int32_t liveTargetLevel = targetClientNum == CLIENT_NOT_CONNECTED ? 0 : clients[targetClientNum].level->level;
+  const std::string targetName =
+    targetClientNum == CLIENT_NOT_CONNECTED ? "" : (g_entities + targetClientNum)->client->pers.netname;
 
   sc->postTask(
-    [this, clientNum, params] {
-      int32_t targetUserLevel = 0;
-      int32_t targetClientNum = CLIENT_NOT_CONNECTED;
+    [this, params, actorIsConsole, actorLevel, targetClientNum, liveTargetLevel, targetUserId] {
+      int32_t targetUserLevel = liveTargetLevel;
 
-      // e.g. the target is still connecting, or ignored the auth request
-      if (params.targetClientNum.has_value()) {
-        const auto &target = clients[params.targetClientNum.value()];
+      // offline target, fetch their current level from the database
+      if (targetClientNum == CLIENT_NOT_CONNECTED) {
+        const auto targetUser = repository->getUserData(targetUserId);
 
-        if (!target.level || !target.user) {
-          return std::make_unique<SetLevelResult>("^3setlevel: ^7target has not finished authenticating yet.");
+        if (targetUser.id == 0) {
+          return std::make_unique<SetLevelResult>(SetLevelResult::Status::NOT_FOUND);
         }
-      }
 
-      // if 'id' is set, ensure it's a valid user
-      if (params.id.has_value()) {
-        // if the user is connected, we don't need to check the database
-        targetClientNum = clientNumFromID(params.id.value());
-
-        if (targetClientNum == CLIENT_NOT_CONNECTED) {
-          const auto targetUser = repository->getUserData(params.id.value());
-
-          if (targetUser.id == 0) {
-            return std::make_unique<SetLevelResult>(
-              StringUtils::format("^3setlevel: user with id ^3%i ^7does not exist.", params.id.value()));
-          }
-
-          targetUserLevel = targetUser.level;
-        } else {
-          targetUserLevel = clients[targetClientNum].level->level;
-        }
-      } else if (params.targetClientNum.has_value()) {
-        targetClientNum = params.targetClientNum.value();
-        targetUserLevel = clients[targetClientNum].level->level;
-      } else {
-        // shouldn't happen, 'id' or 'targetClientNum' should always be set
-        Printer::chat(clientNum,
-                      "^3setlevel: ^7no valid target found. This is a bug, please report this to the developers.");
-        throw std::runtime_error(StringUtils::format(
-          "called by client %i with no valid target! (id: %s targetClientNum: %s)", clientNum,
-          params.id.has_value() ? std::to_string(params.id.value()) : "null",
-          params.targetClientNum.has_value() ? std::to_string(params.targetClientNum.value()) : "null"));
+        targetUserLevel = targetUser.level;
       }
 
       if (params.level == targetUserLevel) {
-        return std::make_unique<SetLevelResult>(
-          StringUtils::format("^3setlevel: ^7targeted user is already a level ^3%i ^7user.", params.level));
+        return std::make_unique<SetLevelResult>(SetLevelResult::Status::SAME_LEVEL);
       }
 
       // server can set any level to anyone
-      if (clientNum != Printer::CONSOLE_CLIENT_NUMBER) {
-        if (targetUserLevel > clients[clientNum].level->level) {
-          return (std::make_unique<SetLevelResult>("^3setlevel: ^7you can't set the level of a fellow admin."));
-        }
+      if (!actorIsConsole && targetUserLevel > actorLevel) {
+        return std::make_unique<SetLevelResult>(SetLevelResult::Status::ABOVE_CALLER);
       }
 
-      if (params.id.has_value()) {
-        repository->setLevel(params.id.value(), params.level);
-        std::optional<std::string> messageOther;
+      repository->setLevel(targetUserId, params.level);
 
-        // if the targeted user is online, update their in-memory
-        // level and permissions, and send a message to them
-        if (targetClientNum != CLIENT_NOT_CONNECTED) {
-          clients[targetClientNum].level = game.levels->GetLevel(params.level);
-          parsePermissions(targetClientNum);
-
-          messageOther = StringUtils::format("^3setlevel: ^7you are now a level ^3%i ^7user (%s^7).", params.level,
-                                             clients[targetClientNum].level->name);
-        }
-
-        return std::make_unique<SetLevelResult>(
-          StringUtils::format("^3setlevel: ^7user with id ^3%i ^7is now a level ^3%i ^7user.", params.id.value(),
-                              params.level),
-          messageOther.has_value() ? messageOther : std::nullopt);
-      }
-
-      repository->setLevel(clients[targetClientNum].user->id, params.level);
-
-      clients[targetClientNum].level = game.levels->GetLevel(params.level);
-      parsePermissions(targetClientNum);
-
-      return std::make_unique<SetLevelResult>(
-        StringUtils::format("^3setlevel: ^7%s^7 is now a level ^3%i ^7user.",
-                            (g_entities + targetClientNum)->client->pers.netname, params.level),
-        StringUtils::format("^3setlevel: ^7you are now a level ^3%i ^7user (%s^7).", params.level,
-                            clients[targetClientNum].level->name));
+      return std::make_unique<SetLevelResult>(SetLevelResult::Status::UPDATED);
     },
-    [this, clientNum, params, func](std::unique_ptr<SynchronizationContext::ResultBase> setLevelResult) {
+    [this, clientNum, params, targetClientNum, targetUserId,
+     targetName](std::unique_ptr<SynchronizationContext::ResultBase> setLevelResult) {
       const auto *const r = dynamic_cast<SetLevelResult *>(setLevelResult.get());
 
       if (r == nullptr) {
         throw std::runtime_error("SetLevelResult is null.");
       }
 
-      Printer::chat(clientNum, r->messageSelf);
-
-      if (r->messageOther.has_value()) {
-        // this shouldn't happen, but let's not crash the server in case
-        // there's a logic bug somewhere in the task, as it is quite complex
-        if (!params.id.has_value() && !params.targetClientNum.has_value()) {
-          logger->error("%s: callback reached with no valid 'id' or 'targetClientNum'!", func);
-        } else {
-          // NOTE: don't use .value_or() here!
-          // either 'params.targetClientNum' or 'params.id' is always null
-          Printer::chat(params.targetClientNum.has_value() ? params.targetClientNum.value()
-                                                           : clientNumFromID(params.id.value()),
-                        r->messageOther.value());
-        }
+      switch (r->status) {
+        case SetLevelResult::Status::NOT_FOUND:
+          Printer::chat(clientNum,
+                        StringUtils::format("^3setlevel: ^7user with id ^3%i ^7does not exist.", targetUserId));
+          return;
+        case SetLevelResult::Status::SAME_LEVEL:
+          Printer::chat(clientNum, StringUtils::format("^3setlevel: ^7targeted user is already a level ^3%i ^7user.",
+                                                       params.level));
+          return;
+        case SetLevelResult::Status::ABOVE_CALLER:
+          Printer::chat(clientNum, "^3setlevel: ^7you can't set the level of a fellow admin.");
+          return;
+        case SetLevelResult::Status::UPDATED:
+          break;
       }
+
+      if (params.id.has_value()) {
+        Printer::chat(clientNum, StringUtils::format("^3setlevel: ^7user with id ^3%i ^7is now a level ^3%i ^7user.",
+                                                     targetUserId, params.level));
+      } else {
+        Printer::chat(clientNum,
+                      StringUtils::format("^3setlevel: ^7%s^7 is now a level ^3%i ^7user.", targetName, params.level));
+      }
+
+      // update the target's in-memory state and notify them, if they're still connected
+      if (targetClientNum == CLIENT_NOT_CONNECTED) {
+        return;
+      }
+
+      if (!clients[targetClientNum].user || clients[targetClientNum].user->id != targetUserId) {
+        return;
+      }
+
+      clients[targetClientNum].level = game.levels->GetLevel(params.level);
+      parsePermissions(targetClientNum);
+
+      Printer::chat(targetClientNum, StringUtils::format("^3setlevel: ^7you are now a level ^3%i ^7user (%s^7).",
+                                                         params.level, clients[targetClientNum].level->name));
     },
     [this, func](const std::runtime_error &e) {
       logger->error("%s: %s", func, e.what());
@@ -1211,11 +1211,22 @@ void SessionV2::deleteLevel(const gentity_t *ent, const int32_t deletedLevel) {
   const std::string func  = __func__;
 
   sc->postTask(
-    [this, clientNum, deletedLevel] {
+    [this, deletedLevel] {
+      const int32_t affectedUsers = repository->deleteLevel(deletedLevel);
+      return std::make_unique<DeleteLevelResult>(affectedUsers);
+    },
+    [this, clientNum, deletedLevel](std::unique_ptr<SynchronizationContext::ResultBase> deleteLevelResult) {
+      const auto *const r = dynamic_cast<DeleteLevelResult *>(deleteLevelResult.get());
+
+      if (r == nullptr) {
+        throw std::runtime_error("DeleteLevelResult is null.");
+      }
+
+      // collect any connected clients whose level is getting deleted,
+      // before 'Delete' invalidates their level pointers
       std::vector<int32_t> connectedClients;
       connectedClients.reserve(level.numConnectedClients);
 
-      // store any connected clients who's level is getting deleted
       for (int32_t i = 0; i < level.numConnectedClients; i++) {
         const int32_t cnum = level.sortedClients[i];
 
@@ -1236,23 +1247,12 @@ void SessionV2::deleteLevel(const gentity_t *ent, const int32_t deletedLevel) {
           clientNum, deletedLevel));
       }
 
-      const int32_t affectedUsers = repository->deleteLevel(deletedLevel);
-
-      return std::make_unique<DeleteLevelResult>(affectedUsers, connectedClients);
-    },
-    [this, clientNum, deletedLevel](std::unique_ptr<SynchronizationContext::ResultBase> deleteLevelResult) {
-      const auto *const r = dynamic_cast<DeleteLevelResult *>(deleteLevelResult.get());
-
-      if (r == nullptr) {
-        throw std::runtime_error("DeleteLevelResult is null.");
-      }
-
       Printer::chat(clientNum,
                     StringUtils::format("^3deletelevel: ^7level ^3%i ^7was deleted. ^3%i ^7%s been set to level 0.",
                                         deletedLevel, r->numAffectedClients,
                                         r->numAffectedClients == 1 ? "user has" : "users have"));
 
-      for (const auto &cl : r->connectedClients) {
+      for (const auto &cl : connectedClients) {
         clients[cl].level = game.levels->GetLevel(0);
         parsePermissions(cl);
 

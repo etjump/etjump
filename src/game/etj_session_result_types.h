@@ -134,21 +134,23 @@ public:
 
 class SetLevelResult final : public SynchronizationContext::ResultBase {
 public:
-  explicit SetLevelResult(std::string messageSelf, std::optional<std::string> messageOther = std::nullopt)
-    : messageSelf(std::move(messageSelf)), messageOther(std::move(messageOther)) {}
+  enum class Status {
+    UPDATED,
+    NOT_FOUND,    // no user with the given ID exists
+    SAME_LEVEL,   // the user is already at the requested level
+    ABOVE_CALLER, // the target's current level is higher than the caller's
+  };
 
-  std::string messageSelf;
-  std::optional<std::string> messageOther;
+  explicit SetLevelResult(const Status status) : status(status) {}
+
+  Status status;
 };
 
 class DeleteLevelResult final : public SynchronizationContext::ResultBase {
 public:
-  DeleteLevelResult(int32_t numAffectedClients, std::vector<int32_t> connectedClients)
-    : numAffectedClients(numAffectedClients), connectedClients(std::move(connectedClients)) {}
+  explicit DeleteLevelResult(const int32_t numAffectedClients) : numAffectedClients(numAffectedClients) {}
 
   int32_t numAffectedClients;
-  // clientNums of any connected players who's level was deleted
-  std::vector<int32_t> connectedClients;
 };
 
 class BanResult final : public SynchronizationContext::ResultBase {
