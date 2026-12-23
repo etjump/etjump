@@ -42,6 +42,9 @@ DatabaseV2::DatabaseV2(const std::string &name, const std::string &fileName)
   sql.define("sanitize", [](std::string s) {
     return StringUtils::sanitize(s, false);
   });
+  sql.define("netsanitize", [](std::string s) {
+    return StringUtils::sanitizeNetString(s);
+  });
 }
 
 DatabaseV2::~DatabaseV2() = default;

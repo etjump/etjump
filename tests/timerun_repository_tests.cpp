@@ -218,6 +218,49 @@ TEST_F(TimerunRepositoryTests, Initialize_ImportsLegacyRecords) {
   EXPECT_EQ(records[0].checkpoints.front(), TIMERUN_CHECKPOINT_NOT_SET);
 }
 
+TEST_F(TimerunRepositoryTests, Initialize_ImportsLegacyRecords_SanitizesNetUnsafeRuns) {
+  auto database       = std::make_unique<DatabaseV2>("timerun-tests-migrate-net", ":memory:");
+  auto legacyDatabase = std::make_unique<DatabaseV2>("timerun-tests-legacy-net", ":memory:");
+
+  legacyDatabase->sql << R"(
+    create table records (
+      id integer primary key autoincrement,
+      time integer not null,
+      record_date integer not null,
+      map text not null,
+      run text not null,
+      user_id integer not null,
+      player_name text not null
+    );
+  )";
+  const std::string legacyRun = std::string("100%Run") + static_cast<char>(0x80) + "\n";
+  legacyDatabase->sql << "insert into records (time, record_date, map, run, user_id, player_name) "
+                         "values (?, ?, ?, ?, ?, ?);"
+                      << 1234 << 1700000000 << "Legacy_Map" << legacyRun << 42 << "legacy_player";
+
+  TimerunRepository legacyRepository(std::move(database), std::move(legacyDatabase));
+  legacyRepository.initialize();
+
+  const auto records = legacyRepository.getRecords();
+  ASSERT_EQ(records.size(), 1u);
+  EXPECT_EQ(records[0].map, "legacy_map");
+  EXPECT_EQ(records[0].run, "100.Run..");
+
+  const auto runs = legacyRepository.getRunsForName("legacy_map", "100.run..", true, false);
+  ASSERT_EQ(runs.size(), 1u);
+  EXPECT_EQ(runs[0], "100.Run..");
+
+  ETJump::Timerun::RecordHistoryParams historyParams{};
+  historyParams.userId   = 42;
+  historyParams.season   = "Default";
+  historyParams.map      = "legacy_map";
+  historyParams.run      = "100.run..";
+  historyParams.exactMap = true;
+  const auto history     = legacyRepository.getHistoricalRecords(historyParams);
+  ASSERT_EQ(history.size(), 1u);
+  EXPECT_EQ(history[0].r.run, "100.Run..");
+}
+
 TEST_F(TimerunRepositoryTests, Initialize_SeedsHistoryAndSegmentsForExistingRecords) {
   TempDatabase database("etjump-timerun-seed");
 
@@ -428,6 +471,125 @@ TEST_F(TimerunRepositoryTests, Initialize_MigratesRunSanitizedAndMapCasing) {
   ASSERT_EQ(removedPage.entries.size(), 1u);
   EXPECT_EQ(removedPage.entries[0].records[0].record.map, "other_map");
   EXPECT_EQ(removedPage.entries[0].records[0].record.run, "^3Old^7_Run");
+}
+
+TEST_F(TimerunRepositoryTests, Initialize_MigratesNetUnsafeRunNames) {
+  TempDatabase database("etjump-timerun-net-sanitize-migration");
+
+  {
+    TimerunRepository schema(std::make_unique<DatabaseV2>("schema", database.path()),
+                             std::make_unique<DatabaseV2>("schema-legacy", ":memory:"));
+    schema.initialize();
+  }
+
+  const std::string unsafeRun = std::string("Bad%Run") + static_cast<char>(0x80) + "\n";
+
+  {
+    DatabaseV2 raw("old", database.path());
+    raw.sql << "delete from migrations where name=?;" << "net_sanitize_runs";
+
+    raw.sql << R"(
+      insert into record (
+        season_id, map, run, run_sanitized, user_id, time, checkpoints,
+        record_date, player_name, metadata
+      ) values (1, ?, ?, ?, 1, 300, '', '2026-01-01 12:00:00', 'player1', '');
+    )" << TEST_MAP
+            << unsafeRun << StringUtils::sanitize(unsafeRun, true);
+
+    raw.sql << R"(
+      insert into record_history (
+        season_id, map, run, run_sanitized, user_id, time, rank, checkpoints,
+        record_date, player_name, metadata
+      ) values (1, ?, ?, ?, 1, 300, 1, '', '2026-01-01 12:00:00', 'player1', '');
+    )" << TEST_MAP
+            << unsafeRun << StringUtils::sanitize(unsafeRun, true);
+
+    raw.sql << R"(
+      insert into removed_records (
+        season_id, map, run, run_sanitized, user_id, time, checkpoints,
+        record_date, player_name, metadata, removed_by, removed_at, reason
+      ) values (1, ?, ?, ?, 1, 300, '', '2026-01-01 12:00:00', 'player1', '', 9,
+                '2026-02-01 12:00:00', null);
+    )" << TEST_MAP
+            << unsafeRun << StringUtils::sanitize(unsafeRun, true);
+
+    raw.sql << R"(
+      insert into player_best_segments (
+        season_id, map, run, run_sanitized, user_id, segment, time,
+        record_date, player_name, metadata
+      ) values (1, ?, ?, ?, 1, 1, 100, '2026-01-01 12:00:00', 'player1', '');
+    )" << TEST_MAP
+            << unsafeRun << StringUtils::sanitize(unsafeRun, true);
+
+    raw.sql << R"(
+      insert into player_best_segments_history (
+        season_id, map, run, run_sanitized, user_id, segment, time, rank,
+        record_date, player_name, metadata
+      ) values (1, ?, ?, ?, 1, 1, 100, 1, '2026-01-01 12:00:00', 'player1', '');
+    )" << TEST_MAP
+            << unsafeRun << StringUtils::sanitize(unsafeRun, true);
+
+    raw.sql << R"(
+      insert into best_segments (
+        season_id, map, run, run_sanitized, segment, time, user_id,
+        record_date, player_name
+      ) values (1, ?, ?, ?, 1, 100, 1, '2026-01-01 12:00:00', 'player1');
+    )" << TEST_MAP
+            << unsafeRun << StringUtils::sanitize(unsafeRun, true);
+
+    raw.sql << R"(
+      insert into removed_segments (
+        season_id, map, run, run_sanitized, user_id, segment, time,
+        record_date, player_name, metadata, removed_by, removed_at, reason
+      ) values (1, ?, ?, ?, 1, 1, 100, '2026-01-01 12:00:00', 'player1', '', 9,
+                '2026-02-01 12:00:00', null);
+    )" << TEST_MAP
+            << unsafeRun << StringUtils::sanitize(unsafeRun, true);
+
+    // sanitizing this row's run collides with an existing row; the migration
+    // must resolve the conflict instead of failing halfway through
+    raw.sql << R"(
+      insert into record (
+        season_id, map, run, run_sanitized, user_id, time, checkpoints,
+        record_date, player_name, metadata
+      ) values (1, ?, 'Collide%Run', 'collide%run', 2, 300, '', '2026-01-01 12:00:00', 'player2', '');
+    )" << TEST_MAP;
+
+    raw.sql << R"(
+      insert into record (
+        season_id, map, run, run_sanitized, user_id, time, checkpoints,
+        record_date, player_name, metadata
+      ) values (1, ?, 'Collide.Run', 'collide.run', 2, 320, '', '2026-01-02 12:00:00', 'player2', '');
+    )" << TEST_MAP;
+  }
+
+  TimerunRepository upgraded(std::make_unique<DatabaseV2>("upgraded", database.path()),
+                             std::make_unique<DatabaseV2>("upgraded-legacy", ":memory:"));
+  upgraded.initialize();
+
+  DatabaseV2 verify("verify", database.path());
+  const std::string expectedRun = "Bad.Run..";
+
+  for (const auto *table : {"record", "record_history", "removed_records", "player_best_segments",
+                            "player_best_segments_history", "best_segments", "removed_segments"}) {
+    std::vector<std::pair<std::string, std::string>> rows;
+    verify.sql << StringUtils::format("select run, run_sanitized from %s where map=? and user_id=1;", table)
+               << TEST_MAP >>
+      [&rows](std::string run, std::string runSanitized) {
+        rows.emplace_back(std::move(run), std::move(runSanitized));
+      };
+
+    ASSERT_EQ(rows.size(), 1u) << table;
+    EXPECT_EQ(rows[0].first, expectedRun) << table;
+    EXPECT_EQ(rows[0].second, "bad.run..") << table;
+  }
+
+  std::vector<std::string> collidedRuns;
+  verify.sql << "select run from record where map=? and user_id=2;" << TEST_MAP >> [&collidedRuns](std::string run) {
+    collidedRuns.push_back(std::move(run));
+  };
+  ASSERT_EQ(collidedRuns.size(), 1u);
+  EXPECT_EQ(collidedRuns[0], "Collide.Run");
 }
 
 TEST_F(TimerunRepositoryTests, Initialize_SeedExcludesRemovedRunsAndSplits) {

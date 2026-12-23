@@ -333,6 +333,20 @@ TEST_F(StringUtilitiesTests, sanitize_handlesEndingCarets) {
   ASSERT_EQ(StringUtils::sanitize("test test^^"), "test test^^");
 }
 
+TEST_F(StringUtilitiesTests, sanitizeNetString_KeepsSafeStrings) {
+  ASSERT_EQ(StringUtils::sanitizeNetString(""), "");
+  ASSERT_EQ(StringUtils::sanitizeNetString("^7Part ^1Four"), "^7Part ^1Four");
+  ASSERT_EQ(StringUtils::sanitizeNetString("run name with spaces and !@#$*()[]"), "run name with spaces and !@#$*()[]");
+}
+
+TEST_F(StringUtilitiesTests, sanitizeNetString_ReplacesUnsafeCharacters) {
+  ASSERT_EQ(StringUtils::sanitizeNetString("run%name"), "run.name");
+  ASSERT_EQ(StringUtils::sanitizeNetString("run\"name"), "run.name");
+  ASSERT_EQ(StringUtils::sanitizeNetString("run\nname"), "run.name");
+  ASSERT_EQ(StringUtils::sanitizeNetString(std::string("run") + static_cast<char>(0x7F) + "name"), "run.name");
+  ASSERT_EQ(StringUtils::sanitizeNetString(std::string("run") + static_cast<char>(0x80) + "name"), "run.name");
+}
+
 TEST_F(StringUtilitiesTests, stripExtension_stripsCorrectly) {
   std::string in = "test.dat";
   StringUtils::stripExtension(in);

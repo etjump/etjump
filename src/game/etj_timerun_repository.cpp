@@ -38,9 +38,14 @@
 namespace ETJump {
 namespace {
 // canonical forms used for all database writes and lookups:
-// maps are always stored lowercase/sanitized, and runs are matched through 'run_sanitized'
+// maps are always stored lowercase/sanitized, runs are stored net-safe and
+// matched through 'run_sanitized' (color codes stripped, lowercased)
+std::string normalizeRunName(const std::string &run) {
+  return StringUtils::sanitizeNetString(run);
+}
+
 std::string normalizeRun(const std::string &run) {
-  return StringUtils::sanitize(run, true);
+  return StringUtils::sanitize(normalizeRunName(run), true);
 }
 
 std::string normalizeMap(const std::string &map) {
@@ -211,7 +216,7 @@ std::vector<Timerun::Record> TimerunRepository::getRecordsForPlayer(const std::v
       user_id=?;
     )",
                                         StringUtils::join(activeSeasons, ", "))
-                 << normalizeMap(map) << run << userId >>
+                 << normalizeMap(map) << normalizeRunName(run) << userId >>
     [&records](int seasonId, std::string map, std::string runName, int userId, int time, std::string checkpointsString,
                std::string recordDate, std::string playerName, std::string metadataString) {
       auto record = getRecordFromStandardQueryResult(seasonId, std::move(map), std::move(runName), userId, time,
@@ -304,9 +309,9 @@ void TimerunRepository::insertRecordRow(const Timerun::Record &record) {
       ?
     );
   )" << record.seasonId
-                 << normalizeMap(record.map) << record.run << normalizeRun(record.run) << record.userId << record.time
-                 << StringUtils::join(record.checkpoints, ",") << record.recordDate.toDateTimeString()
-                 << record.playerName << serializeMetadata(record.metadata);
+                 << normalizeMap(record.map) << normalizeRunName(record.run) << normalizeRun(record.run)
+                 << record.userId << record.time << StringUtils::join(record.checkpoints, ",")
+                 << record.recordDate.toDateTimeString() << record.playerName << serializeMetadata(record.metadata);
 }
 
 // the rank a record holds among the current records of the same run, stored
@@ -355,7 +360,7 @@ void TimerunRepository::insertRecordHistory(const Timerun::Record &record) {
       r.user_id = ?;
   )",
                                         RECORD_RANK_SQL)
-                 << record.seasonId << normalizeMap(record.map) << record.run << record.userId;
+                 << record.seasonId << normalizeMap(record.map) << normalizeRunName(record.run) << record.userId;
 }
 
 void TimerunRepository::updateRecordRow(const Timerun::Record &record) {
@@ -377,7 +382,7 @@ void TimerunRepository::updateRecordRow(const Timerun::Record &record) {
   )" << record.time
                  << StringUtils::join(record.checkpoints, ",") << record.recordDate.toDateTimeString()
                  << record.playerName << serializeMetadata(record.metadata) << normalizeRun(record.run)
-                 << record.seasonId << normalizeMap(record.map) << record.run << record.userId;
+                 << record.seasonId << normalizeMap(record.map) << normalizeRunName(record.run) << record.userId;
 }
 
 std::map<int32_t, std::vector<Timerun::BestSegmentUpdate>>
@@ -425,6 +430,7 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
 
   const auto recordDate   = record.recordDate.toDateTimeString();
   const auto map          = normalizeMap(record.map);
+  const auto run          = normalizeRunName(record.run);
   const auto runSanitized = normalizeRun(record.run);
 
   // splits removed standalone are excluded when re-deriving a run on restore,
@@ -443,7 +449,7 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
         user_id=? and
         record_date=?;
     )" << record.seasonId
-                   << map << record.run << record.userId << recordDate >>
+                   << map << run << record.userId << recordDate >>
       [&excludedSegments](const int32_t segment) {
         excludedSegments.insert(segment);
       };
@@ -465,7 +471,7 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
         map=? and
         run=? and
         user_id=?;
-    )" << record.seasonId << map << record.run
+    )" << record.seasonId << map << run
                                     << record.userId;
     personalPriors = segmentTimesFromRows(binder);
   }
@@ -479,7 +485,7 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
         season_id=? and
         map=? and
         run=?;
-    )" << record.seasonId << map << record.run;
+    )" << record.seasonId << map << run;
     globalPriors = segmentTimesFromRows(binder);
   }
 
@@ -535,7 +541,7 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
         excluded.time < time or
         (excluded.time = time and excluded.record_date < record_date);
     )" << record.seasonId
-                   << map << record.run << runSanitized << record.userId << segment << segments[i] << recordDate
+                   << map << run << runSanitized << record.userId << segment << segments[i] << recordDate
                    << record.playerName << serializeMetadata(record.metadata);
 
     const bool personal = _database->sql.rows_modified() > 0;
@@ -573,8 +579,8 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
           ?
         );
       )" << record.seasonId
-                     << map << record.run << runSanitized << record.userId << segment << segments[i] << record.seasonId
-                     << map << record.run << segment << segments[i] << recordDate << record.playerName
+                     << map << run << runSanitized << record.userId << segment << segments[i] << record.seasonId << map
+                     << run << segment << segments[i] << recordDate << record.playerName
                      << serializeMetadata(record.metadata);
     }
 
@@ -612,7 +618,7 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
          (excluded.record_date < record_date or
           (excluded.record_date = record_date and excluded.user_id < user_id)));
     )" << record.seasonId
-                   << map << record.run << runSanitized << segment << segments[i] << record.userId << recordDate
+                   << map << run << runSanitized << segment << segments[i] << record.userId << recordDate
                    << record.playerName;
 
     const bool global = _database->sql.rows_modified() > 0;
@@ -770,7 +776,7 @@ std::vector<Timerun::Record> TimerunRepository::getTopRecords(const std::vector<
     binder << seasonId;
   }
 
-  binder << normalizeMap(map) << run;
+  binder << normalizeMap(map) << normalizeRunName(run);
 
   std::vector<Timerun::Record> records;
   binder >> [&records](int seasonId, std::string map, std::string runName, int userId, int time,
@@ -1922,9 +1928,9 @@ Timerun::RestoreRecordResult TimerunRepository::restoreRecord(const Timerun::Res
         ?
       );
     )" << record.seasonId
-                   << normalizeMap(record.map) << record.run << normalizeRun(record.run) << record.userId << record.time
-                   << StringUtils::join(record.checkpoints, ",") << record.recordDate.toDateTimeString()
-                   << record.playerName << serializeMetadata(record.metadata);
+                   << normalizeMap(record.map) << normalizeRunName(record.run) << normalizeRun(record.run)
+                   << record.userId << record.time << StringUtils::join(record.checkpoints, ",")
+                   << record.recordDate.toDateTimeString() << record.playerName << serializeMetadata(record.metadata);
 
     // remove the archived copy
     _database->sql << "delete from removed_records where id=?;" << removedRecord.id;
@@ -2170,8 +2176,8 @@ std::vector<Timerun::RemovedSegment> TimerunRepository::removeSegment(const Time
         ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
       )";
 
-      binder << row->seasonId << normalizeMap(row->map) << row->run << normalizeRun(row->run) << row->userId
-             << row->segment << row->time << row->recordDate.toDateTimeString() << row->playerName
+      binder << row->seasonId << normalizeMap(row->map) << normalizeRunName(row->run) << normalizeRun(row->run)
+             << row->userId << row->segment << row->time << row->recordDate.toDateTimeString() << row->playerName
              << serializeMetadata(row->metadata) << params.removedBy << removedAt.toDateTimeString();
 
       if (params.reason.has_value()) {
@@ -2486,10 +2492,10 @@ Timerun::RestoreSegmentResult TimerunRepository::restoreSegment(const Timerun::R
           ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         )";
 
-        binder << occupant->seasonId << normalizeMap(occupant->map) << occupant->run << normalizeRun(occupant->run)
-               << occupant->userId << occupant->segment << occupant->time << occupant->recordDate.toDateTimeString()
-               << occupant->playerName << serializeMetadata(occupant->metadata) << params.callerId
-               << restoredAt.toDateTimeString()
+        binder << occupant->seasonId << normalizeMap(occupant->map) << normalizeRunName(occupant->run)
+               << normalizeRun(occupant->run) << occupant->userId << occupant->segment << occupant->time
+               << occupant->recordDate.toDateTimeString() << occupant->playerName
+               << serializeMetadata(occupant->metadata) << params.callerId << restoredAt.toDateTimeString()
                << std::string("Automatically removed by 'restore-segment' "
                               "(conflict resolution)");
         binder++;
@@ -2513,9 +2519,9 @@ Timerun::RestoreSegmentResult TimerunRepository::restoreSegment(const Timerun::R
         record_date, player_name, metadata
       ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
     )" << removed.seasonId
-                   << normalizeMap(removed.map) << removed.run << normalizeRun(removed.run) << removed.userId
-                   << removed.segment << removed.time << removed.recordDate.toDateTimeString() << removed.playerName
-                   << serializeMetadata(removed.metadata);
+                   << normalizeMap(removed.map) << normalizeRunName(removed.run) << normalizeRun(removed.run)
+                   << removed.userId << removed.segment << removed.time << removed.recordDate.toDateTimeString()
+                   << removed.playerName << serializeMetadata(removed.metadata);
 
     _database->sql << "delete from removed_segments where id=?;" << removed.id;
 
@@ -2882,6 +2888,7 @@ void TimerunRepository::seedBestSegments() {
     const auto &[seasonId, map, run, userId] = key;
     // the raw run is the identity and stays displayed; the sanitized copy is
     // what queries match on (color codes stripped, lowercased)
+    const auto normalizedRun = normalizeRunName(run);
     const auto runSanitized  = normalizeRun(run);
     const auto normalizedMap = normalizeMap(map);
 
@@ -2911,8 +2918,8 @@ void TimerunRepository::seedBestSegments() {
           ?
         );
       )" << seasonId << normalizedMap
-                     << run << runSanitized << userId << segment << best.time << best.recordDate << best.playerName
-                     << best.metadata;
+                     << normalizedRun << runSanitized << userId << segment << best.time << best.recordDate
+                     << best.playerName << best.metadata;
 
       // the initial bests become the initial history rows, so the progression
       // starts from what the live tables started from. seeded rows are
@@ -2945,13 +2952,14 @@ void TimerunRepository::seedBestSegments() {
           ?
         );
       )" << seasonId << normalizedMap
-                     << run << runSanitized << userId << segment << best.time << best.recordDate << best.playerName
-                     << best.metadata;
+                     << normalizedRun << runSanitized << userId << segment << best.time << best.recordDate
+                     << best.playerName << best.metadata;
     }
   }
 
   for (const auto &[key, segments] : global) {
     const auto &[seasonId, map, run] = key;
+    const auto normalizedRun         = normalizeRunName(run);
     const auto runSanitized          = normalizeRun(run);
     const auto normalizedMap         = normalizeMap(map);
 
@@ -2979,7 +2987,7 @@ void TimerunRepository::seedBestSegments() {
           ?
         );
       )" << seasonId << normalizedMap
-                     << run << runSanitized << segment << best.time << best.userId << best.recordDate
+                     << normalizedRun << runSanitized << segment << best.time << best.userId << best.recordDate
                      << best.playerName;
     }
   }
@@ -3289,6 +3297,39 @@ void TimerunRepository::migrate() {
             on removed_records(map, run_sanitized, user_id, record_date);)",
        R"(create index idx_removed_records_user_id
             on removed_records(user_id);)"});
+  // clang-format on
+
+  _database->addMigration(
+    // clang-format off
+      "net_sanitize_runs",
+      {R"(update or replace record
+          set run = netsanitize(run),
+              run_sanitized = lsanitize(netsanitize(run))
+          where run <> netsanitize(run);)",
+       R"(update or replace record_history
+          set run = netsanitize(run),
+              run_sanitized = lsanitize(netsanitize(run))
+          where run <> netsanitize(run);)",
+       R"(update or replace removed_records
+          set run = netsanitize(run),
+              run_sanitized = lsanitize(netsanitize(run))
+          where run <> netsanitize(run);)",
+       R"(update or replace player_best_segments
+          set run = netsanitize(run),
+              run_sanitized = lsanitize(netsanitize(run))
+          where run <> netsanitize(run);)",
+       R"(update or replace player_best_segments_history
+          set run = netsanitize(run),
+              run_sanitized = lsanitize(netsanitize(run))
+          where run <> netsanitize(run);)",
+       R"(update or replace best_segments
+          set run = netsanitize(run),
+              run_sanitized = lsanitize(netsanitize(run))
+          where run <> netsanitize(run);)",
+       R"(update or replace removed_segments
+          set run = netsanitize(run),
+              run_sanitized = lsanitize(netsanitize(run))
+          where run <> netsanitize(run);)"});
   // clang-format on
 
   _database->applyMigrations();

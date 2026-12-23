@@ -67,26 +67,33 @@ void TimerunEntity::resetTimerunIndices() {
 }
 
 int TimerunEntity::getOrSetTimerunIndex(const std::string &runName) {
-  if (runIndices.count(runName) == 0) {
-    runIndices[runName] = level.timerunNamesCount++;
+  const std::string sanitizedRunName = StringUtils::sanitizeNetString(runName);
+
+  if (sanitizedRunName != runName && runIndices.count(sanitizedRunName) == 0) {
+    G_Printf("^3WARNING: Timerun name '%s' contains characters that cannot be sent over the network, "
+             "using '%s' instead\n",
+             runName.c_str(), sanitizedRunName.c_str());
   }
 
-  cleanNames.insert(StringUtils::sanitize(runName, true));
-  names.insert(StringUtils::sanitize(runName, true));
+  if (runIndices.count(sanitizedRunName) == 0) {
+    runIndices[sanitizedRunName] = level.timerunNamesCount++;
+  }
+
+  cleanNames.insert(StringUtils::sanitize(sanitizedRunName, true));
+  names.insert(runName);
 
   if (cleanNames.size() != names.size()) {
-    G_Error("Timeruns should have the same names with different color codes. E.g. "
-            "^1Run and ^2Run are not valid names. Please rename the runs. Possible "
-            "run name to rename: %s\n",
+    G_Error("Timerun names must be unique after color codes are stripped and "
+            "network-unsafe characters are replaced. E.g. ^1Run and ^2Run, or "
+            "test%%run and test.run, are not valid together. Please rename one "
+            "of the runs. Possible run name to rename: %s\n",
             runName.c_str());
     return 0;
   }
 
-  auto idx = runIndices[runName];
-
-  Q_strncpyz(level.timerunNames[idx], runName.c_str(), sizeof(level.timerunNames[idx]));
-
-  return runIndices[runName];
+  auto idx = runIndices[sanitizedRunName];
+  Q_strncpyz(level.timerunNames[idx], sanitizedRunName.c_str(), sizeof(level.timerunNames[idx]));
+  return runIndices[sanitizedRunName];
 }
 
 void TimerunEntity::validateTimerunEntities() {
