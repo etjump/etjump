@@ -3256,7 +3256,7 @@ static void CG_DrawNewCompass(void) {
     centity_t *cent = &cg_entities[i];
 
     if (cg.predictedPlayerState.clientNum == i || !cgs.clientinfo[i].infoValid ||
-        cg.predictedPlayerState.persistant[PERS_TEAM] != cgs.clientinfo[i].team) {
+        cg.predictedPlayerState.persistant[PERS_TEAM] != cgs.clientinfo[i].team || ETJump::hideMeCheck(i)) {
       continue;
     }
 
@@ -3312,7 +3312,8 @@ static void CG_DrawNewCompass(void) {
 
       if ((ent->eFlags & EF_DEAD) && ent->number == ent->clientNum) {
         if (!cgs.clientinfo[ent->clientNum].infoValid ||
-            cg.predictedPlayerState.persistant[PERS_TEAM] != cgs.clientinfo[ent->clientNum].team) {
+            cg.predictedPlayerState.persistant[PERS_TEAM] != cgs.clientinfo[ent->clientNum].team ||
+            ETJump::hideMeCheck(ent->clientNum)) {
           continue;
         }
 

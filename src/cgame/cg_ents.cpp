@@ -656,6 +656,10 @@ static void CG_Item(centity_t *cent) {
     return;
   }
 
+  if (ETJump::hideMeCreatorCheck(es)) {
+    return;
+  }
+
   item = &bg_itemlist[es->modelindex];
 
   memset(&ent, 0, sizeof(ent));
@@ -1013,6 +1017,12 @@ static void CG_Missile(centity_t *cent) {
     s1->weapon = 0;
   }
   weapon = &cg_weapons[s1->weapon];
+
+  if (ETJump::hideMeCreatorCheck(s1)) {
+    // trails are drawn from trailTime, avoid a burst if this gets unhidden
+    cent->trailTime = cg.time;
+    return;
+  }
 
   // calculate the axis
   VectorCopy(s1->angles, cent->lerpAngles);

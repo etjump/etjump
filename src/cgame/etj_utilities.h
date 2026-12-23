@@ -87,8 +87,12 @@ void addLoopingSound(const vec3_t origin, const vec3_t velocity, sfxHandle_t sfx
 void addRealLoopingSound(const vec3_t origin, const vec3_t velocity, sfxHandle_t sfx, int range, int volume,
                          int soundTime);
 
-// true if 'entityNum' is a player with hideme enabled
+// true if 'entityNum' is a player with hideme enabled who is hidden from
+// the current view
 bool hideMeCheck(int32_t entityNum);
+
+// true if 'es' was created by a player hidden by hideMeCheck
+bool hideMeCreatorCheck(const entityState_t *es);
 
 // returns correct trace contents depending on 'etj_extraTrace' value
 int32_t getExtraTraceContents(int32_t value);
