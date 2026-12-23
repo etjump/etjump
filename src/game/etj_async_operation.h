@@ -33,6 +33,10 @@
 // All async operation objects need to be dynamically allocated
 class AsyncOperation {
 public:
+  // how long a connection to the user database waits for a lock held by
+  // another connection, the operations run concurrently on their own threads
+  static constexpr int32_t BUSY_TIMEOUT_MS = 5000;
+
   AsyncOperation() : db_(NULL), stmt_(NULL) {}
 
   virtual ~AsyncOperation() {

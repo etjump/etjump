@@ -25,13 +25,22 @@
 #ifndef DATABASE_HH
 #define DATABASE_HH
 
+#include <cstdint>
+#include <functional>
 #include <map>
+#include <memory>
 #include <sqlite3.h>
+#include <string>
+#include <unordered_set>
 #include <vector>
 
 #include "etj_async_operation.h"
 #include "etj_iauthentication.h"
 #include "etj_local.h"
+
+namespace ETJump {
+class SynchronizationContext;
+}
 
 // Loads the data from SQLite database to memory as
 // some servers don't support threads making it impossible
@@ -85,8 +94,13 @@ public:
   const std::string GetMessage() const;
   bool AddUser(const std::string &guid, const std::string &hwid, const std::string &name);
   bool AddNewHardwareId(int id, const std::string &hwid);
-  bool BanUser(const std::string &name, const std::string &guid, const std::string &hwid, const std::string &ip,
-               const std::string &bannedBy, const std::string &banDate, unsigned expires, const std::string &reason);
+  // the ban is written asynchronously, 'onSuccess' (with the new ban id) or
+  // 'onError' is called on the main thread once the database is done,
+  // returns false if the ban could not be queued at all
+  [[nodiscard]] bool BanUser(const std::string &name, const std::string &guid, const std::string &hwid,
+                             const std::string &ip, const std::string &bannedBy, const std::string &banDate,
+                             unsigned expires, const std::string &reason, std::function<void(uint32_t id)> onSuccess,
+                             std::function<void(const std::string &error)> onError);
   bool IsBanned(const std::string &guid, const std::string &hwid);
   bool IsIpBanned(const std::string &ip);
   bool UserExists(unsigned id);
@@ -113,15 +127,21 @@ public:
   // and level Adds user to database
   bool Save(User user, unsigned updated);
 
-  bool ListBans(gentity_t *ent, int page);
-  bool Unban(gentity_t *ent, int id);
+  // processes the results of finished ban operations, must be called
+  // every server frame
+  void runFrame();
+
+  // 'ListBans' and 'Unban' query the database asynchronously and print
+  // the result to 'clientNum' once done, unless another player took over
+  // the slot in the meantime,
+  // return false if the operation could not be queued at all
+  [[nodiscard]] bool ListBans(int32_t clientNum, int32_t page);
+  [[nodiscard]] bool Unban(int32_t clientNum, int32_t id);
   bool ListUsers(gentity_t *ent, int page);
   bool UserInfo(gentity_t *ent, int id);
   //    bool ExecuteQueuedOperations();
   bool AddUserToSQLite(User user);
-  bool AddBanToSQLite(Ban ban);
   bool AddNewHWIDToDatabase(User user);
-  bool RemoveBanFromSQLite(unsigned id);
   bool UpdateLastSeenToSQLite(User user);
   void FindUser(gentity_t *ent, const std::string &user);
   void ListUserNames(gentity_t *ent, int id);
@@ -132,6 +152,11 @@ public:
 private:
   unsigned GetHighestFreeId() const;
 
+  // stops the ban worker thread once the queued ban operations are written,
+  // safe to call multiple times
+  void stopWorker();
+  void printBans(int32_t clientNum, int32_t page) const;
+
   bool BindInt(sqlite3_stmt *stmt, int index, int val);
   bool BindString(sqlite3_stmt *stmt, int index, const std::string &val);
   Users::iterator GetUser(unsigned id);
@@ -141,6 +166,14 @@ private:
   std::vector<Ban> bans_;
   sqlite3 *db_;
   std::string message_;
+
+  // ban operations run on this worker so their results (e.g. the id of a
+  // new ban) can be applied to 'bans_' on the main thread
+  std::unique_ptr<ETJump::SynchronizationContext> syncContext_;
+  // resolved on the main thread, the worker must not call into the engine
+  std::string dbPath_;
+  // guids with a ban that is still being written to the database
+  std::unordered_set<std::string> pendingBanGuids_;
 
   const Users::iterator IdIterEnd() const;
 
@@ -176,26 +209,6 @@ private:
   private:
     User user_;
     int updated_;
-    void Execute();
-  };
-
-  class AddBanOperation : public AsyncOperation {
-  public:
-    AddBanOperation(Ban ban);
-    ~AddBanOperation();
-
-  private:
-    Ban ban_;
-    void Execute();
-  };
-
-  class RemoveBanOperation : public AsyncOperation {
-  public:
-    RemoveBanOperation(int id);
-    ~RemoveBanOperation();
-
-  private:
-    int id_;
     void Execute();
   };
 
