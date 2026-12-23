@@ -125,6 +125,11 @@ void removeLeadingChars(std::string &str, char charToRemove);
 // std::string version of Q_IsColorString macro from q_shared.h
 bool isColorString(std::string_view str, size_t idx);
 
+// replaces characters that do not survive network transmission unchanged or
+// cannot be safely quoted in a server command with '.': engines replace '%'
+// and bytes >= 0x80 with '.', and '"' would break quoting
+std::string sanitizeNetString(std::string_view str);
+
 // truncates a string, preserving any color codes in the string
 // color codes are excluded from the truncation length, so this can be used
 // to truncate colored strings to display only a certain number of characters
