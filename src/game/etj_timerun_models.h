@@ -27,6 +27,7 @@
 #include <optional>
 #include <string>
 
+#include "etj_string_utilities.h"
 #include "etj_time_utilities.h"
 
 namespace ETJump::Timerun {
@@ -57,7 +58,11 @@ struct Record {
   std::map<std::string, std::string> metadata;
 
   bool isSameRunAs(const Record *otherRecord) const {
-    return this->seasonId == otherRecord->seasonId && this->map == otherRecord->map && this->run == otherRecord->run;
+    // display spellings can differ between stored rows for the same logical
+    // run, so compare the sanitized identity rather than the raw strings
+    return this->seasonId == otherRecord->seasonId &&
+           StringUtils::sanitize(this->map, true) == StringUtils::sanitize(otherRecord->map, true) &&
+           StringUtils::sanitize(this->run, true) == StringUtils::sanitize(otherRecord->run, true);
   }
 };
 

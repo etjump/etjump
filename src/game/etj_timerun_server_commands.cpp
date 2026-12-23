@@ -23,6 +23,7 @@
  */
 
 #include "etj_printer.h"
+#include "etj_string_utilities.h"
 #include "etj_timerun_shared.h"
 #include "etj_timerun_v2.h"
 
@@ -87,7 +88,7 @@ void TimerunV2::stopTimer(const std::string_view runName, int clientNum, int cur
     return;
   }
 
-  if (!player->running || player->activeRunName != runName) {
+  if (!player->running || player->activeRunName != StringUtils::sanitizeNetString(runName)) {
     return;
   }
 
@@ -124,7 +125,7 @@ void TimerunV2::checkpoint(const std::string_view runName, const int clientNum, 
     return;
   }
 
-  if (!player->running || player->activeRunName != runName) {
+  if (!player->running || player->activeRunName != StringUtils::sanitizeNetString(runName)) {
     return;
   }
 

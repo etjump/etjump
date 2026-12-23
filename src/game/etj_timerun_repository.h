@@ -90,9 +90,15 @@ public:
 
 private:
   void tryToMigrateRecords();
+  void migrateRunNameSanitization();
   void seedRecordHistory();
   void seedBestSegments();
   void migrate();
+
+  // Archives a record into 'removed_records' using canonical map/run names.
+  // Must be called inside the caller's transaction.
+  void archiveRecordRow(const Timerun::Record &record, int32_t removedBy, const std::string &removedAt,
+                        const std::string &reason);
 
   void insertRecordRow(const Timerun::Record &record);
   void updateRecordRow(const Timerun::Record &record);
@@ -105,14 +111,13 @@ private:
   std::vector<Timerun::BestSegmentUpdate> applyBestSegments(const Timerun::Record &record, bool appendHistory,
                                                             bool skipRemovedSegments);
 
-  // re-derives the global row for each affected segment from the surviving
-  // personal rows, deleting the global row when none remain. Must be called
-  // inside the caller's transaction. 'map' and 'run' are the stored values
-  // from the record, not resolved user input.
+  // Re-derives the global row for each affected segment from the surviving personal rows,
+  // deleting the global row when none remain. Must be called inside the caller's transaction.
+  // 'map' is canonicalized here and 'run' is the stored 'run_sanitized' key.
   void recomputeGlobalSegments(int32_t seasonId, const std::string &map, const std::string &run,
                                const std::vector<int32_t> &segments);
 
-  // global segments that need re-deriving, grouped by season, map and run
+  // global segments that need re-deriving, grouped by season, canonical map and 'run_sanitized' key
   using AffectedSegments = std::map<std::tuple<int32_t, std::string, std::string>, std::set<int32_t>>;
 
   // voids the personal splits held by one exact run, identified by its

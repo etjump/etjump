@@ -24,6 +24,7 @@
 
 #include "etj_timerun_repository.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <iterator>
 #include <set>
@@ -37,6 +38,21 @@
 
 namespace ETJump {
 namespace {
+// canonical forms used for all database writes and lookups:
+// maps are always stored lowercase/sanitized, runs are stored net-safe in 'run' for display,
+// and matched through 'run_sanitized' (color codes stripped, lowercased) which is their identity
+std::string canonicalRunDisplay(const std::string &run) {
+  return StringUtils::sanitizeNetString(run);
+}
+
+std::string canonicalRunKey(const std::string &run) {
+  return StringUtils::sanitize(canonicalRunDisplay(run), true);
+}
+
+std::string canonicalMap(const std::string &map) {
+  return StringUtils::sanitize(map, true);
+}
+
 std::vector<int32_t> parseCheckpoints(const std::string &checkpointsString) {
   return Container::map(Container::filter(StringUtils::split(checkpointsString, ","),
                                           [](const std::string &input) {
@@ -55,9 +71,6 @@ std::string buildSeasonNotFoundError(const std::string_view season) {
   return StringUtils::format("No season found matching ^3'%s'^7. Use ^3'seasons' ^7command to list available seasons.",
                              season);
 }
-
-// Segment durations for a completed run: see
-// TimerunSegments::computeSegmentTimes.
 
 Timerun::Record getRecordFromStandardQueryResult(int seasonId, std::string map, std::string runName, int userId,
                                                  int time, std::string checkpointsString, std::string recordDate,
@@ -133,7 +146,7 @@ std::vector<Timerun::Record> TimerunRepository::getRecordsForPlayer(const std::v
             user_id=?;
         )",
                                                       _defaultRecordFieldsStr, parameters)
-                               << map << userId;
+                               << canonicalMap(map) << userId;
 
   auto records = getRecordsFromQuery(binder);
 
@@ -200,11 +213,11 @@ std::vector<Timerun::Record> TimerunRepository::getRecordsForPlayer(const std::v
     from record
     where season_id in (%s) and
       map=? and
-      run=? and
+      run_sanitized=? and
       user_id=?;
     )",
                                         StringUtils::join(activeSeasons, ", "))
-                 << map << run << userId >>
+                 << canonicalMap(map) << canonicalRunKey(run) << userId >>
     [&records](int seasonId, std::string map, std::string runName, int userId, int time, std::string checkpointsString,
                std::string recordDate, std::string playerName, std::string metadataString) {
       auto record = getRecordFromStandardQueryResult(seasonId, std::move(map), std::move(runName), userId, time,
@@ -253,7 +266,7 @@ std::map<std::string, std::vector<int32_t>> TimerunRepository::getBestSegments(i
     from best_segments
     where season_id = ? and map = ?
     order by run, segment;
-  )" << seasonId << map;
+  )" << seasonId << canonicalMap(map);
 
   return bestSegmentsFromRows(binder);
 }
@@ -265,7 +278,8 @@ TimerunRepository::getPlayerBestSegments(int32_t seasonId, const std::string &ma
     from player_best_segments
     where season_id = ? and map = ? and user_id = ?
     order by run, segment;
-  )" << seasonId << map << userId;
+  )" << seasonId << canonicalMap(map)
+                               << userId;
 
   return bestSegmentsFromRows(binder);
 }
@@ -276,6 +290,7 @@ void TimerunRepository::insertRecordRow(const Timerun::Record &record) {
       season_id,
       map,
       run,
+      run_sanitized,
       user_id,
       time,
       checkpoints,
@@ -291,12 +306,13 @@ void TimerunRepository::insertRecordRow(const Timerun::Record &record) {
       ?,
       ?,
       ?,
+      ?,
       ?
     );
   )" << record.seasonId
-                 << record.map << record.run << record.userId << record.time
-                 << StringUtils::join(record.checkpoints, ",") << record.recordDate.toDateTimeString()
-                 << record.playerName << serializeMetadata(record.metadata);
+                 << canonicalMap(record.map) << canonicalRunDisplay(record.run) << canonicalRunKey(record.run)
+                 << record.userId << record.time << StringUtils::join(record.checkpoints, ",")
+                 << record.recordDate.toDateTimeString() << record.playerName << serializeMetadata(record.metadata);
 }
 
 // the rank a record holds among the current records of the same run, stored
@@ -307,7 +323,7 @@ static constexpr const char *RECORD_RANK_SQL = "      (select count(*) + 1\n"
                                                "        from record r2\n"
                                                "        where r2.season_id = r.season_id\n"
                                                "          and r2.map = r.map\n"
-                                               "          and r2.run = r.run\n"
+                                               "          and r2.run_sanitized = r.run_sanitized\n"
                                                "          and r2.time < r.time)";
 
 void TimerunRepository::insertRecordHistory(const Timerun::Record &record) {
@@ -316,6 +332,7 @@ void TimerunRepository::insertRecordHistory(const Timerun::Record &record) {
       season_id,
       map,
       run,
+      run_sanitized,
       user_id,
       time,
       rank,
@@ -328,6 +345,7 @@ void TimerunRepository::insertRecordHistory(const Timerun::Record &record) {
       r.season_id,
       r.map,
       r.run,
+      r.run_sanitized,
       r.user_id,
       r.time,
 %s,
@@ -339,11 +357,11 @@ void TimerunRepository::insertRecordHistory(const Timerun::Record &record) {
     where
       r.season_id = ? and
       r.map = ? and
-      r.run = ? and
+      r.run_sanitized = ? and
       r.user_id = ?;
   )",
                                         RECORD_RANK_SQL)
-                 << record.seasonId << record.map << record.run << record.userId;
+                 << record.seasonId << canonicalMap(record.map) << canonicalRunKey(record.run) << record.userId;
 }
 
 void TimerunRepository::updateRecordRow(const Timerun::Record &record) {
@@ -355,16 +373,19 @@ void TimerunRepository::updateRecordRow(const Timerun::Record &record) {
       checkpoints=?,
       record_date=?,
       player_name=?,
-      metadata=?
+      metadata=?,
+      run=?,
+      run_sanitized=?
     where
       season_id=? and
       map=? and
-      run=? and
+      run_sanitized=? and
       user_id=?;
   )" << record.time
                  << StringUtils::join(record.checkpoints, ",") << record.recordDate.toDateTimeString()
-                 << record.playerName << serializeMetadata(record.metadata) << record.seasonId << record.map
-                 << record.run << record.userId;
+                 << record.playerName << serializeMetadata(record.metadata) << canonicalRunDisplay(record.run)
+                 << canonicalRunKey(record.run) << record.seasonId << canonicalMap(record.map)
+                 << canonicalRunKey(record.run) << record.userId;
 }
 
 std::map<int32_t, std::vector<Timerun::BestSegmentUpdate>>
@@ -410,7 +431,10 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
     return updates;
   }
 
-  const auto recordDate = record.recordDate.toDateTimeString();
+  const auto recordDate   = record.recordDate.toDateTimeString();
+  const auto map          = canonicalMap(record.map);
+  const auto run          = canonicalRunDisplay(record.run);
+  const auto runSanitized = canonicalRunKey(record.run);
 
   // splits removed standalone are excluded when re-deriving a run on restore,
   // so a restore cannot resurrect a split that was independently removed
@@ -424,11 +448,11 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
       where
         season_id=? and
         map=? and
-        run=? and
+        run_sanitized=? and
         user_id=? and
         record_date=?;
     )" << record.seasonId
-                   << record.map << record.run << record.userId << recordDate >>
+                   << map << runSanitized << record.userId << recordDate >>
       [&excludedSegments](const int32_t segment) {
         excludedSegments.insert(segment);
       };
@@ -448,10 +472,10 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
       from player_best_segments where
         season_id=? and
         map=? and
-        run=? and
+        run_sanitized=? and
         user_id=?;
-    )" << record.seasonId << record.map
-                                    << record.run << record.userId;
+    )" << record.seasonId << map << runSanitized
+                                    << record.userId;
     personalPriors = segmentTimesFromRows(binder);
   }
 
@@ -463,9 +487,8 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
       where
         season_id=? and
         map=? and
-        run=?;
-    )" << record.seasonId << record.map
-                                  << record.run;
+        run_sanitized=?;
+    )" << record.seasonId << map << runSanitized;
     globalPriors = segmentTimesFromRows(binder);
   }
 
@@ -511,8 +534,9 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
         ?,
         ?
       )
-      on conflict (season_id, map, run, user_id, segment) do update
+      on conflict (season_id, map, run_sanitized, user_id, segment) do update
       set
+        run = excluded.run,
         time = excluded.time,
         record_date = excluded.record_date,
         player_name = excluded.player_name,
@@ -521,8 +545,8 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
         excluded.time < time or
         (excluded.time = time and excluded.record_date < record_date);
     )" << record.seasonId
-                   << record.map << record.run << StringUtils::sanitize(record.run, true) << record.userId << segment
-                   << segments[i] << recordDate << record.playerName << serializeMetadata(record.metadata);
+                   << map << run << runSanitized << record.userId << segment << segments[i] << recordDate
+                   << record.playerName << serializeMetadata(record.metadata);
 
     const bool personal = _database->sql.rows_modified() > 0;
 
@@ -552,16 +576,16 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
           ?,
           (select count(*) + 1
              from player_best_segments
-            where season_id = ? and map = ? and run = ? and segment = ?
+            where season_id = ? and map = ? and run_sanitized = ? and segment = ?
               and time < ?),
           ?,
           ?,
           ?
         );
       )" << record.seasonId
-                     << record.map << record.run << StringUtils::sanitize(record.run, true) << record.userId << segment
-                     << segments[i] << record.seasonId << record.map << record.run << segment << segments[i]
-                     << recordDate << record.playerName << serializeMetadata(record.metadata);
+                     << map << run << runSanitized << record.userId << segment << segments[i] << record.seasonId << map
+                     << runSanitized << segment << segments[i] << recordDate << record.playerName
+                     << serializeMetadata(record.metadata);
     }
 
     _database->sql << R"(
@@ -586,8 +610,9 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
         ?,
         ?
       )
-      on conflict (season_id, map, run, segment) do update
+      on conflict (season_id, map, run_sanitized, segment) do update
       set
+        run = excluded.run,
         time = excluded.time,
         user_id = excluded.user_id,
         record_date = excluded.record_date,
@@ -598,8 +623,8 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
          (excluded.record_date < record_date or
           (excluded.record_date = record_date and excluded.user_id < user_id)));
     )" << record.seasonId
-                   << record.map << record.run << StringUtils::sanitize(record.run, true) << segment << segments[i]
-                   << record.userId << recordDate << record.playerName;
+                   << map << run << runSanitized << segment << segments[i] << record.userId << recordDate
+                   << record.playerName;
 
     const bool global = _database->sql.rows_modified() > 0;
 
@@ -625,6 +650,8 @@ std::vector<Timerun::BestSegmentUpdate> TimerunRepository::applyBestSegments(con
 
 void TimerunRepository::recomputeGlobalSegments(int32_t seasonId, const std::string &map, const std::string &run,
                                                 const std::vector<int32_t> &segments) {
+  const auto canonicalMapName = canonicalMap(map);
+
   for (const int32_t segment : segments) {
     // delete first, so a segment with no surviving personal row loses its
     // global entry entirely instead of keeping the removed time
@@ -633,9 +660,9 @@ void TimerunRepository::recomputeGlobalSegments(int32_t seasonId, const std::str
       where
         season_id=? and
         map=? and
-        run=? and
+        run_sanitized=? and
         segment=?;
-    )" << seasonId << map
+    )" << seasonId << canonicalMapName
                    << run << segment;
 
     // re-materialise the global from the fastest surviving personal row,
@@ -666,18 +693,20 @@ void TimerunRepository::recomputeGlobalSegments(int32_t seasonId, const std::str
       where
         season_id=? and
         map=? and
-        run=? and
+        run_sanitized=? and
         segment=?
       order by time asc, record_date asc, user_id asc
       limit 1;
-    )" << seasonId << map
+    )" << seasonId << canonicalMapName
                    << run << segment;
   }
 }
 
 void TimerunRepository::voidBestSegments(AffectedSegments &affected, int32_t seasonId, const std::string &map,
                                          const std::string &run, int32_t userId, const TimeUtils::Time &recordDate) {
-  const auto date = recordDate.toDateTimeString();
+  const auto date             = recordDate.toDateTimeString();
+  const auto canonicalMapName = canonicalMap(map);
+  const auto runKey           = canonicalRunKey(run);
 
   std::vector<int32_t> segments;
 
@@ -686,11 +715,11 @@ void TimerunRepository::voidBestSegments(AffectedSegments &affected, int32_t sea
     where
       season_id=? and
       map=? and
-      run=? and
+      run_sanitized=? and
       user_id=? and
       record_date=?;
-  )" << seasonId << map
-                 << run << userId << date >>
+  )" << seasonId << canonicalMapName
+                 << runKey << userId << date >>
     [&segments](int32_t segment) {
       segments.push_back(segment);
     };
@@ -704,13 +733,13 @@ void TimerunRepository::voidBestSegments(AffectedSegments &affected, int32_t sea
     where
       season_id=? and
       map=? and
-      run=? and
+      run_sanitized=? and
       user_id=? and
       record_date=?;
-  )" << seasonId << map
-                 << run << userId << date;
+  )" << seasonId << canonicalMapName
+                 << runKey << userId << date;
 
-  auto &affectedSegments = affected[std::make_tuple(seasonId, map, run)];
+  auto &affectedSegments = affected[std::make_tuple(seasonId, canonicalMapName, runKey)];
 
   for (const int32_t segment : segments) {
     affectedSegments.insert(segment);
@@ -741,11 +770,11 @@ std::vector<Timerun::Record> TimerunRepository::getTopRecords(const std::vector<
                      record_date,
                      player_name,
                      metadata,
-                     rank() over (partition by season_id, map, run order by time asc) as rank
+                     rank() over (partition by season_id, map, run_sanitized order by time asc) as rank
               FROM record
               where season_id in (%s)
                 and map = ?
-                and run = ?) as ranked_records
+                and run_sanitized = ?) as ranked_records
         where rank = 1;
       )",
     seasonIdsPlaceholder);
@@ -756,7 +785,7 @@ std::vector<Timerun::Record> TimerunRepository::getTopRecords(const std::vector<
     binder << seasonId;
   }
 
-  binder << map << run;
+  binder << canonicalMap(map) << canonicalRunKey(run);
 
   std::vector<Timerun::Record> records;
   binder >> [&records](int seasonId, std::string map, std::string runName, int userId, int time,
@@ -853,10 +882,10 @@ void TimerunRepository::editSeason(const Timerun::EditSeasonParams &params) {
 }
 
 std::vector<std::string> TimerunRepository::getMapsForName(const std::string &map, bool exact, bool fromHistory) {
-  const std::string table = fromHistory ? "record_history" : "record";
-
-  std::string mapFilter       = exact ? "map=?" : "map like ?";
-  std::string mapSearchString = exact ? map : "%" + map + "%";
+  const std::string table           = fromHistory ? "record_history" : "record";
+  const std::string normalizedMap   = canonicalMap(map);
+  const std::string mapFilter       = exact ? "map=?" : "map like ?";
+  const std::string mapSearchString = exact ? normalizedMap : "%" + normalizedMap + "%";
 
   std::vector<std::string> maps;
   _database->sql << StringUtils::format(R"(
@@ -864,7 +893,6 @@ std::vector<std::string> TimerunRepository::getMapsForName(const std::string &ma
       distinct map
     from %s
     where %s
-    collate nocase
   )",
                                         table, mapFilter)
                  << mapSearchString >>
@@ -876,10 +904,10 @@ std::vector<std::string> TimerunRepository::getMapsForName(const std::string &ma
 
 std::vector<std::string> TimerunRepository::getRunsForName(const std::string &map, const std::string &run, bool exact,
                                                            bool sanitizeResults, bool fromHistory) {
-  const std::string table = fromHistory ? "record_history" : "record";
-
-  std::string runFilter       = exact ? "lsanitize(run)=?" : "lsanitize(run) like ?";
-  std::string runSearchString = exact ? run : "%" + run + "%";
+  const std::string table           = fromHistory ? "record_history" : "record";
+  const std::string sanitizedRun    = canonicalRunKey(run);
+  const std::string runFilter       = exact ? "run_sanitized=?" : "run_sanitized like ?";
+  const std::string runSearchString = exact ? sanitizedRun : "%" + sanitizedRun + "%";
 
   std::vector<std::string> runs;
   _database->sql << StringUtils::format(R"(
@@ -888,10 +916,9 @@ std::vector<std::string> TimerunRepository::getRunsForName(const std::string &ma
     from %s
     where %s
       and map = ?
-    collate nocase
   )",
                                         table, runFilter)
-                 << runSearchString << map >>
+                 << runSearchString << canonicalMap(map) >>
     [&runs, sanitizeResults](const std::string &run) {
       runs.push_back(sanitizeResults ? StringUtils::sanitize(run, true) : run);
     };
@@ -901,18 +928,25 @@ std::vector<std::string> TimerunRepository::getRunsForName(const std::string &ma
 std::string TimerunRepository::resolveMapName(const std::string &map, bool exact, bool fromHistory) {
   const auto maps = getMapsForName(map, exact, fromHistory);
 
-  if (maps.size() > 1 && !Container::isIn(maps, map)) {
+  if (maps.size() > 1 && !Container::isIn(maps, canonicalMap(map))) {
     throw std::runtime_error(buildMatchSuggestionsError("map", map, maps));
   }
 
-  return maps.empty() ? map : maps[0];
+  return maps.empty() ? canonicalMap(map) : maps[0];
 }
 
 std::string TimerunRepository::resolveRunName(const std::string &map, const std::string &run, bool exact,
                                               bool fromHistory) {
   const auto runs = getRunsForName(map, run, exact, true, fromHistory);
 
-  return runs.size() == 1 ? runs[0] : "%" + run + "%";
+  // One logical run can have several stored display spellings,
+  // so an exact lookup can return multiple rows that all share 'run_sanitized'.
+  // Treat that as an exact match instead of degrading it into a partial search.
+  if ((exact && !runs.empty()) || runs.size() == 1) {
+    return runs[0];
+  }
+
+  return "%" + canonicalRunKey(run) + "%";
 }
 
 // resolves a run name for the segment listings, where a required run must
@@ -921,9 +955,10 @@ std::string TimerunRepository::resolveRunName(const std::string &map, const std:
 // best segment without holding a record or appearing in record history
 std::string TimerunRepository::resolveSegmentRunName(const std::string &map, const std::string &run,
                                                      const bool allowPartial) {
-  const std::string sanitizedRun = StringUtils::sanitize(run, true);
+  const std::string sanitizedRun  = canonicalRunKey(run);
+  const std::string normalizedMap = canonicalMap(map);
 
-  const auto findRuns = [this, &map, &sanitizedRun](bool exact) {
+  const auto findRuns = [this, &normalizedMap, &sanitizedRun](bool exact) {
     const std::string runFilter = exact ? "run_sanitized=?" : "run_sanitized like ?";
     const std::string runSearch = exact ? sanitizedRun : "%" + sanitizedRun + "%";
 
@@ -949,7 +984,7 @@ std::string TimerunRepository::resolveSegmentRunName(const std::string &map, con
         %s;
     )",
                                           runFilter, runFilter, runFilter)
-                   << map << runSearch << map << runSearch << map << runSearch >>
+                   << normalizedMap << runSearch << normalizedMap << runSearch << normalizedMap << runSearch >>
       [&runs](const std::string &runName) {
         runs.push_back(runName);
       };
@@ -1067,7 +1102,7 @@ std::vector<Timerun::Record> TimerunRepository::getRecords(const Timerun::PrintR
   std::string runBinder;
 
   if (runSpecified) {
-    runPlaceholder = "and lsanitize(run) like ?";
+    runPlaceholder = "and run_sanitized like ?";
     runBinder      = resolveRunName(resolvedMap, run, true);
   }
 
@@ -1089,7 +1124,6 @@ std::vector<Timerun::Record> TimerunRepository::getRecords(const Timerun::PrintR
       (%s) and
       map=?
       %s
-    collate nocase
     order by season_id, map, run, time asc, record_date asc, user_id asc
   )",
                                                 seasonPlaceholders, runPlaceholder);
@@ -1100,7 +1134,7 @@ std::vector<Timerun::Record> TimerunRepository::getRecords(const Timerun::PrintR
     binder << s.id;
   }
 
-  binder << StringUtils::toLowerCase(resolvedMap);
+  binder << canonicalMap(resolvedMap);
 
   if (runSpecified) {
     binder << runBinder;
@@ -1136,14 +1170,14 @@ std::optional<Timerun::Record> TimerunRepository::getRecord(const std::string &m
           record_date,
           player_name,
           metadata,
-          row_number() over (partition by season_id, map, run
+          row_number() over (partition by season_id, map, run_sanitized
                              order by time asc, record_date asc, user_id asc) as rank
         FROM record
-        where season_id=1 and map=? and lsanitize(run)=?
+        where season_id=1 and map=? and run_sanitized=?
       ) as ranked_records
       where rank = ?;
-  )" << map << run
-                 << rank >>
+  )" << canonicalMap(map)
+                 << canonicalRunKey(run) << rank >>
     [&record](int seasonId, std::string map, std::string runName, int userId, int time, std::string checkpointsString,
               std::string recordDate, std::string playerName, std::string metadataString, int rank) {
       record = getRecordFromStandardQueryResult(seasonId, std::move(map), std::move(runName), userId, time,
@@ -1161,7 +1195,7 @@ std::vector<Timerun::Record> TimerunRepository::getRecordFromSeason(const int32_
 
   const std::string resolvedMap = resolveMapName(map, exactMap);
 
-  const std::string runPlaceHolder = "lsanitize(run) like ?";
+  const std::string runPlaceHolder = "run_sanitized like ?";
   const std::string runBinder      = resolveRunName(resolvedMap, run, false);
 
   const std::string query = StringUtils::format(R"(
@@ -1177,7 +1211,7 @@ std::vector<Timerun::Record> TimerunRepository::getRecordFromSeason(const int32_
         record_date,
         player_name,
         metadata,
-        row_number() over (partition by season_id, map, run
+        row_number() over (partition by season_id, map, run_sanitized
                            order by time asc, record_date asc, user_id asc) as record_rank
       FROM record
       where
@@ -1188,7 +1222,7 @@ std::vector<Timerun::Record> TimerunRepository::getRecordFromSeason(const int32_
                                                 runPlaceHolder);
 
   auto binder = _database->sql << query;
-  binder << seasonId << resolvedMap << runBinder << rank;
+  binder << seasonId << canonicalMap(resolvedMap) << runBinder << rank;
 
   binder >> [&records](int32_t seasonId, const std::string &map, const std::string &runName, int32_t userId,
                        int32_t time, const std::string &checkpointsString, const std::string &recordDate,
@@ -1212,7 +1246,7 @@ TimerunRepository::getHistoricalRecords(const Timerun::RecordHistoryParams &para
 
   // match runs the same way '/records' does: prefer a single exact match,
   // otherwise fall back to partial matches
-  const std::string runPlaceholder = "lsanitize(run) like ?";
+  const std::string runPlaceholder = "run_sanitized like ?";
   const std::string runBinder      = resolveRunName(resolvedMap, params.run, true, true);
 
   const std::string seasonPlaceholders = createSeasonPredicate(seasons);
@@ -1232,13 +1266,13 @@ TimerunRepository::getHistoricalRecords(const Timerun::RecordHistoryParams &para
       exists(select 1 from removed_records rr
               where rr.season_id = rh.season_id
                 and rr.map = rh.map
-                and rr.run = rh.run
+                and rr.run_sanitized = rh.run_sanitized
                 and rr.user_id = rh.user_id
                 and rr.record_date = rh.record_date) as removed
     from record_history rh
     where
       (%s) and
-      map=? collate nocase and
+      map=? and
       %s and
       user_id=?
     order by season_id, map, run, record_date desc, id desc;
@@ -1251,7 +1285,7 @@ TimerunRepository::getHistoricalRecords(const Timerun::RecordHistoryParams &para
     binder << s.id;
   }
 
-  binder << StringUtils::toLowerCase(resolvedMap);
+  binder << canonicalMap(resolvedMap);
   binder << runBinder;
   binder << params.userId;
 
@@ -1317,7 +1351,7 @@ TimerunRepository::getBestSegmentDetails(const Timerun::BestSegmentsParams &para
          from player_best_segments pbs2
         where pbs2.season_id = pbs.season_id
           and pbs2.map = pbs.map
-          and pbs2.run = pbs.run
+          and pbs2.run_sanitized = pbs.run_sanitized
           and pbs2.segment = pbs.segment
           and pbs2.time < pbs.time) as rank
     from player_best_segments pbs
@@ -1335,7 +1369,7 @@ TimerunRepository::getBestSegmentDetails(const Timerun::BestSegmentsParams &para
     binder << season.id;
   }
 
-  binder << StringUtils::toLowerCase(resolvedMap) << StringUtils::sanitize(resolvedRun, true);
+  binder << canonicalMap(resolvedMap) << canonicalRunKey(resolvedRun);
 
   if (!params.global) {
     binder << params.userId;
@@ -1389,7 +1423,7 @@ TimerunRepository::getBestSegmentHistory(const Timerun::BestSegmentHistoryParams
                 where
                   rr.season_id = h.season_id and
                   rr.map = h.map and
-                  rr.run = h.run and
+                  rr.run_sanitized = h.run_sanitized and
                   rr.user_id = h.user_id and
                   rr.record_date = h.record_date)
         or
@@ -1397,7 +1431,7 @@ TimerunRepository::getBestSegmentHistory(const Timerun::BestSegmentHistoryParams
                 where
                   rs.season_id = h.season_id and
                   rs.map = h.map and
-                  rs.run = h.run and
+                  rs.run_sanitized = h.run_sanitized and
                   rs.user_id = h.user_id and
                   rs.segment = h.segment and
                   rs.record_date = h.record_date)
@@ -1417,8 +1451,7 @@ TimerunRepository::getBestSegmentHistory(const Timerun::BestSegmentHistoryParams
     binder << season.id;
   }
 
-  binder << StringUtils::toLowerCase(resolvedMap) << StringUtils::sanitize(resolvedRun, true) << params.userId
-         << params.segment;
+  binder << canonicalMap(resolvedMap) << canonicalRunKey(resolvedRun) << params.userId << params.segment;
 
   std::vector<Timerun::BestSegmentHistoryEntry> entries;
 
@@ -1440,8 +1473,8 @@ std::optional<Timerun::BestSegmentDetails> TimerunRepository::getBestSegmentRow(
     from player_best_segments
     where season_id=? and map=? and run_sanitized=?
       and user_id=? and segment=?;
-  )" << seasonId << StringUtils::toLowerCase(map)
-                               << StringUtils::sanitize(run, true) << userId << segment;
+  )" << seasonId << canonicalMap(map)
+                               << canonicalRunKey(run) << userId << segment;
 
   std::optional<Timerun::BestSegmentDetails> result;
 
@@ -1525,7 +1558,7 @@ std::vector<Timerun::Record> TimerunRepository::removeRecord(const Timerun::Remo
     targetSeasonId = resolveSeasonForRemoval(params.season);
   }
 
-  const std::string resolvedMap = StringUtils::sanitize(params.map, true);
+  const std::string resolvedMap = canonicalMap(params.map);
 
   // if we don't get an exact match, we always fail, but give suggestions
   // for partial matches to the user regardless
@@ -1545,7 +1578,7 @@ std::vector<Timerun::Record> TimerunRepository::removeRecord(const Timerun::Remo
     throw std::runtime_error(buildMatchSuggestionsError("map", params.map, maps));
   }
 
-  const std::string resolvedRun = StringUtils::sanitize(params.run, true);
+  const std::string resolvedRun = canonicalRunKey(params.run);
 
   if (getRunsForName(resolvedMap, resolvedRun, true, true).empty()) {
     throw std::runtime_error(StringUtils::format("No run found matching ^3'%s'^7 on map ^3'%s'^7. "
@@ -1554,8 +1587,7 @@ std::vector<Timerun::Record> TimerunRepository::removeRecord(const Timerun::Remo
   }
 
   // fetch the record(s) for the targeted season
-  const std::string basePredicate = "map=? collate nocase and lsanitize(run)=? collate nocase and "
-                                    "user_id=?";
+  const std::string basePredicate = "map=? and run_sanitized=? and user_id=?";
 
   std::vector<Timerun::Record> targetRecords;
   {
@@ -1607,6 +1639,7 @@ std::vector<Timerun::Record> TimerunRepository::removeRecord(const Timerun::Remo
       season_id,
       map,
       run,
+      run_sanitized,
       user_id,
       time,
       checkpoints,
@@ -1621,6 +1654,7 @@ std::vector<Timerun::Record> TimerunRepository::removeRecord(const Timerun::Remo
       season_id,
       map,
       run,
+      run_sanitized,
       user_id,
       time,
       checkpoints,
@@ -1727,7 +1761,7 @@ Timerun::RestoreRecordResult TimerunRepository::restoreRecord(const Timerun::Res
   // the targeted record is a single season copy of a completion; find every
   // other season copy of the same completion so the restoration cascades
   const auto &base              = removedRecords[0].record;
-  const std::string resolvedRun = StringUtils::sanitize(base.run, true);
+  const std::string resolvedRun = canonicalRunKey(base.run);
 
   {
     auto binder    = _database->sql << R"(
@@ -1746,11 +1780,11 @@ Timerun::RestoreRecordResult TimerunRepository::restoreRecord(const Timerun::Res
           removed_at,
           reason
         from removed_records
-        where map=? collate nocase and lsanitize(run)=? collate nocase
+        where map=? and run_sanitized=?
           and user_id=? and record_date=?
         order by season_id;
-      )" << base.map << resolvedRun
-                                    << base.userId << base.recordDate.toDateTimeString();
+      )" << canonicalMap(base.map)
+                                    << resolvedRun << base.userId << base.recordDate.toDateTimeString();
     removedRecords = getRemovedRecordsFromQuery(binder);
   }
 
@@ -1781,15 +1815,15 @@ Timerun::RestoreRecordResult TimerunRepository::restoreRecord(const Timerun::Res
 
   // find the record currently occupying a given slot, if any
   const auto findOccupant = [this](const Timerun::Record &record) {
-    const std::string run = StringUtils::sanitize(record.run, true);
+    const std::string run = canonicalRunKey(record.run);
 
     std::vector<Timerun::Record> existing;
     {
       auto binder = _database->sql << StringUtils::format("select %s from record where season_id=? and "
-                                                          "map=? collate nocase and lsanitize(run)=? "
-                                                          "collate nocase and user_id=?;",
+                                                          "map=? and run_sanitized=? "
+                                                          "and user_id=?;",
                                                           _defaultRecordFieldsStr)
-                                   << record.seasonId << record.map << run << record.userId;
+                                   << record.seasonId << canonicalMap(record.map) << run << record.userId;
       existing    = getRecordsFromQuery(binder);
     }
 
@@ -1825,7 +1859,7 @@ Timerun::RestoreRecordResult TimerunRepository::restoreRecord(const Timerun::Res
 
   for (auto &removedRecord : restorable) {
     const auto &record    = removedRecord.record;
-    const std::string run = StringUtils::sanitize(record.run, true);
+    const std::string run = canonicalRunKey(record.run);
     auto occupant         = findOccupant(record);
 
     if (occupant.has_value()) {
@@ -1840,6 +1874,7 @@ Timerun::RestoreRecordResult TimerunRepository::restoreRecord(const Timerun::Res
           season_id,
           map,
           run,
+          run_sanitized,
           user_id,
           time,
           checkpoints,
@@ -1854,6 +1889,7 @@ Timerun::RestoreRecordResult TimerunRepository::restoreRecord(const Timerun::Res
           season_id,
           map,
           run,
+          run_sanitized,
           user_id,
           time,
           checkpoints,
@@ -1864,20 +1900,20 @@ Timerun::RestoreRecordResult TimerunRepository::restoreRecord(const Timerun::Res
           ?,
           ?
         from record
-        where season_id=? and map=? collate nocase and lsanitize(run)=?
-          collate nocase and user_id=?;
+        where season_id=? and map=? and run_sanitized=?
+          and user_id=?;
       )" << params.callerId
                      << restoredAt.toDateTimeString()
                      << "Automatically removed by 'restore-record' (conflict resolution)" << record.seasonId
-                     << record.map << run << record.userId;
+                     << canonicalMap(record.map) << run << record.userId;
 
       // free up the slot for the restored record
       _database->sql << R"(
         delete from record
-        where season_id=? and map=? collate nocase and lsanitize(run)=?
-          collate nocase and user_id=?;
+        where season_id=? and map=? and run_sanitized=?
+          and user_id=?;
       )" << record.seasonId
-                     << record.map << run << record.userId;
+                     << canonicalMap(record.map) << run << record.userId;
 
       result.swapped.emplace_back(std::move(*occupant));
     }
@@ -1888,6 +1924,7 @@ Timerun::RestoreRecordResult TimerunRepository::restoreRecord(const Timerun::Res
         season_id,
         map,
         run,
+        run_sanitized,
         user_id,
         time,
         checkpoints,
@@ -1903,12 +1940,13 @@ Timerun::RestoreRecordResult TimerunRepository::restoreRecord(const Timerun::Res
         ?,
         ?,
         ?,
+        ?,
         ?
       );
     )" << record.seasonId
-                   << record.map << record.run << record.userId << record.time
-                   << StringUtils::join(record.checkpoints, ",") << record.recordDate.toDateTimeString()
-                   << record.playerName << serializeMetadata(record.metadata);
+                   << canonicalMap(record.map) << canonicalRunDisplay(record.run) << canonicalRunKey(record.run)
+                   << record.userId << record.time << StringUtils::join(record.checkpoints, ",")
+                   << record.recordDate.toDateTimeString() << record.playerName << serializeMetadata(record.metadata);
 
     // remove the archived copy
     _database->sql << "delete from removed_records where id=?;" << removedRecord.id;
@@ -1946,11 +1984,11 @@ Timerun::RemovedRecordsPage TimerunRepository::getRemovedRecords(const Timerun::
   }
 
   if (!params.map.empty()) {
-    whereClauses.emplace_back("map like ? collate nocase");
+    whereClauses.emplace_back("map like ?");
   }
 
   if (!params.run.empty()) {
-    whereClauses.emplace_back("lsanitize(run) like ? collate nocase");
+    whereClauses.emplace_back("run_sanitized like ?");
   }
 
   if (params.userId.has_value()) {
@@ -1971,11 +2009,11 @@ Timerun::RemovedRecordsPage TimerunRepository::getRemovedRecords(const Timerun::
     }
 
     if (!params.map.empty()) {
-      binder << "%" + params.map + "%";
+      binder << "%" + canonicalMap(params.map) + "%";
     }
 
     if (!params.run.empty()) {
-      binder << "%" + params.run + "%";
+      binder << "%" + canonicalRunKey(params.run) + "%";
     }
 
     if (params.userId.has_value()) {
@@ -2022,8 +2060,8 @@ Timerun::RemovedRecordsPage TimerunRepository::getRemovedRecords(const Timerun::
     std::map<std::tuple<std::string, std::string, int32_t, std::string>, size_t> groupIndex;
 
     for (auto &record : records) {
-      const auto key = std::make_tuple(record.record.map, record.record.run, record.record.userId,
-                                       record.record.recordDate.toDateTimeString());
+      const auto key = std::make_tuple(canonicalMap(record.record.map), canonicalRunKey(record.record.run),
+                                       record.record.userId, record.record.recordDate.toDateTimeString());
 
       const auto [it, inserted] = groupIndex.emplace(key, entries.size());
 
@@ -2073,7 +2111,7 @@ std::vector<Timerun::RemovedSegment> TimerunRepository::removeSegment(const Time
                                                                       const TimeUtils::Time &removedAt) {
   // removal commands require exact matches,
   // partial matches only provide suggestions in the error message
-  const std::string resolvedMap = StringUtils::sanitize(params.map, true);
+  const std::string resolvedMap = canonicalMap(params.map);
 
   if (getMapsForName(resolvedMap, true).empty()) {
     const auto maps = getMapsForName(resolvedMap, false);
@@ -2121,7 +2159,7 @@ std::vector<Timerun::RemovedSegment> TimerunRepository::removeSegment(const Time
         and user_id=? and segment=? and record_date=?
       order by season_id;
     )" << resolvedMap
-                   << StringUtils::sanitize(resolvedRun, true) << params.userId << params.segment
+                   << canonicalRunKey(resolvedRun) << params.userId << params.segment
                    << target->recordDate.toDateTimeString() >>
       [&seasonIds](int32_t seasonId) {
         seasonIds.push_back(seasonId);
@@ -2154,8 +2192,8 @@ std::vector<Timerun::RemovedSegment> TimerunRepository::removeSegment(const Time
         ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
       )";
 
-      binder << row->seasonId << row->map << row->run << StringUtils::sanitize(row->run, true) << row->userId
-             << row->segment << row->time << row->recordDate.toDateTimeString() << row->playerName
+      binder << row->seasonId << canonicalMap(row->map) << canonicalRunDisplay(row->run) << canonicalRunKey(row->run)
+             << row->userId << row->segment << row->time << row->recordDate.toDateTimeString() << row->playerName
              << serializeMetadata(row->metadata) << params.removedBy << removedAt.toDateTimeString();
 
       if (params.reason.has_value()) {
@@ -2175,7 +2213,7 @@ std::vector<Timerun::RemovedSegment> TimerunRepository::removeSegment(const Time
       where season_id=? and map=? and run_sanitized=?
         and user_id=? and segment=?;
     )" << row->seasonId
-                   << row->map << StringUtils::sanitize(row->run, true) << row->userId << row->segment;
+                   << canonicalMap(row->map) << canonicalRunKey(row->run) << row->userId << row->segment;
 
     Timerun::RemovedSegment archived;
     archived.id         = id;
@@ -2194,7 +2232,8 @@ std::vector<Timerun::RemovedSegment> TimerunRepository::removeSegment(const Time
 
     removed.emplace_back(std::move(archived));
 
-    affectedSegments[std::make_tuple(row->seasonId, row->map, row->run)].insert(row->segment);
+    affectedSegments[std::make_tuple(row->seasonId, canonicalMap(row->map), canonicalRunKey(row->run))].insert(
+      row->segment);
   }
 
   if (removed.empty()) {
@@ -2228,7 +2267,7 @@ Timerun::RemovedSegmentsPage TimerunRepository::getRemovedSegments(const Timerun
   }
 
   if (!params.map.empty()) {
-    whereClauses.emplace_back("map like ? collate nocase");
+    whereClauses.emplace_back("map like ?");
   }
 
   if (!params.run.empty()) {
@@ -2276,11 +2315,11 @@ Timerun::RemovedSegmentsPage TimerunRepository::getRemovedSegments(const Timerun
   }
 
   if (!params.map.empty()) {
-    binder << "%" + params.map + "%";
+    binder << "%" + canonicalMap(params.map) + "%";
   }
 
   if (!params.run.empty()) {
-    binder << "%" + StringUtils::sanitize(params.run, true) + "%";
+    binder << "%" + canonicalRunKey(params.run) + "%";
   }
 
   if (params.userId.has_value()) {
@@ -2303,8 +2342,8 @@ Timerun::RemovedSegmentsPage TimerunRepository::getRemovedSegments(const Timerun
     std::map<std::tuple<std::string, std::string, int32_t, int32_t, std::string>, size_t> groupIndex;
 
     for (auto &segment : segments) {
-      const auto key            = std::make_tuple(segment.map, segment.run, segment.userId, segment.segment,
-                                                  segment.recordDate.toDateTimeString());
+      const auto key = std::make_tuple(canonicalMap(segment.map), canonicalRunKey(segment.run), segment.userId,
+                                       segment.segment, segment.recordDate.toDateTimeString());
       const auto [it, inserted] = groupIndex.emplace(key, entries.size());
 
       if (inserted) {
@@ -2384,7 +2423,7 @@ Timerun::RestoreSegmentResult TimerunRepository::restoreSegment(const Timerun::R
       where map=? and run_sanitized=?
         and user_id=? and segment=? and record_date=?
       order by season_id;
-    )" << base.map << StringUtils::sanitize(base.run, true)
+    )" << canonicalMap(base.map) << canonicalRunKey(base.run)
                                      << base.userId << base.segment << base.recordDate.toDateTimeString();
     removedSegments = getRemovedSegmentsFromQuery(binder);
   }
@@ -2416,11 +2455,12 @@ Timerun::RestoreSegmentResult TimerunRepository::restoreSegment(const Timerun::R
 
     _database->sql << R"(
       select exists(select 1 from removed_records
-        where season_id=? and map=? collate nocase
-          and run=? collate nocase
+        where season_id=? and map=?
+          and run_sanitized=?
           and user_id=? and record_date=?);
     )" << removed.seasonId
-                   << removed.map << removed.run << removed.userId << removed.recordDate.toDateTimeString() >>
+                   << canonicalMap(removed.map) << canonicalRunKey(removed.run) << removed.userId
+                   << removed.recordDate.toDateTimeString() >>
       blocked;
 
     if (blocked != 0) {
@@ -2469,10 +2509,10 @@ Timerun::RestoreSegmentResult TimerunRepository::restoreSegment(const Timerun::R
           ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         )";
 
-        binder << occupant->seasonId << occupant->map << occupant->run << StringUtils::sanitize(occupant->run, true)
-               << occupant->userId << occupant->segment << occupant->time << occupant->recordDate.toDateTimeString()
-               << occupant->playerName << serializeMetadata(occupant->metadata) << params.callerId
-               << restoredAt.toDateTimeString()
+        binder << occupant->seasonId << canonicalMap(occupant->map) << canonicalRunDisplay(occupant->run)
+               << canonicalRunKey(occupant->run) << occupant->userId << occupant->segment << occupant->time
+               << occupant->recordDate.toDateTimeString() << occupant->playerName
+               << serializeMetadata(occupant->metadata) << params.callerId << restoredAt.toDateTimeString()
                << std::string("Automatically removed by 'restore-segment' "
                               "(conflict resolution)");
         binder++;
@@ -2483,7 +2523,7 @@ Timerun::RestoreSegmentResult TimerunRepository::restoreSegment(const Timerun::R
         where season_id=? and map=? and run_sanitized=?
           and user_id=? and segment=?;
       )" << occupant->seasonId
-                     << occupant->map << StringUtils::sanitize(occupant->run, true) << occupant->userId
+                     << canonicalMap(occupant->map) << canonicalRunKey(occupant->run) << occupant->userId
                      << occupant->segment;
 
       result.swapped.emplace_back(std::move(*occupant));
@@ -2496,13 +2536,14 @@ Timerun::RestoreSegmentResult TimerunRepository::restoreSegment(const Timerun::R
         record_date, player_name, metadata
       ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
     )" << removed.seasonId
-                   << removed.map << removed.run << StringUtils::sanitize(removed.run, true) << removed.userId
-                   << removed.segment << removed.time << removed.recordDate.toDateTimeString() << removed.playerName
-                   << serializeMetadata(removed.metadata);
+                   << canonicalMap(removed.map) << canonicalRunDisplay(removed.run) << canonicalRunKey(removed.run)
+                   << removed.userId << removed.segment << removed.time << removed.recordDate.toDateTimeString()
+                   << removed.playerName << serializeMetadata(removed.metadata);
 
     _database->sql << "delete from removed_segments where id=?;" << removed.id;
 
-    affectedSegments[std::make_tuple(removed.seasonId, removed.map, removed.run)].insert(removed.segment);
+    affectedSegments[std::make_tuple(removed.seasonId, canonicalMap(removed.map), canonicalRunKey(removed.run))].insert(
+      removed.segment);
 
     result.restored.emplace_back(removed);
   }
@@ -2527,7 +2568,7 @@ std::vector<Timerun::Checkpoints> TimerunRepository::getCheckpoints(const Timeru
   const std::string map         = params.map;
   const std::string resolvedMap = resolveMapName(map, params.exactMap);
 
-  const std::string runPlaceHolder = "and lsanitize(run) like ?";
+  const std::string runPlaceHolder = "and run_sanitized like ?";
   const std::string runBinder      = resolveRunName(resolvedMap, params.run, true);
 
   const std::string seasonPlaceholders = createSeasonPredicate(seasons);
@@ -2542,7 +2583,7 @@ std::vector<Timerun::Checkpoints> TimerunRepository::getCheckpoints(const Timeru
           time,
           checkpoints,
           player_name,
-          row_number() over (partition by season_id, map, run
+          row_number() over (partition by season_id, map, run_sanitized
                              order by time asc, record_date asc, user_id asc) as rank
         FROM record
         where (%s) and map=? %s
@@ -2557,7 +2598,7 @@ std::vector<Timerun::Checkpoints> TimerunRepository::getCheckpoints(const Timeru
     binder << s.id;
   }
 
-  binder << StringUtils::toLowerCase(resolvedMap);
+  binder << canonicalMap(resolvedMap);
   binder << runBinder;
   binder << params.rank;
 
@@ -2611,7 +2652,8 @@ void TimerunRepository::tryToMigrateRecords() {
         run,
         user_id,
         player_name
-    from records;
+    from records
+    order by id asc;
   )" >>
     [&oldRecords](int id, int time, int recordDate, std::string map, std::string run, int userId,
                   std::string playerName) {
@@ -2630,11 +2672,349 @@ void TimerunRepository::tryToMigrateRecords() {
       oldRecords.push_back(std::move(r));
     };
 
+  using LegacyGroupKey = std::tuple<int32_t, std::string, std::string, int32_t>;
+  std::map<LegacyGroupKey, std::vector<Timerun::Record>> groups;
+
+  for (auto &record : oldRecords) {
+    auto key = LegacyGroupKey{record.seasonId, canonicalMap(record.map), canonicalRunKey(record.run), record.userId};
+    groups[std::move(key)].push_back(std::move(record));
+  }
+
+  std::string removedAt;
+  _database->sql << "select datetime('now');" >> removedAt;
+
   DatabaseV2::TransactionGuard txn(*_database);
 
-  for (const auto &r : oldRecords) {
-    insertRecordRow(r);
+  for (auto &[key, records] : groups) {
+    std::stable_sort(records.begin(), records.end(), [](const auto &lhs, const auto &rhs) {
+      if (lhs.time != rhs.time) {
+        return lhs.time < rhs.time;
+      }
+      return lhs.recordDate < rhs.recordDate;
+    });
+
+    const auto &winner = records.front();
+    insertRecordRow(winner);
+
+    for (size_t i = 1; i < records.size(); ++i) {
+      const auto &loser        = records[i];
+      const std::string reason = "Automatically removed during legacy record import (collided with existing record)";
+      archiveRecordRow(loser, loser.userId, removedAt, reason);
+    }
   }
+
+  txn.commit();
+}
+
+void TimerunRepository::archiveRecordRow(const Timerun::Record &record, const int32_t removedBy,
+                                         const std::string &removedAt, const std::string &reason) {
+  _database->sql << R"(
+    insert into removed_records (
+      season_id,
+      map,
+      run,
+      run_sanitized,
+      user_id,
+      time,
+      checkpoints,
+      record_date,
+      player_name,
+      metadata,
+      removed_by,
+      removed_at,
+      reason
+    ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+  )" << record.seasonId
+                 << canonicalMap(record.map) << canonicalRunDisplay(record.run) << canonicalRunKey(record.run)
+                 << record.userId << record.time << StringUtils::join(record.checkpoints, ",")
+                 << record.recordDate.toDateTimeString() << record.playerName << serializeMetadata(record.metadata)
+                 << removedBy << removedAt << reason;
+}
+
+void TimerunRepository::migrateRunNameSanitization() {
+  constexpr const char *MIGRATION_NAME = "run_sanitized_data";
+
+  int32_t alreadyApplied = 0;
+  _database->sql << "select exists(select 1 from migrations where name=?);" << MIGRATION_NAME >> alreadyApplied;
+
+  if (alreadyApplied != 0) {
+    return;
+  }
+
+  std::string removedAt;
+  _database->sql << "select datetime('now');" >> removedAt;
+
+  DatabaseV2::TransactionGuard txn(*_database);
+
+  struct RecordCollision {
+    int32_t seasonId;
+    std::string map;
+    std::string runSanitized;
+    int32_t userId;
+  };
+
+  std::vector<RecordCollision> recordCollisions;
+  _database->sql << R"(
+    select
+      season_id,
+      lsanitize(map),
+      lsanitize(netsanitize(run)),
+      user_id
+    from record
+    group by
+      season_id,
+      lsanitize(map),
+      lsanitize(netsanitize(run)),
+      user_id
+    having count(*) > 1;
+  )" >>
+    [&recordCollisions](int32_t seasonId, std::string map, std::string runSanitized, int32_t userId) {
+      recordCollisions.push_back(RecordCollision{seasonId, std::move(map), std::move(runSanitized), userId});
+    };
+
+  for (const auto &group : recordCollisions) {
+    struct RecordRow {
+      int64_t rowid;
+      std::string map;
+      std::string run;
+      int32_t time;
+      std::string checkpoints;
+      std::string recordDate;
+      std::string playerName;
+      std::string metadata;
+    };
+
+    std::vector<RecordRow> rows;
+    _database->sql << R"(
+      select
+        rowid,
+        map,
+        run,
+        time,
+        checkpoints,
+        record_date,
+        player_name,
+        metadata
+      from record
+      where
+        season_id=? and
+        lsanitize(map)=? and
+        lsanitize(netsanitize(run))=? and
+        user_id=?
+      order by time asc, record_date asc, rowid asc;
+    )" << group.seasonId
+                   << group.map << group.runSanitized << group.userId >>
+      [&rows](int64_t rowid, std::string map, std::string run, int32_t time, std::string checkpoints,
+              std::string recordDate, std::string playerName, std::string metadata) {
+        rows.push_back(RecordRow{rowid, std::move(map), std::move(run), time, std::move(checkpoints),
+                                 std::move(recordDate), std::move(playerName), std::move(metadata)});
+      };
+
+    if (rows.size() < 2) {
+      continue;
+    }
+
+    for (size_t i = 1; i < rows.size(); ++i) {
+      const auto &loser = rows[i];
+
+      Timerun::Record record;
+      record.seasonId    = group.seasonId;
+      record.map         = loser.map;
+      record.run         = loser.run;
+      record.userId      = group.userId;
+      record.time        = loser.time;
+      record.checkpoints = parseCheckpoints(loser.checkpoints);
+      record.recordDate  = TimeUtils::Time::fromString(loser.recordDate);
+      record.playerName  = loser.playerName;
+      record.metadata    = deserializeMetadata(loser.metadata);
+
+      const std::string reason =
+        "Automatically removed during run name sanitization migration (collided with existing record)";
+      archiveRecordRow(record, record.userId, removedAt, reason);
+
+      // Void the personal splits held by the losing completion before names are canonicalized.
+      // The global splits are rebuilt from the survivors below.
+      _database->sql << R"(
+        delete from player_best_segments
+        where
+          season_id=? and
+          lsanitize(map)=? and
+          run_sanitized=? and
+          user_id=? and
+          record_date=?;
+      )" << group.seasonId
+                     << group.map << group.runSanitized << group.userId << loser.recordDate;
+
+      _database->sql << "delete from record where rowid=?;" << loser.rowid;
+    }
+  }
+
+  struct PersonalSegmentCollision {
+    int32_t seasonId;
+    std::string map;
+    std::string runSanitized;
+    int32_t userId;
+    int32_t segment;
+  };
+
+  std::vector<PersonalSegmentCollision> personalSegmentCollisions;
+  _database->sql << R"(
+    select
+      season_id,
+      lsanitize(map),
+      lsanitize(netsanitize(run)),
+      user_id,
+      segment
+    from player_best_segments
+    group by
+      season_id,
+      lsanitize(map),
+      lsanitize(netsanitize(run)),
+      user_id,
+      segment
+    having count(*) > 1;
+  )" >>
+    [&personalSegmentCollisions](int32_t seasonId, std::string map, std::string runSanitized, int32_t userId,
+                                 int32_t segment) {
+      personalSegmentCollisions.push_back(
+        PersonalSegmentCollision{seasonId, std::move(map), std::move(runSanitized), userId, segment});
+    };
+
+  for (const auto &group : personalSegmentCollisions) {
+    std::vector<int64_t> rowids;
+    _database->sql << R"(
+      select
+        rowid
+      from player_best_segments
+      where
+        season_id=? and
+        lsanitize(map)=? and
+        lsanitize(netsanitize(run))=? and
+        user_id=? and
+        segment=?
+      order by time asc, record_date asc, rowid asc;
+    )" << group.seasonId
+                   << group.map << group.runSanitized << group.userId << group.segment >>
+      [&rowids](int64_t rowid) {
+        rowids.push_back(rowid);
+      };
+
+    for (size_t i = 1; i < rowids.size(); ++i) {
+      _database->sql << "delete from player_best_segments where rowid=?;" << rowids[i];
+    }
+  }
+
+  struct RemovedSegmentCollision {
+    int32_t seasonId;
+    std::string map;
+    std::string runSanitized;
+    int32_t userId;
+    std::string recordDate;
+    int32_t segment;
+  };
+
+  std::vector<RemovedSegmentCollision> removedSegmentCollisions;
+  _database->sql << R"(
+    select
+      season_id,
+      lsanitize(map),
+      lsanitize(netsanitize(run)),
+      user_id,
+      record_date,
+      segment
+    from removed_segments
+    group by
+      season_id,
+      lsanitize(map),
+      lsanitize(netsanitize(run)),
+      user_id,
+      record_date,
+      segment
+    having count(*) > 1;
+  )" >>
+    [&removedSegmentCollisions](int32_t seasonId, std::string map, std::string runSanitized, int32_t userId,
+                                std::string recordDate, int32_t segment) {
+      removedSegmentCollisions.push_back(RemovedSegmentCollision{seasonId, std::move(map), std::move(runSanitized),
+                                                                 userId, std::move(recordDate), segment});
+    };
+
+  for (const auto &group : removedSegmentCollisions) {
+    std::vector<int32_t> ids;
+    _database->sql << R"(
+      select
+        id
+      from removed_segments
+      where
+        season_id=? and
+        lsanitize(map)=? and
+        lsanitize(netsanitize(run))=? and
+        user_id=? and
+        record_date=? and
+        segment=?
+      order by id asc;
+    )" << group.seasonId
+                   << group.map << group.runSanitized << group.userId << group.recordDate << group.segment >>
+      [&ids](int32_t id) {
+        ids.push_back(id);
+      };
+
+    for (size_t i = 1; i < ids.size(); ++i) {
+      _database->sql << "delete from removed_segments where id=?;" << ids[i];
+    }
+  }
+
+  for (const auto *table : {"record", "record_history", "removed_records", "player_best_segments",
+                            "player_best_segments_history", "removed_segments"}) {
+    _database->sql << StringUtils::format(
+      "update %s set map=lsanitize(map), run=netsanitize(run), run_sanitized=lsanitize(netsanitize(run));", table);
+  }
+
+  // Global splits are derived from the surviving personal splits.
+  // Rebuild them so voided collisions and canonicalized names are reflected consistently.
+  _database->sql << "delete from best_segments;";
+  _database->sql << R"(
+    insert into best_segments (
+      season_id,
+      map,
+      run,
+      run_sanitized,
+      segment,
+      time,
+      user_id,
+      record_date,
+      player_name
+    )
+    select
+      season_id,
+      map,
+      run,
+      run_sanitized,
+      segment,
+      time,
+      user_id,
+      record_date,
+      player_name
+    from (
+      select
+        season_id,
+        map,
+        run,
+        run_sanitized,
+        segment,
+        time,
+        user_id,
+        record_date,
+        player_name,
+        row_number() over (
+          partition by season_id, map, run_sanitized, segment
+          order by time asc, record_date asc, user_id asc, run asc
+        ) as rank
+      from player_best_segments
+    )
+    where rank = 1;
+  )";
+
+  _database->sql << "insert into migrations (name) values (?);" << MIGRATION_NAME;
 
   txn.commit();
 }
@@ -2659,6 +3039,7 @@ void TimerunRepository::seedRecordHistory() {
       season_id,
       map,
       run,
+      run_sanitized,
       user_id,
       time,
       rank,
@@ -2671,6 +3052,7 @@ void TimerunRepository::seedRecordHistory() {
       r.season_id,
       r.map,
       r.run,
+      r.run_sanitized,
       r.user_id,
       r.time,
 %s,
@@ -2683,7 +3065,7 @@ void TimerunRepository::seedRecordHistory() {
       select 1 from record_history h
        where h.season_id = r.season_id
          and h.map = r.map
-         and h.run = r.run
+         and h.run_sanitized = r.run_sanitized
          and h.user_id = r.user_id
          and h.record_date = r.record_date
     );
@@ -2692,11 +3074,11 @@ void TimerunRepository::seedRecordHistory() {
 
   _database->sql << R"(
     insert into record_history (
-      season_id, map, run, user_id, time, rank,
+      season_id, map, run, run_sanitized, user_id, time, rank,
       checkpoints, record_date, player_name, metadata
     )
     select
-      rr.season_id, rr.map, rr.run, rr.user_id, rr.time,
+      rr.season_id, rr.map, rr.run, rr.run_sanitized, rr.user_id, rr.time,
       null,
       rr.checkpoints, rr.record_date, rr.player_name, rr.metadata
     from removed_records rr
@@ -2704,7 +3086,7 @@ void TimerunRepository::seedRecordHistory() {
       select 1 from record_history h
        where h.season_id = rr.season_id
          and h.map = rr.map
-         and h.run = rr.run
+         and h.run_sanitized = rr.run_sanitized
          and h.user_id = rr.user_id
          and h.record_date = rr.record_date
     );
@@ -2739,6 +3121,7 @@ void TimerunRepository::seedBestSegments() {
   // rather than a mutation.
   struct SegmentBest {
     int32_t time;
+    std::string run;
     std::string recordDate;
     std::string playerName;
     // serialized metadata of the run that set the split, so removals can be
@@ -2756,12 +3139,12 @@ void TimerunRepository::seedBestSegments() {
   std::set<RemovedSegmentKey> removedSegments;
 
   _database->sql << R"(
-    select season_id, map, run, user_id, record_date, segment
+    select season_id, map, run_sanitized, user_id, record_date, segment
     from removed_segments;
   )" >>
-    [&removedSegments](int32_t seasonId, std::string map, std::string run, int32_t userId, std::string recordDate,
+    [&removedSegments](int32_t seasonId, std::string map, std::string runKey, int32_t userId, std::string recordDate,
                        int32_t segment) {
-      removedSegments.emplace(seasonId, std::move(map), std::move(run), userId, std::move(recordDate), segment);
+      removedSegments.emplace(seasonId, canonicalMap(map), std::move(runKey), userId, std::move(recordDate), segment);
     };
 
   _database->sql << R"(
@@ -2780,7 +3163,7 @@ void TimerunRepository::seedBestSegments() {
       select 1 from removed_records rr
       where rr.season_id = h.season_id
         and rr.map = h.map
-        and rr.run = h.run
+        and rr.run_sanitized = h.run_sanitized
         and rr.user_id = h.user_id
         and rr.record_date = h.record_date
     );
@@ -2798,7 +3181,11 @@ void TimerunRepository::seedBestSegments() {
         return;
       }
 
-      auto &playerSegments = personal[std::make_tuple(seasonId, map, run, userId)];
+      const auto mapKey     = canonicalMap(map);
+      const auto runKey     = canonicalRunKey(run);
+      const auto runDisplay = canonicalRunDisplay(run);
+
+      auto &playerSegments = personal[std::make_tuple(seasonId, mapKey, runKey, userId)];
 
       for (size_t i = 0; i < segments.size(); ++i) {
         // 1-based: segment i is the leg ending at checkpoint i, and the
@@ -2812,7 +3199,7 @@ void TimerunRepository::seedBestSegments() {
 
         // a split removed standalone never contributes, whatever the run
         // that set it
-        if (removedSegments.find(RemovedSegmentKey{seasonId, map, run, userId, recordDate, segment}) !=
+        if (removedSegments.find(RemovedSegmentKey{seasonId, mapKey, runKey, userId, recordDate, segment}) !=
             removedSegments.end()) {
           continue;
         }
@@ -2823,7 +3210,7 @@ void TimerunRepository::seedBestSegments() {
         // source run is deterministic
         if (it == playerSegments.end() || segments[i] < it->second.time ||
             (segments[i] == it->second.time && recordDate < it->second.recordDate)) {
-          playerSegments[segment] = {segments[i], recordDate, playerName, metadata};
+          playerSegments[segment] = {segments[i], runDisplay, recordDate, playerName, metadata};
         }
       }
     };
@@ -2834,6 +3221,7 @@ void TimerunRepository::seedBestSegments() {
   struct GlobalBest {
     int32_t time;
     int32_t userId;
+    std::string run;
     std::string recordDate;
     std::string playerName;
   };
@@ -2842,8 +3230,8 @@ void TimerunRepository::seedBestSegments() {
   std::map<RunKey, std::map<int32_t, GlobalBest>> global;
 
   for (const auto &[playerKey, playerSegments] : personal) {
-    const auto &[seasonId, map, run, userId] = playerKey;
-    auto &runSegments                        = global[std::make_tuple(seasonId, map, run)];
+    const auto &[seasonId, map, runKey, userId] = playerKey;
+    auto &runSegments                           = global[std::make_tuple(seasonId, map, runKey)];
 
     for (const auto &[segment, best] : playerSegments) {
       const auto it     = runSegments.find(segment);
@@ -2852,7 +3240,7 @@ void TimerunRepository::seedBestSegments() {
                            std::tie(best.recordDate, userId) < std::tie(it->second.recordDate, it->second.userId));
 
       if (better) {
-        runSegments[segment] = {best.time, userId, best.recordDate, best.playerName};
+        runSegments[segment] = {best.time, userId, best.run, best.recordDate, best.playerName};
       }
     }
   }
@@ -2860,10 +3248,7 @@ void TimerunRepository::seedBestSegments() {
   DatabaseV2::TransactionGuard txn(*_database);
 
   for (const auto &[key, segments] : personal) {
-    const auto &[seasonId, map, run, userId] = key;
-    // the raw run is the identity and stays displayed; the sanitized copy is
-    // what queries match on (color codes stripped, lowercased)
-    const auto runSanitized = StringUtils::sanitize(run, true);
+    const auto &[seasonId, map, runKey, userId] = key;
 
     for (const auto &[segment, best] : segments) {
       _database->sql << R"(
@@ -2891,7 +3276,7 @@ void TimerunRepository::seedBestSegments() {
           ?
         );
       )" << seasonId << map
-                     << run << runSanitized << userId << segment << best.time << best.recordDate << best.playerName
+                     << best.run << runKey << userId << segment << best.time << best.recordDate << best.playerName
                      << best.metadata;
 
       // the initial bests become the initial history rows, so the progression
@@ -2925,14 +3310,13 @@ void TimerunRepository::seedBestSegments() {
           ?
         );
       )" << seasonId << map
-                     << run << runSanitized << userId << segment << best.time << best.recordDate << best.playerName
+                     << best.run << runKey << userId << segment << best.time << best.recordDate << best.playerName
                      << best.metadata;
     }
   }
 
   for (const auto &[key, segments] : global) {
-    const auto &[seasonId, map, run] = key;
-    const auto runSanitized          = StringUtils::sanitize(run, true);
+    const auto &[seasonId, map, runKey] = key;
 
     for (const auto &[segment, best] : segments) {
       _database->sql << R"(
@@ -2958,8 +3342,7 @@ void TimerunRepository::seedBestSegments() {
           ?
         );
       )" << seasonId << map
-                     << run << runSanitized << segment << best.time << best.userId << best.recordDate
-                     << best.playerName;
+                     << best.run << runKey << segment << best.time << best.userId << best.recordDate << best.playerName;
     }
   }
 
@@ -3147,9 +3530,68 @@ void TimerunRepository::migrate() {
       )"});
   // clang-format on
 
+  _database->addMigration(
+    // clang-format off
+      "run_sanitized_columns",
+      {
+       // The lookup/identity indices on 'run_sanitized' are created after
+       // 'migrateRunNameSanitization()' has canonicalized and deduplicated the existing data.
+       // The old raw-run indexes are dropped here since all logical run lookups move to 'run_sanitized'.
+       R"(alter table record add column run_sanitized text not null default '';)",
+       R"(alter table record_history add column run_sanitized text not null default '';)",
+       R"(alter table removed_records add column run_sanitized text not null default '';)",
+
+       R"(drop index if exists idx_season_id_map;)",
+       R"(drop index if exists idx_season_id_map_run;)",
+       R"(drop index if exists idx_season_id_map_run_user_id;)",
+       R"(drop index if exists idx_record_history_user;)",
+       R"(drop index if exists idx_record_history_lookup;)",
+       R"(drop index if exists idx_player_best_segments_global;)",
+       R"(drop index if exists idx_player_best_segments_history_lookup;)",
+       R"(drop index if exists idx_removed_segments_identity;)"});
+  // clang-format on
+
   _database->applyMigrations();
 
   tryToMigrateRecords();
+  migrateRunNameSanitization();
+
+  _database->addMigration(
+    // clang-format off
+      "run_sanitized_indices",
+      {
+       R"(create unique index idx_record_identity
+            on record(season_id, map, run_sanitized, user_id);)",
+       R"(create index idx_record_season_map_user
+            on record(season_id, map, user_id);)",
+       R"(create index idx_record_map_run_sanitized
+            on record(map, run_sanitized);)",
+
+       R"(create index idx_record_history_user
+            on record_history(user_id, season_id, map, run_sanitized, record_date);)",
+       R"(create index idx_record_history_lookup
+            on record_history(season_id, map, run_sanitized, record_date);)",
+       R"(create index idx_record_history_map_run_sanitized
+            on record_history(map, run_sanitized);)",
+
+       R"(create index idx_removed_records_lookup
+            on removed_records(map, run_sanitized, user_id, record_date);)",
+
+       R"(create unique index idx_player_best_segments_identity
+            on player_best_segments(season_id, map, run_sanitized, user_id, segment);)",
+       R"(create index idx_player_best_segments_global
+            on player_best_segments(season_id, map, run_sanitized, segment, time, record_date, user_id);)",
+       R"(create index idx_player_best_segments_history_lookup
+            on player_best_segments_history(season_id, map, run_sanitized, segment, record_date);)",
+
+       R"(create unique index idx_best_segments_identity
+            on best_segments(season_id, map, run_sanitized, segment);)",
+       R"(create unique index idx_removed_segments_identity
+            on removed_segments(season_id, map, run_sanitized, user_id, record_date, segment);)"});
+  // clang-format on
+
+  _database->applyMigrations();
+
   seedRecordHistory();
   seedBestSegments();
 }

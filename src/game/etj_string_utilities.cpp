@@ -359,6 +359,20 @@ bool isColorString(const std::string_view str, const size_t idx) {
   return str[idx] == '^' && str.length() > idx + 1 && str[idx + 1] != '^';
 }
 
+std::string sanitizeNetString(const std::string_view str) {
+  std::string out;
+  out.reserve(str.length());
+
+  for (const char c : str) {
+    const auto byte  = static_cast<unsigned char>(c);
+    const bool valid = byte >= 0x20 && byte < 0x7F && c != '%' && c != '"';
+
+    out += valid ? c : '.';
+  }
+
+  return out;
+}
+
 std::string truncate(const std::string &str, const size_t len) {
   if (str.empty() || str.length() <= len || sanitize(str).length() <= len) {
     return str;
