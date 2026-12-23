@@ -170,15 +170,16 @@ bool Rankings(gentity_t *ent, Arguments argv) {
   auto optPage     = command.getOptional("page");
   auto optPageSize = command.getOptional("page-size");
 
-  std::string season;
+  std::optional<std::string> season;
 
   if (!command.extraArgs.empty()) {
     season = command.extraArgs[0];
   }
 
-  if (season.empty()) {
-    season = optSeason.has_value() ? optSeason.value().text : "Default";
+  if (!season.has_value() && optSeason.has_value()) {
+    season = optSeason.value().text;
   }
+
   auto page     = optPage.has_value() ? optPage.value().integer - 1 : 0;
   auto pageSize = optPageSize.has_value() ? optPageSize.value().integer : 20;
 
