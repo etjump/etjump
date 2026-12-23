@@ -153,7 +153,7 @@ if (USE_TEST_FAULTS)
 	target_compile_definitions(cgame PRIVATE USE_TEST_FAULTS)
 endif ()
 
-target_link_libraries(cgame PRIVATE cxx_compiler_opts libjson libsha1 libuuid4 fmt::fmt toml11::toml11)
+target_link_libraries(cgame PRIVATE cxx_compiler_opts jsoncpp_object libsha1 libuuid4 fmt::fmt toml11::toml11)
 
 set_target_properties(cgame PROPERTIES
 	LIBRARY_OUTPUT_DIRECTORY "${BASE_DIR_PATH}"

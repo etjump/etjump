@@ -18,7 +18,7 @@ ctest --test-dir build --output-on-failure         # all tests (add -C Debug for
 - `ctest` runs the single `tests` executable; CI runs it on every platform, passing `-C <config>` for multi-config generators. The binary is at `build/tests/tests` for single-config generators and `build/tests/<Config>/tests.exe` for multi-config ones.
 - CMake options: `BUILD_TESTS` (ON by default), `USE_SANITIZERS` (enables ASAN+LSAN+UBSAN) and per-sanitizer `USE_ASAN`/`USE_LSAN`/`USE_UBSAN`, `USE_CLANG`, `USE_TEST_FAULTS` (developer-only fault injection, see `docs/developing.md`).
 - Cross-compile toolchains live in `cmake/Toolchain-*.cmake` (x86 linux, mingw x86/x64 linux/windows).
-- Do not add deps via system packages; vendored deps live in `deps/` and are wired up in the root `CMakeLists.txt`.
+- Do not add deps via system packages; deps live in `third_party/` (most are git submodules; SQLite, sha-1 and uuid4 are vendored in-tree) and are wired up via `cmake/Configure*.cmake` modules included from the root `CMakeLists.txt`. Ensure submodules are initialized (`git submodule update --init --recursive`) and CI checkouts use `submodules: recursive`.
 
 ## Configure-time generated files (source tree gets modified!)
 
@@ -43,7 +43,7 @@ Workflow: entries are backfilled in batches — once a handful of changes have a
 
 ## Formatting & style
 
-- Format with `clang-format -i` (repo `.clang-format`). **Only run it on code in `src/` and `tests/`** — never on `deps/` or `assets/` (shaders/menus). `git clang-format -i` is fine.
+- Format with `clang-format -i` (repo `.clang-format`). **Only run it on code in `src/` and `tests/`** — never on `third_party/` or `assets/` (shaders/menus). `git clang-format -i` is fine.
 - Style guide (`docs/styleguide.md`): new code should be modern C++ — `ETJump::` namespaces (or more specific), camelCase functions/vars, PascalCase classes/enums, uppercase `constexpr` constants, no `using namespace std`, no `_`/`m_` member prefixes, no nested ternaries, early exits over deep nesting, `enum class` + explicit casts, `[[nodiscard]]` where applicable, fixed-width int types. Old C-style code is exempt; don't refactor unrelated files. The `.clang-tidy` relaxations are deliberate (legacy C), not to be re-enabled casually.
 - Objects are constructed at module init and destroyed at shutdown, owned by a single per-module context struct (see `src/cgame/etj_cgame.h`); `shared_ptr` only for shared services/data, `unique_ptr` for sole ownership, raw refs for observers. `game` still needs migrating to this.
 - New files start with the MIT header from `LICENSE` (see any `src/game/etj_*.cpp`); `scripts/include-license.sh` prepends it to any `etj_*.cpp`/`.h` that lacks a `Copyright` line. Leave existing headers alone — legacy SDK files carry their own.

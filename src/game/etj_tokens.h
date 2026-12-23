@@ -27,7 +27,7 @@
 #include <array>
 #include <memory>
 #include <string>
-#include "json/json-forwards.h"
+#include "json/forwards.h"
 
 #include "etj_log.h"
 #include "g_local.h"
