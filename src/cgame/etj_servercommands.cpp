@@ -48,7 +48,7 @@ static void maplist(const Arguments &args) {
 
   // we need to forward this command to UI to parse the list there too,
   // so we can populate the map vote list
-  trap_SendConsoleCommand(va("uiParseMaplist %s\n", StringUtils::join(args, " ").c_str()));
+  trap_SendConsoleCommand(va("uiParseMaplist %s\n", StringUtils::joinCommandArgs(args).c_str()));
 }
 
 static void forceCustomvoteRefresh() {
@@ -72,7 +72,7 @@ static void customvoteList(const Arguments &args) {
   }
 
   // forward the full command to UI for parsing
-  trap_SendConsoleCommand(va("uiParseCustomvote %s\n", StringUtils::join(args, " ").c_str()));
+  trap_SendConsoleCommand(va("uiParseCustomvote %s\n", StringUtils::joinCommandArgs(args).c_str()));
 }
 
 static void pmFlashWindow() {
@@ -115,12 +115,9 @@ static void callvote(const Arguments &args) {
     return;
   }
 
-  std::string command = "callvote " + args[0];
-
   // !rtv [customvotelist]
-  if (args.size() > 1) {
-    command += " " + args[1];
-  }
+  const Arguments voteArgs(args.cbegin(), args.cbegin() + std::min<size_t>(args.size(), 2));
+  const std::string command = "callvote " + StringUtils::joinCommandArgs(voteArgs) + "\n";
 
   trap_SendConsoleCommand(command.c_str());
 }

@@ -80,7 +80,17 @@ void CustomMapVotes::loadCustomvotes(const bool init) {
     return;
   }
 
+  if (!root.isArray()) {
+    logger->error("Failed to parse custom votes - JSON root is not an array");
+    return;
+  }
+
   for (const auto &list : root) {
+    if (!list.isObject()) {
+      parsingFailed("Failed to parse custom vote - list is not an object");
+      return;
+    }
+
     customMapVotes_.emplace_back();
     const size_t curr = customMapVotes_.size() - 1;
 
@@ -108,7 +118,7 @@ void CustomMapVotes::loadCustomvotes(const bool init) {
       return;
     }
 
-    customMapVotes_[curr].callvoteText = StringUtils::sanitize(customMapVotes_[curr].callvoteText);
+    customMapVotes_[curr].callvoteText = StringUtils::trim(StringUtils::sanitize(customMapVotes_[curr].callvoteText));
 
     if (customMapVotes_[curr].callvoteText.empty()) {
       customMapVotes_.pop_back();
@@ -225,6 +235,14 @@ void CustomMapVotes::addCustomvoteList(int clientNum, const std::string &name, c
   // read and append to existing file if present
   if (FileSystem::exists(customVotesFile)) {
     if (JsonUtils::readFile(customVotesFile, root, &errors)) {
+      if (!root.isNull() && !root.isArray()) {
+        Printer::chat(clientNum, "^3add-customvote: ^7operation failed, "
+                                 "check console for more information.");
+        Printer::console(clientNum, "^3add-customvote: ^7the file ^3'%s' ^7is not a valid custom vote file.\n",
+                         customVotesFile);
+        return;
+      }
+
       // make sure we don't already have a list with this name
       for (const auto &lists : customMapVotes_) {
         if (sanitizedName == lists.type) {
@@ -285,10 +303,25 @@ void CustomMapVotes::deleteCustomvoteList(int clientNum, const std::string &name
     return;
   }
 
-  bool found = false;
+  if (!root.isArray()) {
+    Printer::chat(clientNum, "^3delete-customvote: ^7operation failed, check "
+                             "console for more information.");
+    Printer::console(clientNum, "^3delete-customvote: ^7the file ^3'%s' ^7is not a valid custom vote file.\n",
+                     customVotesFile);
+    return;
+  }
+
+  const std::string sanitizedName = StringUtils::sanitize(name, true);
+  bool found                      = false;
 
   for (Json::ArrayIndex i = 0; i < root.size(); i++) {
-    if (root[i]["name"].asString() == name) {
+    std::string listName;
+
+    if (!root[i].isObject() || !JsonUtils::parseValue(listName, root[i]["name"])) {
+      continue;
+    }
+
+    if (StringUtils::sanitize(listName, true) == sanitizedName) {
       Json::Value removed;
       root.removeIndex(i, &removed);
       found = true;
@@ -340,8 +373,20 @@ void CustomMapVotes::editCustomvoteList(int clientNum, const std::string &list, 
     Printer::console(clientNum, errMsg + "\n");
   };
 
+  if (!root.isArray()) {
+    parsingFailed(
+      StringUtils::format("^3edit-customvote: ^7the file ^3'%s' ^7is not a valid custom vote file.", customVotesFile));
+    return;
+  }
+
   for (auto &object : root) {
     std::string temp;
+
+    if (!object.isObject() || !(object["maps"].isNull() || object["maps"].isArray())) {
+      parsingFailed(StringUtils::format("^3edit-customvote: ^7the file ^3'%s' ^7is not a valid custom vote file.",
+                                        customVotesFile));
+      return;
+    }
 
     if (!JsonUtils::parseValue(temp, object["name"], &errors, "name")) {
       parsingFailed(errors);

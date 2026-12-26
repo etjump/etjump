@@ -30,13 +30,21 @@
 User_s::User_s() {}
 
 User_s::User_s(unsigned id, std::string const &guid, std::string const &name, std::string const &hwid)
-  : id(id), guid(guid), level(0), lastSeen(0), name(name), updated(0) {}
+  : id(id), guid(guid), level(0), lastSeen(0), name(name), updated(0) {
+  if (!hwid.empty()) {
+    hwids.push_back(hwid);
+  }
+}
 
 User_s::User_s(unsigned id, std::string const &guid, int level, unsigned lastSeen, std::string const &name,
                std::string const &hwid, std::string const &title, std::string const &commands,
                std::string const &greeting)
   : id(id), guid(guid), level(level), lastSeen(lastSeen), name(name), title(title), commands(commands),
-    greeting(greeting), updated(0) {}
+    greeting(greeting), updated(0) {
+  if (!hwid.empty()) {
+    hwids.push_back(hwid);
+  }
+}
 
 unsigned User_s::GetId() {
   return id;

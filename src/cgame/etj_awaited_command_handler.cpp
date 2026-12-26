@@ -47,7 +47,7 @@ AwaitedCommandHandler::~AwaitedCommandHandler() {
 
 void AwaitedCommandHandler::startListeners() {
   consoleCommands->subscribe("await", [this](const std::vector<std::string> &args) {
-    if (cgs.clientinfo->timerunActive) {
+    if (cgs.clientinfo[cg.clientNum].timerunActive) {
       message("^3Error: ^7cannot use ^3await "
               "^7during timeruns.");
       return;

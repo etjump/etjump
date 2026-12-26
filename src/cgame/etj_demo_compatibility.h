@@ -115,9 +115,9 @@ public:
   // just one boolean in 'CG_EntityEvent'
   bool adjustEventNums{};
 
-  // performs event number adjustments for events that are added freestanding
-  // by setting event num to ET_EVENTS + event due to additional entity types
-  [[nodiscard]] int adjustedEventNum(int event) const;
+  // how much too low the number of an event is that was added freestanding
+  // by setting eType to ET_EVENTS + event, due to additional entity types
+  [[nodiscard]] int freestandingEventOffset() const;
 
   // Pre-2.2.0 demos only carry 'EV_PORTAL2_FIRE' for the secondary portal gun fire,
   // and never set 'ps->weapAnim' for it, so the viewmodel animation is synthesized from the events instead.

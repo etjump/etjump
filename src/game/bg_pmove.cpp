@@ -1797,6 +1797,31 @@ static bool surfaceAllowsOverbounce(const trace_t &trace) {
 
   return true;
 }
+
+bool checkWallbug(pmove_t &pmove, pml_t &pmoveLocals, const trace_t &groundTrace) {
+  pmoveExt_t &pmext = *pmove.pmext;
+
+  if (!pmext.sharedWSKeys.noWallbug || pmove.ps->pm_type == PM_NOCLIP || !groundTrace.allsolid) {
+    pmext.numWallbugFrames = 0;
+    return false;
+  }
+
+  if (!pmoveLocals.wallbugFrameCounted) {
+    const bool sameSpot = pmext.numWallbugFrames > 0 && DistanceSquared(pmove.ps->origin, pmext.lastWallbugPos) <=
+                                                          WALLBUG_POS_EPSILON * WALLBUG_POS_EPSILON;
+
+    if (!sameSpot) {
+      VectorCopy(pmove.ps->origin, pmext.lastWallbugPos);
+      pmext.numWallbugFrames = 1;
+    } else {
+      pmext.numWallbugFrames++;
+    }
+
+    pmoveLocals.wallbugFrameCounted = true;
+  }
+
+  return pmext.numWallbugFrames >= MAX_WALLBUG_FRAMES;
+}
 } // namespace ETJump
 
 /*
@@ -1821,26 +1846,8 @@ static void PM_GroundTrace(void) {
   PM_TraceAllLegs(&trace, &pm->pmext->proneLegsOffset, pm->ps->origin, point);
   pml.groundTrace = trace;
 
-  if (pm->pmext->sharedWSKeys.noWallbug && pm->ps->pm_type != PM_NOCLIP && trace.allsolid) {
-    const bool sameSpot =
-      pm->pmext->numWallbugFrames > 0 && DistanceSquared(pm->ps->origin, pm->pmext->lastWallbugPos) <=
-                                           ETJump::WALLBUG_POS_EPSILON * ETJump::WALLBUG_POS_EPSILON;
-
-    if (!sameSpot) {
-      VectorCopy(pm->ps->origin, pm->pmext->lastWallbugPos);
-      pm->pmext->numWallbugFrames = 1;
-    } else {
-      pm->pmext->numWallbugFrames++;
-    }
-
-    // Com_Printf("numWallbugFrames: %i lastWallbugPos: %s\n", pm->pmext->numWallbugFrames,
-    //            vtosf(pm->pmext->lastWallbugPos));
-
-    if (pm->pmext->numWallbugFrames >= ETJump::MAX_WALLBUG_FRAMES) {
-      VectorClear(pm->ps->velocity);
-    }
-  } else {
-    pm->pmext->numWallbugFrames = 0;
+  if (ETJump::checkWallbug(*pm, pml, trace)) {
+    VectorClear(pm->ps->velocity);
   }
 
   // do something corrective if the trace starts in a solid...

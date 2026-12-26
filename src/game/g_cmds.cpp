@@ -343,7 +343,7 @@ int ClientNumbersFromString(const char *s, int *plist) {
       break;
     }
   }
-  if (is_slot) {
+  if (is_slot && *s) {
     i = Q_atoi(s);
     if (i >= 0 && i < level.maxclients) {
       p = &level.clients[i];
@@ -4974,14 +4974,14 @@ int Q_SayArgc() {
   }
   while (*s) {
     if (*s == ' ') {
-      s++;
-      if (*s != ' ') {
-        c++;
-        continue;
-      }
-      while (*s && *s == ' ')
+      while (*s == ' ') {
         s++;
-      c++;
+      }
+      // trailing spaces don't start a new argument
+      if (*s) {
+        c++;
+      }
+      continue;
     }
     s++;
   }
@@ -5023,14 +5023,11 @@ qboolean Q_SayArgv(int n, char *buffer, int bufferLength) {
       return qtrue;
     }
     if (*s == ' ') {
-      s++;
-      if (*s != ' ') {
-        c++;
-        continue;
-      }
-      while (*s && *s == ' ')
+      while (*s == ' ') {
         s++;
+      }
       c++;
+      continue;
     }
     s++;
   }
@@ -5047,14 +5044,11 @@ char *Q_SayConcatArgs(int start) {
       return s;
     }
     if (*s == ' ') {
-      s++;
-      if (*s != ' ') {
-        c++;
-        continue;
-      }
-      while (*s && *s == ' ')
+      while (*s == ' ') {
         s++;
+      }
       c++;
+      continue;
     }
     s++;
   }

@@ -42,6 +42,8 @@ typedef struct {
   qboolean previous_teleport;
   int previous_teleport_time;
 
+  // the ground trace runs more than once per frame
+  bool wallbugFrameCounted;
 } pml_t;
 
 extern pmove_t *pm;
@@ -73,6 +75,12 @@ inline constexpr float pm_ladderfriction    = 14;
 inline constexpr float pm_spectatorfriction = 5.0f;
 
 extern int c_pmove;
+
+namespace ETJump {
+// tracks for how long the player has been stuck inside a solid while
+// 'nowallbug' is enabled, returns true if velocity should be cleared
+bool checkWallbug(pmove_t &pmove, pml_t &pmoveLocals, const trace_t &groundTrace);
+} // namespace ETJump
 
 void PM_AddTouchEnt(int entityNum);
 void PM_AddEvent(int newEvent);

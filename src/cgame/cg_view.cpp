@@ -1895,7 +1895,8 @@ static void updateHUDData() {
     ETJump::cgame.hudData.pmoveV2->runFrame();
   }
 
-  if (etj_drawSnapHUD.integer || ((etj_drawCGaz.integer & 1) && etj_CGaz1DrawSnapZone.integer)) {
+  if (etj_drawSnapHUD.integer || ((etj_drawCGaz.integer & 1) && etj_CGaz1DrawSnapZone.integer) ||
+      etj_drawStrafeQuality.integer) {
     ETJump::cgame.hudData.snaphud->runFrame();
   }
 

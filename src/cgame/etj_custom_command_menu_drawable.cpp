@@ -174,7 +174,7 @@ void CustomCommandMenuDrawable::openMenu(const uint8_t page) {
   } else {
     CG_EventHandling(CGAME_EVENT_CUSTOM_COMMAND, qfalse);
 
-    if (page != currentPage && page > 0 && page <= CUSTOM_COMMAND_MENU_MAX_PAGES) {
+    if (page > 0 && page <= CUSTOM_COMMAND_MENU_MAX_PAGES) {
       currentPage = page;
     } else if (!etj_ccMenu_rememberPage.integer) {
       currentPage = 1;

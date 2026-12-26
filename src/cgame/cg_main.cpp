@@ -3607,7 +3607,7 @@ void CG_Init(int serverMessageNum, int serverCommandSequence, int clientNum, qbo
     ETJump::cgame.demo.compatibility->printDemoInformation();
 
     // notify UI that we're in demo playback
-    trap_SendConsoleCommand("uiDemoPlaybackEnabled");
+    trap_SendConsoleCommand("uiDemoPlaybackEnabled\n");
   }
 }
 

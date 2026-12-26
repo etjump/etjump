@@ -710,9 +710,9 @@ static void setSpecLockForPlayer(gentity_t *ent, const char *arg, const qboolean
 
   if (G_AllowFollow(target, ent) != lock) {
     if (lock) {
-      Printer::console(clientNum, "%s is already locked from spectating you", targetName);
+      Printer::console(clientNum, "%s is already locked from spectating you\n", targetName);
     } else {
-      Printer::console(clientNum, "%s is already allowed to spectate you", targetName);
+      Printer::console(clientNum, "%s is already allowed to spectate you\n", targetName);
     }
 
     return;

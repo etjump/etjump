@@ -309,7 +309,8 @@ FindEntitiesResult EntityUtilities::findEntitiesByField(const std::string &key, 
       VectorClear(valueVec);
 
       try {
-        valueVec[2] = std::stof(args[0]);
+        // same index as 'G_ParseField' stores it at
+        valueVec[1] = std::stof(args[0]);
       } catch (const std::logic_error &) {
         invalidArgType("number", args[0]);
         break;

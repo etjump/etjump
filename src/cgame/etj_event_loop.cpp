@@ -76,14 +76,21 @@ bool ETJump::EventLoop::unschedule(int taskId) {
 
 void ETJump::EventLoop::shutdown() {
   // autodemo might have a pending ordinary task (saveTimerunDemo) at
-  // shutdown, which adds another ordinary task (saveDemo) upon execution
-  // causing iterator invalidation within removeEventsIf
-  // --> do not use removeEventsIf at shutdown
+  // shutdown, which adds another ordinary task (saveDemo) upon execution,
+  // so the tasks are moved out of the storages before they are run,
+  // until no task has added another one
+  while (hasPendingEvents()) {
+    vector<Task> tasks;
+    tasks.swap(importantTasks);
+    tasks.insert(tasks.end(), ordinaryTasks.begin(), ordinaryTasks.end());
+    ordinaryTasks.clear();
 
-  removeEvents([&](Task const &task) {
-    if (!task.deprecated)
-      task.fn();
-  });
+    for (const Task &task : tasks) {
+      if (!task.deprecated) {
+        task.fn();
+      }
+    }
+  }
 }
 
 bool ETJump::EventLoop::hasPendingEvents() {
@@ -153,15 +160,6 @@ void ETJump::EventLoop::removeEventsIf(function<bool(Task &task)> fn) {
                                "another task during its removal");
 
     storage->erase(removeIter, storage->end());
-  }
-}
-
-void ETJump::EventLoop::removeEvents(function<void(Task &task)> fn) {
-  for (auto *storage : {&importantTasks, &ordinaryTasks}) {
-    for_each(storage->begin(), storage->end(), [&](Task &task) {
-      fn(task);
-    });
-    storage->clear();
   }
 }
 

@@ -24,8 +24,6 @@
 
 #include "etj_progression_tracker.h"
 
-#include <bitset>
-
 #include "etj_printer.h"
 #include "etj_session.h"
 #include "etj_string_utilities.h"
@@ -42,7 +40,7 @@ ProgressionTrackers::~ProgressionTrackers() {}
 void ProgressionTrackers::printParserErrors(const std::vector<std::string> &errors, const std::string &text) {
   auto buffer  = "Tracker parse error on line: " + text + "\n";
   buffer      += StringUtils::join(errors, "\n");
-  G_Error(buffer.c_str());
+  G_Error("%s", buffer.c_str());
 }
 
 void ProgressionTrackers::updateTracker(std::vector<ProgressionTrackerParser::IndexValuePair> pairs,
@@ -89,6 +87,18 @@ int ProgressionTrackers::registerTracker(ProgressionTrackerKeys keys) {
   return _progressionTrackers.size() - 1;
 }
 
+namespace {
+constexpr int32_t NUM_TRACKER_BITS = 32;
+
+bool isValidBit(const int32_t bit) {
+  return bit >= 0 && bit < NUM_TRACKER_BITS;
+}
+
+bool bitIsSet(const int32_t value, const int32_t bit) {
+  return isValidBit(bit) && (value & (1 << bit));
+}
+} // namespace
+
 void ProgressionTrackers::useTracker(gentity_t *ent, gentity_t *activator, const ProgressionTracker &tracker) {
   std::array<int32_t, MAX_PROGRESSION_TRACKERS> oldValues{};
 
@@ -116,7 +126,7 @@ void ProgressionTrackers::useTracker(gentity_t *ent, gentity_t *activator, const
 
   idx = 0;
   for (auto &v : tracker.bitSet) {
-    if (v >= 0) {
+    if (isValidBit(v)) {
       activator->client->pers.progression[idx] |= (1 << v);
     }
     ++idx;
@@ -124,7 +134,7 @@ void ProgressionTrackers::useTracker(gentity_t *ent, gentity_t *activator, const
 
   idx = 0;
   for (auto &v : tracker.bitReset) {
-    if (v >= 0) {
+    if (isValidBit(v)) {
       activator->client->pers.progression[idx] &= ~(1 << v);
     }
     ++idx;
@@ -166,14 +176,14 @@ void ProgressionTrackers::useTracker(gentity_t *ent, gentity_t *activator, const
 
   if (activate) {
     for (idx = 0; idx < MAX_PROGRESSION_TRACKERS; ++idx) {
-      const auto clientBits = std::bitset<32>(activator->client->pers.progression[idx]);
+      const int clientTracker = activator->client->pers.progression[idx];
 
-      if (tracker.bitIsSet[idx] != ProgressionTrackerValueNotSet && !clientBits.test(tracker.bitIsSet[idx])) {
+      if (tracker.bitIsSet[idx] != ProgressionTrackerValueNotSet && !bitIsSet(clientTracker, tracker.bitIsSet[idx])) {
         activate = false;
         break;
       }
 
-      if (tracker.bitNotSet[idx] != ProgressionTrackerValueNotSet && clientBits.test(tracker.bitNotSet[idx])) {
+      if (tracker.bitNotSet[idx] != ProgressionTrackerValueNotSet && bitIsSet(clientTracker, tracker.bitNotSet[idx])) {
         activate = false;
         break;
       }
@@ -223,10 +233,6 @@ void ProgressionTrackers::printTrackerChanges(const gentity_t *activator,
 }
 
 namespace {
-bool bitIsSet(const int32_t value, const int32_t bit) {
-  return bit >= 0 && bit < 32 && (value & (1 << bit));
-}
-
 std::string unmetRequirement(const char *key, const int32_t idx, const int32_t required, const int32_t value) {
   return StringUtils::format("^7Index ^3%i^7: condition ^9'%s %i' ^7not met, current value: ^2%i", idx + 1, key,
                              required, value);

@@ -43,7 +43,7 @@ Timerun::~Timerun() {
 
   playerEventsHandler->unsubscribe("timerun:start");
   playerEventsHandler->unsubscribe("timerun:stop");
-  playerEventsHandler->unsubscribe("timerun:interupt");
+  playerEventsHandler->unsubscribe("timerun:interrupt");
 }
 
 void Timerun::registerListeners() {

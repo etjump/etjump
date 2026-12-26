@@ -699,7 +699,9 @@ static void CG_TouchTriggerPrediction() {
 
       // our portal might be superseded by a predicted portal,
       // or its destination might be one
-      if (portalPrediction->resolveServerPortal(*ent, portalEs)) {
+      // server only lets spectators touch teleport triggers
+      if (cg.predictedPlayerState.persistant[PERS_TEAM] != TEAM_SPECTATOR &&
+          portalPrediction->resolveServerPortal(*ent, portalEs)) {
         ETJump::touchPortal(portalEs, cent->lerpOrigin, cent->lastRailboxTime);
       }
 
@@ -1487,7 +1489,7 @@ void CG_PredictPlayerState() {
     CG_TouchTriggerPrediction();
 
     // server fires weapons after touching triggers
-    ETJump::cgame.systems.portalPrediction->checkFire(previousPlayerState, *cg_pmove.ps, cg_pmove.cmd);
+    ETJump::cgame.systems.portalPrediction->checkFire(previousPlayerState, *cg_pmove.ps, cg_pmove.cmd, cg_pmove.oldcmd);
   }
 
   ETJump::cgame.utils.trace->resetIgnoredEntities();

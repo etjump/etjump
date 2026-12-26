@@ -1046,7 +1046,7 @@ void UI_LoadMenus(const char *menuFile, qboolean reset) {
   handle = trap_PC_LoadSource(menuFile);
 
   if (!handle) {
-    Com_Printf(va(S_COLOR_YELLOW "%s: menu file '%s' not found, using default\n", __func__, menuFile));
+    Com_Printf(S_COLOR_YELLOW "%s: menu file '%s' not found, using default\n", __func__, menuFile);
     handle = trap_PC_LoadSource(DEFAULT_MENU_FILE);
 
     if (!handle) {
@@ -3069,6 +3069,10 @@ void UI_Update(const char *name) {
   }
 }
 
+static bool UI_CustomvoteIndexValid() {
+  return uiInfo.customvoteIndex >= 0 && uiInfo.customvoteIndex < static_cast<int>(uiInfo.customVotes.size());
+}
+
 /*
 ==============
 UI_RunMenuScript
@@ -4425,7 +4429,7 @@ void UI_RunMenuScript(const char **args) {
     if (!Q_stricmp(name, "loadCustomvotes")) {
       // don't re-request custom votes if we already have everything processed
       if (static_cast<int>(uiInfo.customVotes.size()) != uiInfo.numCustomvotes) {
-        uiInfo.customVotes.clear();
+        // the lists received so far are kept, cgame requests each list only once
         // cgame handles this as a console command and sends request to qagame
         trap_Cmd_ExecuteText(EXEC_APPEND, "uiRequestCustomvotes\n");
       }
@@ -4435,7 +4439,7 @@ void UI_RunMenuScript(const char **args) {
     }
 
     if (!Q_stricmp(name, "voteCustomvote")) {
-      if (uiInfo.customvoteIndex < 0 || uiInfo.customvoteIndex > uiInfo.numCustomvotes) {
+      if (!UI_CustomvoteIndexValid()) {
         return;
       }
 
@@ -4459,7 +4463,7 @@ void UI_RunMenuScript(const char **args) {
 
     if (!Q_stricmp(name, "setActiveChangelog")) {
       if (ui_currentChangelog.string[0] == '\0') {
-        trap_Cvar_Set("ui_currentChangelog", va(std::prev(uiInfo.changelogs.end())->first.c_str()));
+        trap_Cvar_Set("ui_currentChangelog", uiInfo.latestChangelog.c_str());
       }
 
       trap_Cvar_Update(&ui_currentChangelog);
@@ -5401,8 +5405,16 @@ static int UI_FeederCount(const float feederID) {
 
       return uiInfo.numCustomvotes;
     case FEEDER_CUSTOMVOTES_MAPS_ONSERVER:
+      if (!UI_CustomvoteIndexValid()) {
+        return 0;
+      }
+
       return static_cast<int>(uiInfo.customVotes[uiInfo.customvoteIndex].mapsOnServer.size());
     case FEEDER_CUSTOMVOTES_MAPS_UNAVAILABLE:
+      if (!UI_CustomvoteIndexValid()) {
+        return 0;
+      }
+
       return static_cast<int>(uiInfo.customVotes[uiInfo.customvoteIndex].otherMaps.size());
     case FEEDER_CHANGELOG:
       return static_cast<int>(uiInfo.formattedChangelog.size());
@@ -5730,19 +5742,21 @@ const char *UI_FeederItemText(float feederID, int index, int column, qhandle_t *
   } else if (feederID == FEEDER_CUSTOMVOTES) {
     if (static_cast<int>(uiInfo.customVotes.size()) != uiInfo.numCustomvotes) {
       return "Loading...";
-    } else {
+    } else if (index >= 0 && index < static_cast<int>(uiInfo.customVotes.size())) {
       return uiInfo.customVotes[index].callvoteText.c_str();
     }
   } else if (feederID == FEEDER_CUSTOMVOTES_MAPS_ONSERVER) {
     if (static_cast<int>(uiInfo.customVotes.size()) != uiInfo.numCustomvotes) {
       return "Loading...";
-    } else {
+    } else if (UI_CustomvoteIndexValid() && index >= 0 &&
+               index < static_cast<int>(uiInfo.customVotes[uiInfo.customvoteIndex].mapsOnServer.size())) {
       return uiInfo.customVotes[uiInfo.customvoteIndex].mapsOnServer[index].c_str();
     }
   } else if (feederID == FEEDER_CUSTOMVOTES_MAPS_UNAVAILABLE) {
     if (static_cast<int>(uiInfo.customVotes.size()) != uiInfo.numCustomvotes) {
       return "Loading...";
-    } else {
+    } else if (UI_CustomvoteIndexValid() && index >= 0 &&
+               index < static_cast<int>(uiInfo.customVotes[uiInfo.customvoteIndex].otherMaps.size())) {
       return uiInfo.customVotes[uiInfo.customvoteIndex].otherMaps[index].c_str();
     }
   } else if (feederID == FEEDER_CHANGELOG) {
@@ -7264,7 +7278,7 @@ cvarTable_t cvarTable[] = {
   {&g_gameType,                      "g_gameType",                      "2",                          CVAR_SERVERINFO | CVAR_LATCH  },
   {NULL,                             "cg_drawBuddies",                  "1",                          CVAR_ARCHIVE                  },
   {NULL,                             "cg_showblood",                    "1",                          CVAR_ARCHIVE                  },
-  {NULL,                             "cg_bloodFlash",                   "1.0",                        CVAR_ARCHIVE                  },
+  {NULL,                             "cg_bloodFlash",                   "0.0",                        CVAR_ARCHIVE                  },
   {NULL,                             "cg_autoReload",                   "1",                          CVAR_ARCHIVE                  },
   {NULL,                             "cg_noAmmoAutoSwitch",             "1",                          CVAR_ARCHIVE                  },
   {NULL,                             "cg_useWeapsForZoom",              "1",                          CVAR_ARCHIVE                  },

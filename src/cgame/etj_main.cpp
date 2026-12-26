@@ -98,7 +98,7 @@ void delayedInit() {
 
   if (!cg.chatReplayReceived) {
     if (etj_chatReplay.integer) {
-      trap_SendConsoleCommand("getchatreplay");
+      trap_SendConsoleCommand("getchatreplay\n");
     }
 
     // keep this separate from the cvar check, so client doesn't immediately
@@ -237,7 +237,7 @@ static void initPlatform() {
       trap_SendClientCommand(command.c_str());
     },
     [](const std::string &message) {
-      CG_Printf(message.c_str());
+      CG_Printf("%s", message.c_str());
     },
     [] {
       return OperatingSystem::getHwid();
@@ -407,6 +407,15 @@ void init() {
 void shutdown() {
   CG_Printf(S_COLOR_LTGREY GAME_NAME " " S_COLOR_GREEN GAME_VERSION_DATED " " S_COLOR_LTGREY GAME_BINARY_NAME
                                      " shutdown...\n");
+
+  if (cgame.demo.autoDemoRecorder) {
+    cgame.demo.autoDemoRecorder->shutdown();
+  }
+
+  // runs the pending tasks, such as saving an autodemo
+  if (cgame.utils.eventLoop) {
+    cgame.utils.eventLoop->shutdown();
+  }
 
   cgame = {};
 

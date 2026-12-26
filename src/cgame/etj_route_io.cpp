@@ -76,8 +76,14 @@ bool readJsonFile(const std::string &file, Json::Value &root) {
   const std::unique_ptr<Json::CharReader> reader(builder.newCharReader());
   std::string errors;
 
-  if (!reader->parse(contents.data(), contents.data() + contents.size(), &root, &errors)) {
-    warn(file, StringUtils::format("failed to parse JSON:\n%s", errors));
+  // the parser throws if the values are nested too deep
+  try {
+    if (!reader->parse(contents.data(), contents.data() + contents.size(), &root, &errors)) {
+      warn(file, StringUtils::format("failed to parse JSON:\n%s", errors));
+      return false;
+    }
+  } catch (const Json::Exception &e) {
+    warn(file, StringUtils::format("failed to parse JSON:\n%s", e.what()));
     return false;
   }
 

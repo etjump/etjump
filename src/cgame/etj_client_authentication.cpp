@@ -62,6 +62,11 @@ std::string ETJump::ClientAuthentication::getGuid() {
   try {
     File guidFile(GUID_FILE);
     auto guid = guidFile.read();
+
+    if (guid.empty()) {
+      return createGuid();
+    }
+
     return std::string(begin(guid), end(guid));
   } catch (const File::FileIOException &) {
     return createGuid();

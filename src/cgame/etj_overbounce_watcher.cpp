@@ -93,6 +93,7 @@ bool OverbounceWatcher::beforeRender() {
   gravity     = ps->gravity;
   zVel        = ps->velocity[2];
   startHeight = ps->origin[2] + ps->mins[2];
+  endHeight   = (*current)[2];
 
   // impossible OB - negative z velocity & below saved coordinate
   if (zVel < 0 && startHeight < endHeight) {
@@ -104,8 +105,6 @@ bool OverbounceWatcher::beforeRender() {
   VectorSet(snap, 0, 0, gravity * pmoveSec);
   trap_SnapVector(snap);
   zVelSnapped = snap[2];
-
-  endHeight = (*current)[2];
 
   x = etj_obWatcherX.value;
   ETJump_AdjustPosition(&x);

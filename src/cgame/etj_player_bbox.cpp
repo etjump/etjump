@@ -135,7 +135,7 @@ void PlayerBBox::drawBBox(const clientInfo_t *ci, const centity_t *cent) const {
   //           |/      |/
   //           1 ----- 2
 
-  if (pType == PlayerType::SELF && etj_lerpPmove.integer) {
+  if (pType == PlayerType::SELF && cgame.displayStateValid) {
     VectorAdd(cgame.displayPlayerState.origin, box.mins, corners[0]);
   } else {
     VectorAdd(cent->lerpOrigin, box.mins, corners[0]);

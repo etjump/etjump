@@ -2763,7 +2763,8 @@ template <typename T> int32_t ClientNum(const T *p) {
 }
 
 // mainext.cpp
-void OnClientConnect(int clientNum, qboolean firstTime, qboolean isBot);
+// returns the reason if the connection is denied
+const char *OnClientConnect(int clientNum, qboolean firstTime, qboolean isBot);
 void OnClientBegin(gentity_t *ent);
 void OnClientDisconnect(gentity_t *ent);
 qboolean OnConnectedClientCommand(gentity_t *ent);

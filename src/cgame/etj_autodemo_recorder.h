@@ -69,6 +69,7 @@ class AutoDemoRecorder {
   static std::string createDemoPath(const std::string &name = "");
   static std::string createTimerunDemoPath(const std::string &runName, const std::string &runTime);
   static std::string createDemoTempPath(const std::string &name);
+  static bool isBeingRecorded(const std::string &demo);
   static std::string createTimeString();
   static std::string formatRunTime(int millis);
   void maybeCancelDelayedSave();
@@ -77,5 +78,8 @@ public:
   AutoDemoRecorder(const std::shared_ptr<PlayerEventsHandler> &playerEvents,
                    const std::shared_ptr<ClientCommandsHandler> &consoleCommands);
   ~AutoDemoRecorder();
+
+  // must be called before the pending tasks of the event loop are run at shutdown
+  void shutdown();
 };
 } // namespace ETJump

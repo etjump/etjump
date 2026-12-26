@@ -25,6 +25,7 @@
 #pragma once
 
 #include <array>
+#include <ctime>
 #include <iomanip>
 #include <sstream>
 #include <string>
@@ -33,12 +34,34 @@
 #include "q_shared.h"
 
 #ifdef GAMEDLL
-void QDECL G_LogPrintf(const char *fmt, ...);
+  #include "etj_log.h"
 #else
 void QDECL Com_Printf(const char *msg, ...);
 #endif
 
 namespace TimeUtils {
+// 'std::localtime' and 'std::gmtime' return a pointer to a shared static
+// buffer, which is not safe, as times are read on worker threads as well
+inline std::tm toCalendarTime(const std::time_t time, const bool localtime) {
+  std::tm result{};
+
+#ifdef _WIN32
+  if (localtime) {
+    localtime_s(&result, &time);
+  } else {
+    gmtime_s(&result, &time);
+  }
+#else
+  if (localtime) {
+    localtime_r(&time, &result);
+  } else {
+    gmtime_r(&time, &result);
+  }
+#endif
+
+  return result;
+}
+
 struct Clock {
   int hours;
   int min;
@@ -94,7 +117,7 @@ struct Date {
     }
 
     if (t.tm_year < 70) {
-      throw std::invalid_argument(StringUtils::format("`%s` has to be above year 1970"));
+      throw std::invalid_argument(StringUtils::format("`%s` has to be above year 1970", dateString));
     }
 
     if (t.tm_mday < 1) {
@@ -179,17 +202,16 @@ struct Time {
   }
 
   static Time fromInt(int input) {
-    time_t value = input;
-    tm *t        = std::gmtime(&value);
+    const tm t = toCalendarTime(input, false);
 
     Time time;
-    time.date.year = t->tm_year + 1900;
-    time.date.mon  = t->tm_mon + 1;
-    time.date.day  = t->tm_mday;
+    time.date.year = t.tm_year + 1900;
+    time.date.mon  = t.tm_mon + 1;
+    time.date.day  = t.tm_mday;
 
-    time.clock.hours = t->tm_hour;
-    time.clock.min   = t->tm_min;
-    time.clock.sec   = t->tm_sec;
+    time.clock.hours = t.tm_hour;
+    time.clock.min   = t.tm_min;
+    time.clock.sec   = t.tm_sec;
 
     return time;
   }
@@ -206,7 +228,8 @@ struct Time {
                                                   "format '%s', using default timestamp.",
                                                   __func__, input, format);
 #ifdef GAMEDLL
-      G_LogPrintf("%s\n", err.c_str());
+      // this is also called on worker threads, which must not call into the engine
+      ETJump::Log("time").error("%s", err);
 #elif defined(CGAMEDLL) || defined(UIDLL)
       Com_Printf("%s\n", err.c_str());
 #else

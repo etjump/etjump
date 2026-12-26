@@ -142,6 +142,7 @@ std::pair<bool, std::string> Tokens::moveNearestToken(std::array<float, 3> coord
 
   nearestToken.token->coordinates = coordinates;
   G_SetOrigin(nearestToken.token->entity, coordinates.data());
+  trap_LinkEntity(nearestToken.token->entity);
 
   saveTokens(_filepath);
 
@@ -212,47 +213,47 @@ void Tokens::loadTokens(const std::string &filepath) {
     return;
   }
 
-  const Json::Value eTokens = root["easyTokens"];
-  const Json::Value mTokens = root["mediumTokens"];
-  const Json::Value hTokens = root["hardTokens"];
-
   const auto printError = [&](const std::string &error) {
     logger->error("Could not load configuration from file '%s':", _filepath);
     logger->error(error);
   };
 
-  int idx = 0;
-
-  for (const auto &token : eTokens) {
-    if (!easyTokens[idx].fromJson(token)) {
-      printError(easyTokens[idx].errors);
-      return;
-    }
-
-    easyTokens[idx].data->idx = idx;
-    ++idx;
+  if (!root.isObject()) {
+    printError("JSON root is not an object.");
+    return;
   }
 
-  idx = 0;
-  for (const auto &token : mTokens) {
-    if (!mediumTokens[idx].fromJson(token)) {
-      printError(mediumTokens[idx].errors);
-      return;
+  const Json::Value eTokens = root["easyTokens"];
+  const Json::Value mTokens = root["mediumTokens"];
+  const Json::Value hTokens = root["hardTokens"];
+
+  const auto loadDifficulty = [&](const Json::Value &json, std::array<Token, MAX_TOKENS_PER_DIFFICULTY> &tokens) {
+    size_t idx = 0;
+
+    for (const auto &token : json) {
+      if (idx >= tokens.size()) {
+        printError(
+          StringUtils::format("Too many tokens, the maximum is %d per difficulty.", MAX_TOKENS_PER_DIFFICULTY));
+        return false;
+      }
+
+      if (!tokens[idx].fromJson(token)) {
+        printError(tokens[idx].errors);
+        return false;
+      }
+
+      tokens[idx].data->idx = static_cast<int>(idx);
+      ++idx;
     }
 
-    mediumTokens[idx].data->idx = idx;
-    ++idx;
-  }
+    return true;
+  };
 
-  idx = 0;
-  for (const auto &token : hTokens) {
-    if (!hardTokens[idx].fromJson(token)) {
-      printError(hardTokens[idx].errors);
-      return;
-    }
-
-    hardTokens[idx].data->idx = idx;
-    ++idx;
+  if (!loadDifficulty(eTokens, easyTokens) || !loadDifficulty(mTokens, mediumTokens) ||
+      !loadDifficulty(hTokens, hardTokens)) {
+    // the tokens parsed so far are active, but have no entity
+    reset();
+    return;
   }
 
   createEntities();
@@ -432,7 +433,7 @@ bool Tokens::saveTokens(const std::string &filepath) {
   }
 
   if (!JsonUtils::writeFile(filepath, root, &errors)) {
-    logger->error("Could not save tokens to file '%': ", errors);
+    logger->error("Could not save tokens to file '%s': %s", filepath, errors);
     return false;
   }
 
@@ -441,7 +442,12 @@ bool Tokens::saveTokens(const std::string &filepath) {
 }
 
 bool Tokens::Token::fromJson(const Json::Value &json) {
-  if (json["coordinates"].size() != 3) {
+  if (!json.isObject()) {
+    errors = "Token is not an object.";
+    return false;
+  }
+
+  if (!json["coordinates"].isArray() || json["coordinates"].size() != 3) {
     errors = "Coordinates array should have 3 items.";
     return false;
   }

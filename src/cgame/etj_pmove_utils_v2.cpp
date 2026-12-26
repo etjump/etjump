@@ -117,6 +117,10 @@ void PmoveUtilsV2::setupPmove(pmove_t &pm) {
   pm.pmext->autoSprint   = cg.pmext.autoSprint;
   pm.pmext->sharedWSKeys = cgame.sharedWSKeys;
 
+  // NOTE: incorrect in spec/demo playback, the stuck frames are counted locally
+  VectorCopy(cg.pmext.lastWallbugPos, pm.pmext->lastWallbugPos);
+  pm.pmext->numWallbugFrames = cg.pmext.numWallbugFrames;
+
   // On the first few frames after a map changes/restarts, we have a brief
   // window during which we run the client side pmove code, before the server
   // has run a client think for us. During this time, the client side
@@ -653,10 +657,8 @@ void PmoveUtilsV2::groundTrace(pmove_t &pm, pml_t &pml) {
   traceAllLegs(trace, &pm.pmext->proneLegsOffset, pm.ps->origin, point, pm);
   pml.groundTrace = trace;
 
-  if (pm.pmext->sharedWSKeys.noWallbug) {
-    if (trace.allsolid && pm.ps->pm_type != PM_NOCLIP) {
-      VectorClear(pm.ps->velocity);
-    }
+  if (checkWallbug(pm, pml, trace)) {
+    VectorClear(pm.ps->velocity);
   }
 
   // do something corrective if the trace starts in a solid...

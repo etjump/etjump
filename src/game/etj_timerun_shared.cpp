@@ -26,7 +26,6 @@
 
 #include <stdexcept>
 
-#include "etj_container_utilities.h"
 #include "etj_string_utilities.h"
 
 namespace ETJump {
@@ -128,6 +127,25 @@ std::optional<int> TimerunCommands::parseInteger(const std::string &arg) {
   }
 }
 
+namespace {
+// nullopt if any of the comma separated values is not an integer
+std::optional<std::vector<int>> parseIntegerList(const std::string &arg) {
+  std::vector<int> values;
+
+  for (const auto &value : StringUtils::split(arg, ",")) {
+    const auto parsed = TimerunCommands::parseInteger(value);
+
+    if (!parsed.has_value()) {
+      return std::nullopt;
+    }
+
+    values.push_back(parsed.value());
+  }
+
+  return values;
+}
+} // namespace
+
 TimerunCommands::Start::Start(int clientNum, int startTime, const std::string &runName,
                               const std::optional<int> &previousRecord, bool runHasCheckpoints,
                               std::array<int, MAX_TIMERUN_CHECKPOINTS> checkpoints,
@@ -189,12 +207,31 @@ std::optional<TimerunCommands::Start> TimerunCommands::Start::deserialize(const 
 
   start.previousRecord = parseTime(args[5]);
 
-  start.runHasCheckpoints = std::stoi(args[6]);
+  const auto runHasCheckpoints = parseInteger(args[6]);
+
+  if (!runHasCheckpoints.has_value()) {
+    return std::nullopt;
+  }
+
+  start.runHasCheckpoints = runHasCheckpoints.value() != 0;
+
+  // checkpoints, current run checkpoints and from ETJump 3.7.0 onwards,
+  // the best personal and global segments of the current run
+  std::array<std::vector<int>, 4> lists;
+  const size_t numLists = args.size() >= numExpectedFields + 2 ? lists.size() : 2;
+
+  for (size_t i = 0; i < numLists; i++) {
+    auto list = parseIntegerList(args[i + 7]);
+
+    if (!list.has_value()) {
+      return std::nullopt;
+    }
+
+    lists[i] = std::move(list.value());
+  }
 
   unsigned idx = 0;
-  for (const auto &v : Container::map(StringUtils::split(args[7], ","), [](const auto &c) {
-         return std::stoi(c);
-       })) {
+  for (const auto &v : lists[0]) {
     if (idx >= start.checkpoints.size()) {
       break;
     }
@@ -205,9 +242,7 @@ std::optional<TimerunCommands::Start> TimerunCommands::Start::deserialize(const 
   }
 
   idx = 0;
-  for (const auto &v : Container::map(StringUtils::split(args[8], ","), [](const auto &c) {
-         return std::stoi(c);
-       })) {
+  for (const auto &v : lists[1]) {
     if (idx >= start.currentRunCheckpoints.size()) {
       break;
     }
@@ -222,9 +257,7 @@ std::optional<TimerunCommands::Start> TimerunCommands::Start::deserialize(const 
   // in old demos, since they were never tracked to begin with
   if (args.size() >= numExpectedFields + 2) {
     idx = 0;
-    for (const auto &v : Container::map(StringUtils::split(args[9], ","), [](const auto &c) {
-           return std::stoi(c);
-         })) {
+    for (const auto &v : lists[2]) {
       if (idx >= start.currentRunBestPersonalSegments.size()) {
         break;
       }
@@ -235,9 +268,7 @@ std::optional<TimerunCommands::Start> TimerunCommands::Start::deserialize(const 
     }
 
     idx = 0;
-    for (const auto &v : Container::map(StringUtils::split(args[10], ","), [](const auto &c) {
-           return std::stoi(c);
-         })) {
+    for (const auto &v : lists[3]) {
       if (idx >= start.currentRunBestGlobalSegments.size()) {
         break;
       }
@@ -296,6 +327,9 @@ TimerunCommands::Checkpoint::deserialize(const std::vector<std::string> &args) {
   if (!cpn.has_value()) {
     return std::nullopt;
   }
+  if (cpn.value() < 0 || cpn.value() >= MAX_TIMERUN_CHECKPOINTS) {
+    return std::nullopt;
+  }
   cp.checkpointNum = cpn.value();
 
   auto time = parseTime(args[4]);
@@ -313,7 +347,7 @@ TimerunCommands::Checkpoint::deserialize(const std::vector<std::string> &args) {
   // ETJump 3.3.0 onwards, the checkpoint index we've hit is part of the command
   auto cpi = parseInteger(args[6]);
 
-  if (!cpi.has_value()) {
+  if (!cpi.has_value() || cpi.value() < 0 || cpi.value() >= MAX_TIMERUN_CHECKPOINTS) {
     return std::nullopt;
   }
 
@@ -335,7 +369,7 @@ std::string TimerunCommands::Interrupt::serialize() const {
 
 std::optional<TimerunCommands::Interrupt>
 TimerunCommands::Interrupt::deserialize(const std::vector<std::string> &args) {
-  if (args[0] != "timerun" || args[1] != "interrupt") {
+  if (args.size() < 3 || args[0] != "timerun" || args[1] != "interrupt") {
     return std::nullopt;
   }
 
@@ -355,7 +389,7 @@ std::string TimerunCommands::Completion::serialize() const {
 
 std::optional<TimerunCommands::Completion>
 TimerunCommands::Completion::deserialize(const std::vector<std::string> &args) {
-  if (args[0] != "timerun" || args[1] != "completion") {
+  if (args.size() < 6 || args[0] != "timerun" || args[1] != "completion") {
     return std::nullopt;
   }
 
@@ -387,7 +421,7 @@ std::string TimerunCommands::Record::serialize() const {
 }
 
 std::optional<TimerunCommands::Record> TimerunCommands::Record::deserialize(const std::vector<std::string> &args) {
-  if (args[0] != "timerun" || args[1] != "record") {
+  if (args.size() < 6 || args[0] != "timerun" || args[1] != "record") {
     return std::nullopt;
   }
 
@@ -417,7 +451,7 @@ std::string TimerunCommands::Stop::serialize() const {
 }
 
 std::optional<TimerunCommands::Stop> TimerunCommands::Stop::deserialize(const std::vector<std::string> &args) {
-  if (args[0] != "timerun" || args[1] != "stop") {
+  if (args.size() < 5 || args[0] != "timerun" || args[1] != "stop") {
     return std::nullopt;
   }
 

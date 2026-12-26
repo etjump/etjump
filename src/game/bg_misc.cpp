@@ -2199,8 +2199,10 @@ BG_AkimboSidearm
 int BG_AkimboSidearm(int weaponNum) {
   switch (weaponNum) {
     case WP_AKIMBO_COLT:
+    case WP_AKIMBO_SILENCEDCOLT:
       return WP_COLT;
     case WP_AKIMBO_LUGER:
+    case WP_AKIMBO_SILENCEDLUGER:
       return WP_LUGER;
     default:
       return WP_NONE;

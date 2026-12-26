@@ -59,7 +59,8 @@ bool CallvoteCompletions::complete(const std::vector<std::string> &args) const {
   }
 
   for (const auto &completion : argCompletions) {
-    if (args[0] == completion.arg || CommandCompletions::isAlias(args[0], completion.aliases)) {
+    // the arguments are lowercased, some of the votes are not
+    if (StringUtils::iEqual(args[0], completion.arg) || CommandCompletions::isAlias(args[0], completion.aliases)) {
       if (completion.fn == nullptr) {
         return false;
       }

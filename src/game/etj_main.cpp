@@ -40,7 +40,11 @@ std::vector<std::function<void(int levelTime)>> runFrameCallbacks;
 void InitBannerSystem() {
   ETJump::BannerSystem::Options options;
   options.interval = g_bannerTime.integer;
-  options.location = static_cast<ETJump::BannerSystem::Location>(g_bannerLocation.integer);
+  // an unknown location is printed like 'Top'
+  options.location =
+    g_bannerLocation.integer >= ETJump::BannerSystem::Center && g_bannerLocation.integer <= ETJump::BannerSystem::Left
+      ? static_cast<ETJump::BannerSystem::Location>(g_bannerLocation.integer)
+      : ETJump::BannerSystem::Top;
   if (strlen(g_banner1.string) > 0)
     options.messages.push_back(g_banner1.string);
   if (strlen(g_banner2.string) > 0)

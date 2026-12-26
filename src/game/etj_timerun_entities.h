@@ -37,6 +37,7 @@ private:
 
 protected:
   static void setTimerunIndex(gentity_t *self);
+  static void setCheckpointIndex(gentity_t *self);
   static bool canActivate(gentity_t *activator);
   static int getOrSetTimerunIndex(const std::string &runName);
   static bool canStartTimerun(const gentity_t *self, const gentity_t *activator, int clientNum, float speed);

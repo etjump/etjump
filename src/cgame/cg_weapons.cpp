@@ -6090,6 +6090,9 @@ void CG_Bullet(vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, i
     return;
   }
 
+  // for mounted guns the source is the gun, and 'otherEntNum2' the player firing it
+  const int shooterNum = ETJump::isValidClientNum(sourceEntityNum) ? sourceEntityNum : otherEntNum2;
+
   // Arnout: snap tracers for MG42 to viewangle of client when antilag
   // is enabled
   if (cgs.antilag && otherEntNum2 == cg.snap->ps.clientNum &&
@@ -6110,7 +6113,7 @@ void CG_Bullet(vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, i
     VectorMA(end, r, right, end);
     VectorMA(end, u, up, end);
 
-    ETJump::cgame.utils.trace->filteredTrace(sourceEntityNum, &tr, muzzle, nullptr, nullptr, end, 0, MASK_SHOT);
+    ETJump::cgame.utils.trace->filteredTrace(shooterNum, &tr, muzzle, nullptr, nullptr, end, 0, MASK_SHOT);
 
     SnapVectorTowards(tr.endpos, muzzle);
     VectorCopy(tr.endpos, end);
@@ -6277,7 +6280,7 @@ void CG_Bullet(vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, i
         VectorMA(start, waterfraction, dist, end2);
 
         // TODO: regarding the comment below, should this use 'end2'...?
-        ETJump::cgame.utils.trace->filteredTrace(sourceEntityNum, &trace2, start, nullptr, nullptr, end, 0,
+        ETJump::cgame.utils.trace->filteredTrace(shooterNum, &trace2, start, nullptr, nullptr, end, 0,
                                                  MASK_SHOT | MASK_WATER);
 
         trap_S_StartSound(end, -1, CHAN_AUTO, cgs.media.sfx_bullet_waterhit[rand() % 5]);
@@ -6295,8 +6298,8 @@ void CG_Bullet(vec3_t end, int sourceEntityNum, vec3_t normal, qboolean flesh, i
         VectorNormalizeFast(dir);
         VectorMA(end, 4, dir, end);
 
-        ETJump::cgame.utils.trace->filteredTrace(sourceEntityNum, &trace, start, nullptr, nullptr, end, 0, MASK_SHOT);
-        ETJump::cgame.utils.trace->filteredTrace(sourceEntityNum, &trace2, start, nullptr, nullptr, end, 0,
+        ETJump::cgame.utils.trace->filteredTrace(shooterNum, &trace, start, nullptr, nullptr, end, 0, MASK_SHOT);
+        ETJump::cgame.utils.trace->filteredTrace(shooterNum, &trace2, start, nullptr, nullptr, end, 0,
                                                  MASK_SHOT | MASK_WATER);
 
         if (trace.fraction != trace2.fraction) {

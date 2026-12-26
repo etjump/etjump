@@ -140,7 +140,7 @@ void SnaphudV2::updateSnaphud(const SnaphudData::State &s) {
     case SnaphudStyle::BORDER:
       snaphud.borderOnly = true;
       snaphud.borderThickness =
-        std::clamp(etj_snapHUDBorderThickness.value, 0.1f, std::min(etj_snapHUDHeight.value * 2, 10.0f));
+        std::clamp(etj_snapHUDBorderThickness.value, 0.1f, std::clamp(etj_snapHUDHeight.value * 2, 0.1f, 10.0f));
       break;
     default:
       snaphud.borderOnly = false;

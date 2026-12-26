@@ -170,13 +170,16 @@ void DemoQueue::setManualSkip() {
 }
 
 void DemoQueue::start() const {
-  if (playbackActive()) {
+  // 'playbackActive' prints that the queue is not active
+  if (etj_demoQueueCurrent.string[0] != '\0') {
     uiInfo.uiDC.Print("Already playing back demo queue. Use ^3'demoQueue "
                       "restart' ^7to restart playback from the beginning.\n");
+    disableManualSkip();
     return;
   }
 
   if (!canStartPlayback()) {
+    disableManualSkip();
     return;
   }
 
@@ -352,7 +355,7 @@ bool DemoQueue::isValidCommand(const std::string &cmd) const {
 bool DemoQueue::canStartPlayback() const {
   if (queue.empty()) {
     const std::string demoDir = etj_demoQueueDir.string[0] == '\0' ? "" : "/" + std::string(etj_demoQueueDir.string);
-    uiInfo.uiDC.Print("No demos found. Make ^3'etj_demoQueueDir' ^7points to "
+    uiInfo.uiDC.Print("No demos found in ^3'demos%s'^7. Make sure ^3'etj_demoQueueDir' ^7points to "
                       "the correct directory.\n",
                       demoDir.c_str());
     return false;

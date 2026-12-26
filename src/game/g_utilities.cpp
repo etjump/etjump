@@ -1,3 +1,4 @@
+#include <limits>
 #include <vector>
 
 #include "etj_local.h"
@@ -48,7 +49,15 @@ Arguments GetSayArgs(int start /*= 0*/) {
 
 bool ToInt(const string &toConvert, int &value) {
   try {
-    value = std::stoi(toConvert);
+    size_t pos       = 0;
+    const int parsed = std::stoi(toConvert, &pos);
+
+    // trailing garbage, e.g. '2h'
+    if (pos != toConvert.length()) {
+      return false;
+    }
+
+    value = parsed;
   } catch (...) {
     return false;
   }
@@ -57,7 +66,20 @@ bool ToInt(const string &toConvert, int &value) {
 
 bool ToUnsigned(const std::string &toConvert, unsigned &value) {
   try {
-    value = std::stoul(toConvert);
+    size_t pos                      = 0;
+    const unsigned long long parsed = std::stoull(toConvert, &pos);
+
+    // trailing garbage, e.g. '2h'
+    if (pos != toConvert.length()) {
+      return false;
+    }
+
+    // 'std::stoull' accepts a sign and wraps negative numbers around
+    if (toConvert.find('-') != std::string::npos || parsed > std::numeric_limits<unsigned>::max()) {
+      return false;
+    }
+
+    value = static_cast<unsigned>(parsed);
   } catch (...) {
     return false;
   }

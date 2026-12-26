@@ -162,6 +162,8 @@ static void parseChangelogs() {
   const std::vector<std::string> files = StringUtils::split(CHANGELOG_CVARS, "|");
   const std::string path               = "ui/changelog/";
 
+  uiInfo.latestChangelog.clear();
+
   for (const auto &file : files) {
     try {
       const File fIn(path + file + ".txt");
@@ -183,6 +185,11 @@ static void parseChangelogs() {
       }
 
       uiInfo.changelogs[file] = StringUtils::join(lines, "\n");
+
+      // the files are listed from newest to oldest
+      if (uiInfo.latestChangelog.empty()) {
+        uiInfo.latestChangelog = file;
+      }
     } catch (const std::exception &) {
       Com_Printf(S_COLOR_RED "%s: failed to open changelog '%s.txt' for reading.\n", __func__, file.c_str());
     }

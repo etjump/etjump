@@ -141,6 +141,10 @@ void TargetSpawnRelay::validateSpawnRelayEntities() {
   spawnRelayEntities.erase(spawnRelayEntities.begin(), spawnRelayEntities.end());
 }
 
+void TargetSpawnRelay::clearSpawnRelayEntities() {
+  spawnRelayEntities.clear();
+}
+
 void TargetSpawnRelay::invalidateSpawnRelayPointers(const gentity_t *ent) {
   if (!ent->team) {
     level.spawnRelayEntities.alliesRelay    = nullptr;

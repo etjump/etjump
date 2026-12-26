@@ -107,22 +107,30 @@ std::string Session::Guid(const gentity_t *ent) const {
   return clients_[ClientNum(ent)].guid;
 }
 
-void Session::ReadSessionData(int clientNum) {
+bool Session::ReadSessionData(int clientNum) {
   G_DPrintf("Session::ReadSessionData called for %d\n", clientNum);
 
   char sessionData[MAX_CVAR_VALUE_STRING] = "\0";
 
   trap_Cvar_VariableStringBuffer(va("etjumpsession%i", clientNum), sessionData, sizeof(sessionData));
 
-  char guidBuf[MAX_CVAR_VALUE_STRING]          = "\0";
-  char hwidBuf[MAX_CVAR_VALUE_STRING]          = "\0";
-  char sessStartTimeBuf[MAX_CVAR_VALUE_STRING] = "\0";
+  // the guid and hwid are empty if the client had not authenticated yet,
+  // so the fields can't be read with 'sscanf', which skips repeated spaces
+  const std::string data = sessionData;
+  const size_t guidEnd   = data.find(' ');
+  const size_t hwidEnd   = guidEnd == std::string::npos ? std::string::npos : data.find(' ', guidEnd + 1);
 
-  sscanf(sessionData, "%s %s %s", guidBuf, hwidBuf, sessStartTimeBuf);
+  if (hwidEnd == std::string::npos) {
+    return false;
+  }
 
-  clients_[clientNum].guid             = guidBuf;
-  clients_[clientNum].hwid             = hwidBuf;
-  clients_[clientNum].sessionStartTime = Q_atoi(sessStartTimeBuf);
+  clients_[clientNum].guid             = data.substr(0, guidEnd);
+  clients_[clientNum].hwid             = data.substr(guidEnd + 1, hwidEnd - guidEnd - 1);
+  clients_[clientNum].sessionStartTime = Q_atoi(data.c_str() + hwidEnd + 1);
+
+  if (clients_[clientNum].guid.empty()) {
+    return false;
+  }
 
   GetUserAndLevelData(clientNum);
 
@@ -131,6 +139,8 @@ void Session::ReadSessionData(int clientNum) {
   } else if (!clients_[clientNum].level) {
     G_Error("client %d has no level.\n", clientNum);
   }
+
+  return true;
 }
 
 void Session::OnGuidReceived(gentity_t *ent) {
@@ -154,6 +164,11 @@ bool Session::GuidReceived(gentity_t *ent) {
   char guidBuf[MAX_CVAR_VALUE_STRING];
   char hwidBuf[MAX_CVAR_VALUE_STRING];
   const std::string cleanName = StringUtils::sanitize(ent->client->pers.netname);
+
+  // a client authenticates once per connection, when the server asks for it
+  if (clients_[clientNum].user) {
+    return false;
+  }
 
   // Client sends 'AUTHENTICATE guid hwid'
   constexpr int ARGC = 3;
@@ -246,6 +261,12 @@ void Session::GetUserAndLevelData(int clientNum) {
 
 void Session::ParsePermissions(int clientNum) {
   clients_[clientNum].permissions.reset();
+
+  // null until the client has authenticated
+  if (!clients_[clientNum].user || !clients_[clientNum].level) {
+    return;
+  }
+
   // First parse level commands then user commands (as user commands
   // override level ones)
   std::string commands = clients_[clientNum].level->commands + clients_[clientNum].user->commands;
@@ -347,6 +368,7 @@ bool Session::SetLevel(int id, int level) {
 
   for (int i = 0; i < MAX_CLIENTS; i++) {
     if (clients_[i].user && clients_[i].user->id == id) {
+      clients_[i].level = game.levels->GetLevel(level);
       ParsePermissions(i);
       Printer::chat(g_entities + i, va("^3setlevel: ^7you are now a level %d user.", level));
     }
@@ -494,7 +516,11 @@ int Session::LevelDeleted(int adminLevel) {
   int usersReseted = database_->ResetUsersWithLevel(adminLevel);
 
   for (int i = 0; i < level.numConnectedClients; i++) {
-    int clientNum             = level.sortedClients[i];
+    int clientNum = level.sortedClients[i];
+    if (!clients_[clientNum].user) {
+      continue;
+    }
+
     clients_[clientNum].level = game.levels->GetLevel(clients_[clientNum].user->level);
     ParsePermissions(clientNum);
   }

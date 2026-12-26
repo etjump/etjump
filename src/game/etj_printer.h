@@ -100,7 +100,7 @@ public:
       StringUtils::wrapWords(formatMessage(std::forward<Fmt>(message), fargs...), '\n', BYTES_PER_PACKET);
 
     for (const auto &split : splits) {
-      G_LogPrintf(split.c_str());
+      G_LogPrintf("%s", split.c_str());
     }
   }
 

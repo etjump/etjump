@@ -1328,7 +1328,7 @@ void CG_PlayVoiceChat(bufferedVoiceChat_t *vchat) {
     const team_t team =
       ETJump::isValidClientNum(vchat->clientNum) ? cgs.clientinfo[vchat->clientNum].team : TEAM_SPECTATOR;
     CG_AddToTeamChat(vchat->message, team);
-    CG_Printf(va("[skipnotify]%s\n", vchat->message)); // JPW NERVE
+    CG_Printf("[skipnotify]%s\n", vchat->message); // JPW NERVE
   }
   voiceChatBuffer[cg.voiceChatBufferOut].snd = 0;
 }

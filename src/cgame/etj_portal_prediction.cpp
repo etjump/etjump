@@ -99,7 +99,8 @@ void PortalPrediction::clear() {
   confirmedPortals = {};
 }
 
-void PortalPrediction::checkFire(const playerState_t &before, const playerState_t &after, const usercmd_t &cmd) {
+void PortalPrediction::checkFire(const playerState_t &before, const playerState_t &after, const usercmd_t &cmd,
+                                 const usercmd_t &oldCmd) {
   if (!active) {
     return;
   }
@@ -129,7 +130,8 @@ void PortalPrediction::checkFire(const playerState_t &before, const playerState_
     return;
   }
 
-  const int32_t eType    = cmd.wbuttons & WBUTTON_ATTACK2 ? ET_PORTAL_RED : ET_PORTAL_BLUE;
+  // server checks the buttons of the previous command as well, see 'FireWeapon'
+  const int32_t eType    = (cmd.wbuttons | oldCmd.wbuttons) & WBUTTON_ATTACK2 ? ET_PORTAL_RED : ET_PORTAL_BLUE;
   const int32_t fireTime = after.commandTime;
   const auto &prev       = prevPortals[typeIndex(eType)];
 

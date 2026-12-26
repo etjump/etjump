@@ -1733,7 +1733,11 @@ const char *ClientConnect(int clientNum, qboolean firstTime, qboolean isBot) {
 
   // Zero: has to be here because else it'll reset the ip we'll
   // set a bit later
-  OnClientConnect(clientNum, firstTime, isBot);
+  const char *denied = OnClientConnect(clientNum, firstTime, isBot);
+
+  if (denied) {
+    return denied;
+  }
 
   // IP filtering
   // https://zerowing.idsoftware.com/bugzilla/show_bug.cgi?id=500

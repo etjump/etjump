@@ -149,6 +149,8 @@ void TimerunV2::clientConnect(int clientNum, int userId) {
 }
 
 void TimerunV2::clientDisconnect(int clientNum) {
+  // other clients would keep showing the run for the next player in this slot
+  interrupt(clientNum);
   _players[clientNum] = nullptr;
 }
 
@@ -171,7 +173,8 @@ public:
 void TimerunV2::computeRanks() {
   const std::string func = __func__;
 
-  auto task = [this]() {
+  // the map list reads main thread state, so it can't be built in the task
+  auto task = [this, maps = game.mapStatistics->getMaps()]() {
     ensureInitialized();
 
     auto start   = std::chrono::high_resolution_clock::now();
@@ -195,7 +198,6 @@ void TimerunV2::computeRanks() {
     std::map<UserId, std::string> latestName{};
     const double maxPointsPerRun = 1000.0;
 
-    const auto maps = game.mapStatistics->getMaps();
     const std::unordered_set<std::string> validMaps(maps.cbegin(), maps.cend());
 
     for (const auto &r : records) {
@@ -431,6 +433,18 @@ void TimerunV2::checkRecord(Player *player) {
     result->clientNum          = clientNum;
     result->bestSegmentUpdates = std::move(bestSegmentUpdates);
 
+    // resolve most relevant season here, as '_activeSeasons' may be
+    // modified by the worker thread, which can result in the most
+    // relevant season being changed by the time we get to the callback
+    const auto *const mostRelevantSeason = getMostRelevantSeason();
+
+    if (mostRelevantSeason == nullptr) {
+      throw std::runtime_error(
+        "No active timerun season found while checking the record. Check the timerun database configuration.");
+    }
+
+    result->mostRelevantSeasonId = mostRelevantSeason->id;
+
     // go through old records and update any records we might have beaten
     for (const auto &[seasonId, isNewRecord] : isNewRecordForSeason) {
       if (!isNewRecord) {
@@ -461,7 +475,7 @@ void TimerunV2::checkRecord(Player *player) {
         // store the old record
         if (seasonId == Timerun::DEFAULT_SEASON_ID) {
           result->previousOverallRecord = topRecordIt->second;
-        } else {
+        } else if (seasonId == result->mostRelevantSeasonId) {
           result->previousSeasonalRecord = topRecordIt->second;
         }
 
@@ -486,18 +500,7 @@ void TimerunV2::checkRecord(Player *player) {
       result->playerPreviousOverallRecord = *playerPreviousOverallRecordIt->second;
     }
 
-    // resolve most relevant season here, as '_activeSeasons' may be
-    // modified by the worker thread, which can result in the most
-    // relevant season being changed by the time we get to the callback
-    const auto *const mostRelevantSeason = getMostRelevantSeason();
-
-    if (mostRelevantSeason == nullptr) {
-      throw std::runtime_error(
-        "No active timerun season found while checking the record. Check the timerun database configuration.");
-    }
-
-    result->mostRelevantSeasonId = mostRelevantSeason->id;
-    result->activeSeasons        = _activeSeasons;
+    result->activeSeasons = _activeSeasons;
 
     return result;
   };
@@ -609,6 +612,8 @@ void TimerunV2::checkRecord(Player *player) {
       if (seasonId == Timerun::DEFAULT_SEASON_ID || seasonId == checkRecordResult->mostRelevantSeasonId) {
         continue;
       }
+
+      diffString.clear();
 
       if (record.second.previousTime.has_value()) {
         diffString =
@@ -753,7 +758,7 @@ void TimerunV2::checkRecord(Player *player) {
     // Otherwise the player didn't have a time set on the run at all,
     // so we should send a record so autodemo can save the demo.
     if (!isNewRecord) {
-      if (playerPreviousRecord && playerPreviousRecord < completionTime) {
+      if (playerPreviousRecord && playerPreviousRecord <= completionTime) {
         Printer::commandAll(TimerunCommands::Completion(
                               clientNum, completionTime,
                               checkRecordResult->playerPreviousOverallRecord.has_value()
@@ -902,16 +907,28 @@ TimerunV2::Player *TimerunV2::findPlayerByUserId(int32_t userId) {
   return nullptr;
 }
 
+namespace {
+constexpr int32_t START_FAIL_PRINT_INTERVAL = 5000;
+} // namespace
+
 TimerunV2::Player *TimerunV2::setupPlayerData(const int clientNum, const std::string &runName,
                                               const std::string &playerName, const int currentTimeMs) const {
   auto *const player = _players[clientNum].get();
 
   if (!player) {
-    _logger->error("%s: failed to start run '%s' for client %d: timerun player data is not loaded yet "
-                   "or the client disconnected.",
-                   __func__, runName, clientNum);
-    Printer::chat(clientNum, "Your timerun could not be started because your timerun data is not loaded yet. "
-                             "Try again in a moment, or reconnect if this keeps happening.");
+    gclient_t *const client = g_entities[clientNum].client;
+
+    // start triggers fire every frame while the player is inside of them,
+    // and unlike the center prints of other start failures, these lines stack up
+    if (level.time > client->timerunLastStartFailPrintTime + START_FAIL_PRINT_INTERVAL) {
+      _logger->error("%s: failed to start run '%s' for client %d: timerun player data is not loaded yet "
+                     "or the client disconnected.",
+                     __func__, runName, clientNum);
+      Printer::chat(clientNum, "Your timerun could not be started because your timerun data is not loaded yet. "
+                               "Try again in a moment, or reconnect if this keeps happening.");
+      client->timerunLastStartFailPrintTime = level.time;
+    }
+
     return nullptr;
   }
 
@@ -919,12 +936,15 @@ TimerunV2::Player *TimerunV2::setupPlayerData(const int clientNum, const std::st
     return nullptr;
   }
 
+  // a savepos file can name a run that is not on the map
+  const int runIndex = indexForRunname(runName);
+
   player->running           = true;
   player->name              = playerName;
   player->startTime         = currentTimeMs;
   player->completionTime    = std::nullopt;
   player->activeRunName     = runName;
-  player->runHasCheckpoints = level.checkpointsCount[indexForRunname(runName)] != 0;
+  player->runHasCheckpoints = runIndex < level.timerunNamesCount && level.checkpointsCount[runIndex] != 0;
   player->checkpointTimes.fill(TIMERUN_CHECKPOINT_NOT_SET);
   player->checkpointIndicesHit.fill(false);
   player->bestPersonalSegments.fill(false);

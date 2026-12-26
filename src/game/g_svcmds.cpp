@@ -719,7 +719,7 @@ static void runScriptEvent() {
     // entities sharing a scriptname run the same script, so listing the first one is enough
     listScriptEvents(target);
   } else {
-    gentity_t *ent = g_entities[0].client ? &g_entities[0] : nullptr;
+    gentity_t *ent = g_entities[0].client->pers.connected == CON_CONNECTED ? &g_entities[0] : nullptr;
     fireScriptEvent(ent, name);
   }
 }

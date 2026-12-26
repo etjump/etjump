@@ -110,6 +110,67 @@ TEST_F(TimerunSharedTests, Start_ShouldDeserialize_IfNoPreviousRecord) {
   ASSERT_FALSE(deserialized.value().previousRecord.has_value());
 }
 
+TEST_F(TimerunSharedTests, Start_ShouldNotDeserializeMalformedNumbers) {
+  const std::vector<std::string> valid = {"timerun",
+                                          "start",
+                                          "1",
+                                          "2",
+                                          "3",
+                                          "-1",
+                                          "1",
+                                          "1,2,3,4,5,6,7,8,9,10,11,12,13,14,-1,-1",
+                                          "1,2,3,4,5,6,7,8,9,10,-1,-1,-1,-1,-1,-1",
+                                          "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+                                          "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0"};
+  ASSERT_TRUE(TimerunCommands::Start::deserialize(valid).has_value());
+
+  // 'runHasCheckpoints' and the four lists
+  for (size_t i = 6; i < valid.size(); i++) {
+    for (const std::string malformed : {"", "x", "1,x,3", "99999999999999999999"}) {
+      // a single number is parsed up to the first invalid character
+      if (i == 6 && malformed == "1,x,3") {
+        continue;
+      }
+
+      auto args = valid;
+      args[i]   = malformed;
+
+      std::optional<TimerunCommands::Start> start;
+      ASSERT_NO_THROW(start = TimerunCommands::Start::deserialize(args)) << "arg " << i << ": '" << malformed << "'";
+      ASSERT_FALSE(start.has_value()) << "arg " << i << ": '" << malformed << "'";
+    }
+  }
+}
+
+TEST_F(TimerunSharedTests, Commands_ShouldNotDeserializeWithMissingArguments) {
+  const std::vector<std::vector<std::string>> commands = {
+    {"timerun", "interrupt", "1"},
+    {"timerun", "completion", "1", "2", "3", "run"},
+    {"timerun", "record", "1", "2", "3", "run"},
+    {"timerun", "stop", "1", "2", "run"},
+    {"timerun", "checkpoint", "1", "2", "3", "run"},
+    {"timerun", "start", "1", "2", "run", "-1", "1", "1,2", "1,2"},
+  };
+
+  for (const auto &command : commands) {
+    // every length that is too short, down to the two arguments the caller guarantees
+    for (size_t size = 2; size <= command.size(); size++) {
+      const std::vector<std::string> args(command.cbegin(), command.cbegin() + static_cast<std::ptrdiff_t>(size));
+      const bool complete = size == command.size();
+
+      ASSERT_NO_THROW({
+        const bool parsed = TimerunCommands::Interrupt::deserialize(args).has_value() ||
+                            TimerunCommands::Completion::deserialize(args).has_value() ||
+                            TimerunCommands::Record::deserialize(args).has_value() ||
+                            TimerunCommands::Stop::deserialize(args).has_value() ||
+                            TimerunCommands::Checkpoint::deserialize(args).has_value() ||
+                            TimerunCommands::Start::deserialize(args).has_value();
+        ASSERT_EQ(parsed, complete) << command[1] << " with " << size << " arguments";
+      });
+    }
+  }
+}
+
 TEST_F(TimerunSharedTests, Checkpoint_ShouldSerialize) {
   auto checkpoint = TimerunCommands::Checkpoint(1, 2, 3, "4", 5, true, false);
 
@@ -133,6 +194,20 @@ TEST_F(TimerunSharedTests, Checkpoint_ShouldDeserialize_BestSegments) {
   ASSERT_EQ(checkpoint.value().checkpointIndex, 5);
   ASSERT_TRUE(checkpoint.value().bestPersonalSegment);
   ASSERT_TRUE(checkpoint.value().bestGlobalSegment);
+}
+
+TEST_F(TimerunSharedTests, Checkpoint_ShouldNotDeserializeOutOfRangeCheckpointNum) {
+  for (const std::string num : {"-1", "16", "100000"}) {
+    auto args = std::vector<std::string>{"timerun", "checkpoint", "1", num, "3", "4", "5"};
+    ASSERT_FALSE(TimerunCommands::Checkpoint::deserialize(args).has_value());
+  }
+}
+
+TEST_F(TimerunSharedTests, Checkpoint_ShouldNotDeserializeOutOfRangeCheckpointIndex) {
+  for (const std::string index : {"-1", "16", "100000"}) {
+    auto args = std::vector<std::string>{"timerun", "checkpoint", "1", "2", "3", "4", index};
+    ASSERT_FALSE(TimerunCommands::Checkpoint::deserialize(args).has_value());
+  }
 }
 
 TEST_F(TimerunSharedTests, Checkpoint_ShouldDeserializeWithoutCheckpointIndex) {

@@ -1967,7 +1967,7 @@ void TimerunV2::loadCheckpoints(int clientNum, const std::string &mapName, const
     std::string message;
     int matchedCount       = 0;
     const auto matchedRuns = _repository->getRunsForName(mapName, runName, false, true);
-    auto it                = std::find(matchedRuns.cbegin(), matchedRuns.cend(), runName);
+    auto it                = std::find(matchedRuns.cbegin(), matchedRuns.cend(), sanitizedRunName);
 
     if (it != matchedRuns.cend()) {
       matchedRun = *it;

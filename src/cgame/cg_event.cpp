@@ -1446,6 +1446,14 @@ namespace ETJump {
 static int32_t adjustedEventNum(const entityState_t &es, const int32_t event) {
   int32_t adjustedEvent = event;
 
+  // adjust freestanding events to account for any added entity types
+  // freestanding events always have an eType > ET_EVENTS
+  // this must run first, as the shifts below compare against
+  // the event number that the demo was recorded with
+  if (ETJump::cgame.demo.compatibility->adjustEventNums && es.eType > ET_EVENTS) {
+    adjustedEvent += ETJump::cgame.demo.compatibility->freestandingEventOffset();
+  }
+
   // shift event numbers following the insertion of
   // 'EV_GENERAL_CLIENT_SOUND_VOLUME' in the middle of entity_events_t in 2.3.0
   if (ETJump::cgame.demo.compatibility->flags.adjustEvGeneralClientSoundVolume) {
@@ -1474,12 +1482,6 @@ static int32_t adjustedEventNum(const entityState_t &es, const int32_t event) {
     } else if (adjustedEvent > EV_PORTAL_TELEPORT) {
       adjustedEvent--;
     }
-  }
-
-  // adjust freestanding events to account for any added entity types
-  // freestanding events always have an eType > ET_EVENTS
-  if (ETJump::cgame.demo.compatibility->adjustEventNums && es.eType > ET_EVENTS) {
-    adjustedEvent = ETJump::cgame.demo.compatibility->adjustedEventNum(adjustedEvent);
   }
 
   return adjustedEvent;

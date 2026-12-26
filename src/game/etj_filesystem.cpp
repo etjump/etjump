@@ -65,8 +65,17 @@ bool FileSystem::remove(const std::string &file) {
 }
 
 bool FileSystem::exists(const std::string &file) {
-  const int length = trap_FS_FOpenFile(file.c_str(), nullptr, FS_READ);
-  return length > File::FILE_NOT_FOUND;
+  // engines write to the handle without a null check
+  // when they reject the path, e.g. if it contains '..'
+  fileHandle_t handle = File::INVALID_FILE_HANDLE;
+  trap_FS_FOpenFile(file.c_str(), &handle, FS_READ);
+
+  if (handle == File::INVALID_FILE_HANDLE) {
+    return false;
+  }
+
+  trap_FS_FCloseFile(handle);
+  return true;
 }
 
 bool FileSystem::isLocalFile(const std::string &file) {

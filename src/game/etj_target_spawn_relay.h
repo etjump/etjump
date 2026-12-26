@@ -36,6 +36,11 @@ public:
 
   static void spawn(gentity_t *ent);
   static void validateSpawnRelayEntities();
+  // must be called before the entities of a map are spawned: an error during
+  // map init skips the validation, the module might be loaded again into
+  // the same image, which keeps the entities (see FatalErrorBoundary),
+  // and some builds never unload it at all
+  static void clearSpawnRelayEntities();
   // handles invalidating the pointers to the spawn relay entities,
   // if they are deleted by the game by some means
   static void invalidateSpawnRelayPointers(const gentity_t *ent);

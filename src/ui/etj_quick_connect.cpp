@@ -50,12 +50,24 @@ bool QuickConnect::parseServers() {
     return false;
   }
 
+  if (!root.isArray()) {
+    uiInfo.uiDC.Print(S_COLOR_YELLOW "%s: Failed to parse quick connect file:\nJSON root is not an array.\n", __func__);
+    return false;
+  }
+
   const int max = std::min(MAX_QUICKCONNECT_SERVERS, static_cast<int>(root.size()));
   servers.clear();
 
   for (int i = 0; i < max; i++) {
     QuickConnectServer server{};
     const Json::Value &current = root[i];
+
+    if (!current.isObject()) {
+      // + 1 for user-facing index
+      uiInfo.uiDC.Print(S_COLOR_YELLOW "%s: Failed to parse server #%i from quick connect file:\nnot an object.\n",
+                        __func__, i + 1);
+      continue;
+    }
 
     if (!JsonUtils::parseValue(server.serverName, current["serverName"], &err, "serverName") ||
         !JsonUtils::parseValue(server.ip, current["ip"], &err, "ip") ||
@@ -67,6 +79,7 @@ bool QuickConnect::parseServers() {
       continue;
     }
 
+    server.fileIndex = i;
     servers.push_back(std::move(server));
   }
 
@@ -179,8 +192,14 @@ void QuickConnect::updateServerNames() const {
   }
 
   for (auto &server : root) {
+    std::string ip;
+
+    if (!server.isObject() || !JsonUtils::parseValue(ip, server["ip"])) {
+      continue;
+    }
+
     for (const auto &srv : servers) {
-      if (srv.ip == server["ip"].asString()) {
+      if (srv.ip == ip) {
         server["serverName"] = srv.serverName;
         break;
       }
@@ -246,7 +265,7 @@ void QuickConnect::buildLabelString(const int index) {
 
   const std::string line2 = StringUtils::format("%s%s", mapStr, playerCountStr);
 
-  Com_sprintf(serverLabels[index], sizeof(serverLabels[index]), StringUtils::format("%s\n%s", line1, line2).c_str());
+  Q_strncpyz(serverLabels[index], StringUtils::format("%s\n%s", line1, line2).c_str(), sizeof(serverLabels[index]));
 }
 
 void QuickConnect::addServer(const std::string &address, const std::string &password, const std::string &customName) {
@@ -256,6 +275,12 @@ void QuickConnect::addServer(const std::string &address, const std::string &pass
   // append to existing file if present
   if (FileSystem::exists(QUICKCONNECT_FILE)) {
     if (JsonUtils::readFile(QUICKCONNECT_FILE, root, &err)) {
+      if (!root.isNull() && !root.isArray()) {
+        uiInfo.uiDC.Print(S_COLOR_YELLOW "%s: Failed to parse quick connect file:\nJSON root is not an array.\n",
+                          __func__);
+        return;
+      }
+
       // this should already be taken care of by the button in UI,
       // but let's check so that we don't somehow end up with too many entires
       if (root.size() >= MAX_QUICKCONNECT_SERVERS) {
@@ -314,6 +339,16 @@ void QuickConnect::editServer() {
     return;
   }
 
+  const bool validSlot = selectedServer >= 0 && selectedServer < static_cast<int>(servers.size());
+  const int fileIndex  = validSlot ? servers[selectedServer].fileIndex : -1;
+
+  if (!validSlot || !root.isArray() || !root.isValidIndex(fileIndex) || !root[fileIndex].isObject()) {
+    // + 1 for user-facing index
+    uiInfo.uiDC.Print(S_COLOR_YELLOW "%s: Failed to edit server - no server saved on slot '%i'\n", __func__,
+                      selectedServer + 1);
+    return;
+  }
+
   char buf[MAX_CVAR_VALUE_STRING]{};
 
   trap_Cvar_VariableStringBuffer("ui_quickconnect_ip", buf, sizeof(buf));
@@ -324,13 +359,13 @@ void QuickConnect::editServer() {
     return;
   }
 
-  root[selectedServer]["ip"] = buf;
+  root[fileIndex]["ip"] = buf;
 
   trap_Cvar_VariableStringBuffer("ui_quickconnect_password", buf, sizeof(buf));
-  root[selectedServer]["password"] = buf;
+  root[fileIndex]["password"] = buf;
 
   trap_Cvar_VariableStringBuffer("ui_quickconnect_customname", buf, sizeof(buf));
-  root[selectedServer]["customName"] = buf;
+  root[fileIndex]["customName"] = buf;
 
   if (!JsonUtils::writeFile(QUICKCONNECT_FILE, root, &err)) {
     uiInfo.uiDC.Print(S_COLOR_YELLOW "%s: Failed to write quick connect file:\n%s", __func__, err.c_str());
@@ -360,8 +395,10 @@ void QuickConnect::deleteServer() {
     return;
   }
 
+  const bool validSlot = selectedServer >= 0 && selectedServer < static_cast<int>(servers.size());
+
   // + 1 for user-facing index
-  if (!root.removeIndex(selectedServer, nullptr)) {
+  if (!validSlot || !root.removeIndex(servers[selectedServer].fileIndex, nullptr)) {
     uiInfo.uiDC.Print(S_COLOR_YELLOW "%s: Failed to delete server - no server saved on slot '%i'\n", __func__,
                       selectedServer + 1);
     selectedServer = -1;
@@ -395,7 +432,7 @@ void QuickConnect::setEditData(const int index) {
   }
 
   // + 1 for user-facing index
-  if (index > static_cast<int>(servers.size())) {
+  if (index >= static_cast<int>(servers.size())) {
     uiInfo.uiDC.Print(S_COLOR_RED "%s: No quick connect server saved at slot '%i'\n", __func__, index + 1);
     return;
   }
@@ -424,7 +461,7 @@ std::string QuickConnect::buildConnectCommand(const int index) const {
   }
 
   // + 1 for user-facing index
-  if (index > static_cast<int>(servers.size())) {
+  if (index >= static_cast<int>(servers.size())) {
     uiInfo.uiDC.Print(S_COLOR_RED "%s: No quick connect server saved at slot '%i'\n", __func__, index + 1);
     return "";
   }
@@ -448,7 +485,7 @@ std::string QuickConnect::getServerAddress(const int32_t index) const {
   }
 
   // + 1 for user-facing index
-  if (index > static_cast<int>(servers.size())) {
+  if (index >= static_cast<int>(servers.size())) {
     uiInfo.uiDC.Print(S_COLOR_RED "%s: No quick connect server saved at slot '%i'\n", __func__, index + 1);
     return "";
   }

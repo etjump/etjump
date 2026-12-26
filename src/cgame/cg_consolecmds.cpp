@@ -1145,7 +1145,7 @@ void CG_ExtraTrace_f() {
     listPrint              += (listValues);
   }
 
-  CG_Printf(listPrint.c_str());
+  CG_Printf("%s", listPrint.c_str());
 }
 
 namespace ETJump {

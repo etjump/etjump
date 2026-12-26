@@ -71,9 +71,18 @@ bool JsonUtils::readFile(const std::string &file, Json::Value &root, std::string
   readerBuilder["strictRoot"] = true;
   std::string err;
 
-  if (!parseFromStream(readerBuilder, fIn, &root, &err)) {
+  // the parser throws if the values are nested too deep
+  try {
+    if (!parseFromStream(readerBuilder, fIn, &root, &err)) {
+      if (errors) {
+        *errors = StringUtils::format("Failed to parse JSON file '%s':\n%s", file, err);
+      }
+
+      return false;
+    }
+  } catch (const Json::Exception &e) {
     if (errors) {
-      *errors = StringUtils::format("Failed to parse JSON file '%s':\n%s", file, err);
+      *errors = StringUtils::format("Failed to parse JSON file '%s':\n%s", file, e.what());
     }
 
     return false;

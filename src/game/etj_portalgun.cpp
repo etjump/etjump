@@ -229,6 +229,7 @@ void Portal::free(gentity_t *self) {
       // clear destination so prediction will not try to teleport
       VectorClear(owner->portalRed->s.origin2);
       VectorClear(owner->portalRed->s.angles2);
+      owner->portalRed->r.svFlags &= ~SVF_PORTAL;
     }
   } else {
     owner->portalRed = nullptr;
@@ -238,6 +239,7 @@ void Portal::free(gentity_t *self) {
       // clear destination so prediction will not try to teleport
       VectorClear(owner->portalBlue->s.origin2);
       VectorClear(owner->portalBlue->s.angles2);
+      owner->portalBlue->r.svFlags &= ~SVF_PORTAL;
     }
   }
 }
@@ -359,7 +361,7 @@ void Portalgun::fire(gentity_t *ent, const Portal::Type type, vec3_t muzzleEffec
 }
 
 bool Portalgun::getPortalTarget(const int32_t entityNum, PortalgunShared::PortalTarget &target) {
-  if (entityNum <= MAX_CLIENTS + BODY_QUEUE_SIZE || entityNum >= ENTITYNUM_WORLD) {
+  if (entityNum < MAX_CLIENTS + BODY_QUEUE_SIZE || entityNum >= ENTITYNUM_WORLD) {
     return false;
   }
 

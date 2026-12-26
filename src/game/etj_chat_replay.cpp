@@ -147,6 +147,11 @@ void ChatReplay::readChatsFromFile() {
   for (const auto &message : root) {
     ChatMessage msg{};
 
+    if (!message.isObject()) {
+      logger->error("Failed to parse chat message - not an object");
+      continue;
+    }
+
     if (JsonUtils::parseValue(msg.clientNum, message["clientNum"], &errors, "clientNum") &&
         JsonUtils::parseValue(msg.name, message["name"], &errors, "name") &&
         JsonUtils::parseValue(msg.message, message["message"], &errors, "message") &&

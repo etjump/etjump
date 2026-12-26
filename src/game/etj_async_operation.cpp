@@ -36,7 +36,9 @@ void *AsyncOperation::StartThread(void *data) {
 }
 
 bool AsyncOperation::OpenDatabase(std::string const &database) {
-  int rc = sqlite3_open(FileSystem::Path::getPath(database).c_str(), &db_);
+  // building the path calls into the engine
+  const std::string path = databasePath_.has_value() ? databasePath_.value() : FileSystem::Path::getPath(database);
+  int rc                 = sqlite3_open(path.c_str(), &db_);
   if (rc != SQLITE_OK) {
     errorMessage_ = sqlite3_errmsg(db_);
     return false;
@@ -71,19 +73,19 @@ sqlite3_stmt *AsyncOperation::GetStatement() {
 }
 
 void AsyncOperation::PrintOpenError(std::string const &operation) {
-  G_LogPrintf("ERROR: failed to open database on %s %s\n", operation.c_str(), GetMessage().c_str());
+  logger_.error("failed to open database on %s %s", operation, GetMessage());
 }
 
 void AsyncOperation::PrintPrepareError(std::string const &operation) {
-  G_LogPrintf("ERROR: failed to prepare %s statement. %s\n", operation.c_str(), GetMessage().c_str());
+  logger_.error("failed to prepare %s statement. %s", operation, GetMessage());
 }
 
 void AsyncOperation::PrintBindError(std::string const &operation) {
-  G_LogPrintf("ERROR: failed to bind value to %s statement. %s\n", operation.c_str(), GetMessage().c_str());
+  logger_.error("failed to bind value to %s statement. %s", operation, GetMessage());
 }
 
 void AsyncOperation::PrintExecuteError(std::string const &operation) {
-  G_LogPrintf("ERROR: failed to execute %s. %s\n", operation.c_str(), GetMessage().c_str());
+  logger_.error("failed to execute %s. %s", operation, GetMessage());
 }
 
 std::string AsyncOperation::GetMessage() const {
@@ -113,6 +115,11 @@ bool AsyncOperation::BindString(int index, std::string const &value) {
 }
 
 void AsyncOperation::RunAndDeleteObject() {
+  databasePath_   = FileSystem::Path::getPath(g_userConfig.string);
   auto taskRunner = std::thread{AsyncOperation::StartThread, this};
   taskRunner.detach();
+}
+
+void AsyncOperation::RunSynchronously() {
+  Execute();
 }

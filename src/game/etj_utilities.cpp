@@ -168,15 +168,15 @@ bool Utilities::anyonePlaying() {
 }
 
 void Utilities::Log(const std::string &message) {
-  G_LogPrintf(message.c_str());
+  G_LogPrintf("%s", message.c_str());
 }
 
 void Utilities::Console(const std::string &message) {
-  G_Printf(message.c_str());
+  G_Printf("%s", message.c_str());
 }
 
 void Utilities::Error(const std::string &error) {
-  G_Error(error.c_str());
+  G_Error("%s", error.c_str());
 }
 
 std::vector<std::string> Utilities::getMaps() {

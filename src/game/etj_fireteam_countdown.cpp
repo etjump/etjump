@@ -28,25 +28,36 @@
 
 namespace ETJump {
 void FireteamCountdown::runFrame() {
-  // we can't erase the completed commands in the middle of the loop
-  // because it invalidates the iterator, so just add to-be-deleted
-  // commands here and delete them once everything is processed
-  std::vector<int> completed{};
+  // sending a message drops a client whose reliable command queue overflows,
+  // which removes its countdown right away, so the commands
+  // can't be iterated while the messages are sent
+  std::vector<int> clients{};
+  clients.reserve(countdownCommands.size());
 
-  for (auto &[clientNum, cmd] : countdownCommands) {
-    if (level.time > cmd.nextMessageTime) {
-      sendCountdownMessage(clientNum);
-      cmd.seconds--;
-      cmd.nextMessageTime += 1000;
-
-      if (cmd.seconds < 0) {
-        completed.push_back(clientNum);
-      }
-    }
+  for (const auto &[clientNum, cmd] : countdownCommands) {
+    clients.push_back(clientNum);
   }
 
-  for (const auto &cmd : completed) {
-    countdownCommands.erase(cmd);
+  for (const int clientNum : clients) {
+    auto it = countdownCommands.find(clientNum);
+
+    if (it == countdownCommands.end() || level.time <= it->second.nextMessageTime) {
+      continue;
+    }
+
+    sendCountdownMessage(clientNum);
+    it = countdownCommands.find(clientNum);
+
+    if (it == countdownCommands.end()) {
+      continue;
+    }
+
+    it->second.seconds--;
+    it->second.nextMessageTime += 1000;
+
+    if (it->second.seconds < 0) {
+      countdownCommands.erase(it);
+    }
   }
 }
 

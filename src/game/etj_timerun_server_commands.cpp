@@ -43,8 +43,11 @@ std::array<int32_t, MAX_TIMERUN_CHECKPOINTS> getActiveCheckpoints(const TimerunV
   std::array<int32_t, MAX_TIMERUN_CHECKPOINTS> checkpoints{};
   checkpoints.fill(TIMERUN_CHECKPOINT_NOT_SET);
 
-  if (player->overriddenCheckpoints.count(player->activeRunName)) {
-    checkpoints = player->overriddenCheckpoints.at(player->activeRunName);
+  // loaded checkpoints are stored by sanitized run name
+  const auto overridden = player->overriddenCheckpoints.find(StringUtils::sanitize(player->activeRunName, true));
+
+  if (overridden != player->overriddenCheckpoints.cend()) {
+    checkpoints = overridden->second;
   } else if (previousRecord) {
     checkpoints = toCheckpointsArray(previousRecord->checkpoints);
   } else {
@@ -132,6 +135,10 @@ void TimerunV2::checkpoint(const std::string_view runName, const int clientNum, 
     return;
   }
 
+  if (checkpointIndex < 0 || checkpointIndex >= MAX_TIMERUN_CHECKPOINTS) {
+    return;
+  }
+
   if (player->checkpointIndicesHit[checkpointIndex]) {
     return;
   }
@@ -196,6 +203,16 @@ void TimerunV2::connectNotify(int clientNum) {
       const auto *const previousRecord    = player->getRecord(Timerun::DEFAULT_SEASON_ID, player->activeRunName);
       const int32_t fastestCompletionTime = previousRecord ? previousRecord->time : -1;
       const auto checkpoints              = getActiveCheckpoints(player, previousRecord);
+
+      // a savepos run can have a negative start time, which the client only accepts from 'saveposstart'
+      if (player->startTime.value() < 0) {
+        Printer::command(clientNum, TimerunCommands::SavePosStart(
+                                      idx, player->startTime.value(), player->activeRunName,
+                                      previousRecord ? std::make_optional(previousRecord->time) : std::nullopt,
+                                      player->runHasCheckpoints, checkpoints, player->checkpointTimes)
+                                      .serialize());
+        continue;
+      }
 
       Printer::command(clientNum, TimerunCommands::Start(idx, player->startTime.value(), player->activeRunName,
                                                          fastestCompletionTime, player->runHasCheckpoints, checkpoints,

@@ -101,8 +101,11 @@ static void demoQueue(const Arguments &args) {
     return;
   }
 
-  if (StringUtils::iEqual(args[0], "next") || StringUtils::iEqual(args[0], "previous") ||
-      StringUtils::iEqual(args[0], "restart") || StringUtils::iEqual(args[0], "goto")) {
+  // 'start' during the playback of a demo that is not part of the queue
+  // would otherwise skip the first demo of the queue
+  if (StringUtils::iEqual(args[0], "start") || StringUtils::iEqual(args[0], "next") ||
+      StringUtils::iEqual(args[0], "previous") || StringUtils::iEqual(args[0], "restart") ||
+      StringUtils::iEqual(args[0], "goto")) {
     trap_SendConsoleCommand("uiDemoQueueManualSkip 1\n");
   }
 }

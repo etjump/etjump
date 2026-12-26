@@ -52,7 +52,8 @@ public:
   };
 
   void Init(int clientNum);
-  void ReadSessionData(int clientNum);
+  // returns false if the client had not authenticated when the data was written
+  bool ReadSessionData(int clientNum);
   void WriteSessionData(int clientNum);
   void GetUserAndLevelData(int clientNum);
   bool GuidReceived(gentity_t *ent);

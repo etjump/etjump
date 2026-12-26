@@ -81,6 +81,7 @@ private:
   vec4_t color{};
 
   int32_t lastUpdateTime{};
+  int32_t lastScoreTime{};
 
   std::shared_ptr<SnaphudData> snaphudData;
   std::shared_ptr<CvarUpdateHandler> cvarUpdate;

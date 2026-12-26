@@ -616,6 +616,8 @@ typedef struct {
   int customvoteOtherMapsIndex;
 
   std::map<std::string, std::string> changelogs;
+  // 'changelogs' is sorted by name, which puts e.g. 3.9.0 after 3.10.0
+  std::string latestChangelog;
   std::vector<std::string> formattedChangelog;
   int changelogLineIndex;
 

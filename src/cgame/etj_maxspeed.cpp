@@ -103,10 +103,10 @@ void DisplayMaxSpeed::render() const {
       w = 0;
       break;
     case 2: // right align
-      w = CG_Text_Width_Ext(str, size, 0, &cgs.media.limboFont2);
+      w = CG_Text_Width_Ext(str, size, 0, &cgs.media.limboFont1);
       break;
     default: // center align
-      w = CG_Text_Width_Ext(str, size, 0, &cgs.media.limboFont2) / 2.0f;
+      w = CG_Text_Width_Ext(str, size, 0, &cgs.media.limboFont1) / 2.0f;
       break;
   }
 

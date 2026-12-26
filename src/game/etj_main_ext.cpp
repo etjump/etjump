@@ -26,6 +26,7 @@
 #include "etj_commands.h"
 #include "etj_custom_map_votes.h"
 #include "etj_database.h"
+#include "etj_deathrun_system.h"
 #include "etj_fatal_error_shared.h"
 #include "etj_file.h"
 #include "etj_filesystem.h"
@@ -138,7 +139,7 @@ static void computeCustomMapDataHashes() {
 }
 } // namespace ETJump
 
-void OnClientConnect(int clientNum, qboolean firstTime, qboolean isBot) {
+const char *OnClientConnect(int clientNum, qboolean firstTime, qboolean isBot) {
   // Do not do g_entities + clientNum here, entity is not initialized
   // yet
   G_DPrintf("OnClientConnect called by %d\n", clientNum);
@@ -149,15 +150,22 @@ void OnClientConnect(int clientNum, qboolean firstTime, qboolean isBot) {
     G_DPrintf("Requesting guid from %d\n", clientNum);
 
     trap_SendServerCommand(clientNum, ETJump::Constants::Authentication::GUID_REQUEST.c_str());
-  } else {
-    ETJump::session->ReadSessionData(clientNum);
+  } else if (ETJump::session->ReadSessionData(clientNum)) {
     game.timerunV2->clientConnect(clientNum, ETJump::session->GetId(clientNum));
+  } else {
+    // the request sent on the previous map never reached the client
+    G_DPrintf("Requesting guid from %d\n", clientNum);
+
+    trap_SendServerCommand(clientNum, ETJump::Constants::Authentication::GUID_REQUEST.c_str());
   }
 
   if (ETJump::session->IsIpBanned(clientNum)) {
     Printer::logAdminLn("authentication: Rejected connection from IP banned client " + std::to_string(clientNum));
-    trap_DropClient(clientNum, "You are banned.", 0);
+    // the engine goes on to connect a client that is dropped from here
+    return "You are banned.";
   }
+
+  return nullptr;
 }
 
 void OnClientBegin(gentity_t *ent) {
@@ -177,6 +185,7 @@ void OnClientDisconnect(gentity_t *ent) {
   ETJump::Log::processMessages();
   game.timerunV2->clientDisconnect(clientNum);
   game.fireteamCountdown->removeCountdown(clientNum);
+  ETJump::deathrunSystem->hitEnd(clientNum);
 }
 
 void WriteSessionData() {
@@ -381,8 +390,10 @@ qboolean OnClientCommand(gentity_t *ent) {
   auto command = StringUtils::toLowerCase((*argv)[0]);
 
   if (command == ETJump::Constants::Authentication::AUTHENTICATE) {
-    ETJump::session->GuidReceived(ent);
-    game.timerunV2->clientConnect(ClientNum(ent), ETJump::session->GetId(ClientNum(ent)));
+    if (ETJump::session->GuidReceived(ent)) {
+      game.timerunV2->clientConnect(ClientNum(ent), ETJump::session->GetId(ClientNum(ent)));
+    }
+
     return qtrue;
   }
 

@@ -323,8 +323,11 @@ void SP_dlight() {
     dlight->dl_oldframe = styleStringLen;
   }
 
-  vec3_t color;
-  CG_SpawnVector("color", "", color);
+  vec3_t color{};
+
+  if (!CG_SpawnVector("color", "", color)) {
+    CG_SpawnVector("_color", "", color);
+  }
 
   // if the color is black or isn't set, default to white
   if (color[0] <= 0 && color[1] <= 0 && color[2] <= 0) {

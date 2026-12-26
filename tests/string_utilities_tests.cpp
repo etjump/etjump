@@ -71,6 +71,32 @@ TEST_F(StringUtilitiesTests, wrapWords_SplitShouldNotExceedMaxLengthIfLandingOnS
   }
 }
 
+TEST_F(StringUtilitiesTests, wrapWords_ShouldSplitWordThatFillsMaxLength) {
+  // the separator after the first word no longer fits in its chunk
+  const std::vector<std::string> expectedSplits{"abcde", " ", "fgh"};
+  EXPECT_EQ(StringUtils::wrapWords("abcde fgh", ' ', 5), expectedSplits);
+}
+
+TEST_F(StringUtilitiesTests, wrapWords_ShouldSplitWordLongerThanMaxLength) {
+  const std::vector<std::string> expectedSplits{"ab ", "cdefg", "hijkl", " mn ", "op"};
+  EXPECT_EQ(StringUtils::wrapWords("ab cdefghijkl mn op", ' ', 5), expectedSplits);
+}
+
+TEST_F(StringUtilitiesTests, wrapWords_ShouldNeverExceedMaxLength) {
+  const std::string input = "a bb  ccc dddd eeeee ffffff ggggggg hhhhhhhh i";
+
+  for (size_t maxLength = 1; maxLength <= input.size(); maxLength++) {
+    std::string joined;
+
+    for (const auto &split : StringUtils::wrapWords(input, ' ', maxLength)) {
+      EXPECT_LE(split.size(), maxLength);
+      joined += split;
+    }
+
+    EXPECT_EQ(joined, input);
+  }
+}
+
 TEST_F(StringUtilitiesTests, toLowerCase_ShouldConvertStringIntoLowercasedCopy) {
   std::string input = "HELLO WORLD";
   auto fixedString  = StringUtils::toLowerCase(input);
@@ -307,6 +333,19 @@ TEST_F(StringUtilitiesTests, sanitize_basicSanitize) {
   ASSERT_EQ(StringUtils::sanitize("test test^1"), "test test");
 }
 
+TEST_F(StringUtilitiesTests, sanitize_removesBytesAbove127WithControlChars) {
+  // sanitized names in the databases were stored without them
+  ASSERT_EQ(StringUtils::sanitize("t\xE4st\x01 \x7F\xFF"), "tst \x7F");
+  ASSERT_EQ(StringUtils::sanitize("T\xC4ST", true), "tst");
+  ASSERT_EQ(StringUtils::sanitize("T\xC4ST\x01", true, false), "t\xC4st\x01");
+}
+
+TEST_F(StringUtilitiesTests, trim_handlesBytesAbove127) {
+  ASSERT_EQ(StringUtils::trim(" \xE4 \xFF "), "\xE4 \xFF");
+  ASSERT_FALSE(StringUtils::isWhiteSpace(" \xE4 "));
+  ASSERT_TRUE(StringUtils::isWhiteSpace(" \t\n"));
+}
+
 TEST_F(StringUtilitiesTests, sanitize_lowercasesCorrectly) {
   ASSERT_EQ(StringUtils::sanitize("^1TEST ^2test", true), "test test");
   ASSERT_EQ(StringUtils::sanitize("Test TEST", true), "test test");
@@ -331,6 +370,47 @@ TEST_F(StringUtilitiesTests, sanitize_multipleCarets) {
 TEST_F(StringUtilitiesTests, sanitize_handlesEndingCarets) {
   ASSERT_EQ(StringUtils::sanitize("test test^"), "test test^");
   ASSERT_EQ(StringUtils::sanitize("test test^^"), "test test^^");
+}
+
+TEST_F(StringUtilitiesTests, joinCommandArgs_joinsPlainArgs) {
+  ASSERT_EQ(StringUtils::joinCommandArgs({"oasis", "etj_map-1", "v1.2+"}), "oasis etj_map-1 v1.2+");
+}
+
+TEST_F(StringUtilitiesTests, joinCommandArgs_handlesNoArgs) {
+  ASSERT_EQ(StringUtils::joinCommandArgs({}), "");
+}
+
+TEST_F(StringUtilitiesTests, joinCommandArgs_quotesArgsThatCouldSplit) {
+  ASSERT_EQ(StringUtils::joinCommandArgs({"list", "cvtext", "My maps; quit", ""}),
+            "list cvtext \"My maps; quit\" \"\"");
+}
+
+TEST_F(StringUtilitiesTests, joinCommandArgs_removesQuotesAndLineBreaks) {
+  ASSERT_EQ(StringUtils::joinCommandArgs({"a\"; quit; \"", "b\nquit\r"}), "\"a; quit; \" bquit");
+}
+
+TEST_F(StringUtilitiesTests, decodeQP_decodesEscapedCharacters) {
+  ASSERT_EQ(StringUtils::decodeQP("a=3Db =22c=22 100=25 =E4"), "a=b \"c\" 100% \xE4");
+}
+
+TEST_F(StringUtilitiesTests, decodeQP_keepsPlainText) {
+  ASSERT_EQ(StringUtils::decodeQP("!ban player 60 reason"), "!ban player 60 reason");
+  ASSERT_EQ(StringUtils::decodeQP(""), "");
+}
+
+TEST_F(StringUtilitiesTests, decodeQP_dropsMalformedSequences) {
+  ASSERT_EQ(StringUtils::decodeQP("a=ZZb=3"), "ab");
+  ASSERT_EQ(StringUtils::decodeQP("a="), "a");
+}
+
+TEST_F(StringUtilitiesTests, sanitizeCommandArg_replacesQuotesAndRemovesControlChars) {
+  ASSERT_EQ(StringUtils::sanitizeCommandArg("\"my\" friend"), "'my' friend");
+  ASSERT_EQ(StringUtils::sanitizeCommandArg("hi\n[level]\r\tlevel\x01\x7F"), "hi[level]level");
+}
+
+TEST_F(StringUtilitiesTests, sanitizeCommandArg_keepsOtherText) {
+  ASSERT_EQ(StringUtils::sanitizeCommandArg("a=b 100% \xE4 ^1x;y\\z"), "a=b 100% \xE4 ^1x;y\\z");
+  ASSERT_EQ(StringUtils::sanitizeCommandArg(""), "");
 }
 
 TEST_F(StringUtilitiesTests, stripExtension_stripsCorrectly) {

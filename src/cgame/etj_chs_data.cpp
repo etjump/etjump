@@ -648,6 +648,15 @@ void CHSData::setupStats() {
     "position x y z",
   };
 
+  stats[Stats::VIEW_POS_XYZ] = {
+    [this]() {
+      return position(PositionType::VIEW_X) + " " + position(PositionType::VIEW_Y) + " " +
+             position(PositionType::VIEW_Z);
+    },
+    "View Position XYZ",
+    "view position x y z",
+  };
+
   stats[Stats::ANGLES_XYZ] = {[this]() {
                                 return angle(PITCH) + " " + angle(YAW) + " " + angle(ROLL);
                               },

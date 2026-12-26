@@ -61,14 +61,17 @@ File::File(std::string filename, const Mode mode) : file(std::move(filename)), h
   length = trap_FS_FOpenFile(file.c_str(), &handle, fsMode);
 
   // FS API is the best, isn't it
-  if (mode == Mode::Read) {
-    if (length <= FILE_NOT_FOUND) {
-      throw FileIOException(file);
+  // an empty file has a length of 0 as well, but a valid handle
+  const bool failed =
+    mode == Mode::Read ? length < FILE_NOT_FOUND || handle == INVALID_FILE_HANDLE : length < FILE_NOT_FOUND;
+
+  if (failed) {
+    // the destructor does not run if the constructor throws
+    if (handle != INVALID_FILE_HANDLE) {
+      trap_FS_FCloseFile(handle);
     }
-  } else {
-    if (length < FILE_NOT_FOUND) {
-      throw FileIOException(file);
-    }
+
+    throw FileIOException(file);
   }
 }
 

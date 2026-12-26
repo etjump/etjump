@@ -196,6 +196,19 @@ void SavePos::parseSavepos(const std::string &file) {
     CG_Printf("%s\n", error.c_str());
   };
 
+  const auto isObjectOrNull = [](const Json::Value &value) {
+    return value.isNull() || value.isObject();
+  };
+
+  const auto isArrayOrNull = [](const Json::Value &value) {
+    return value.isNull() || value.isArray();
+  };
+
+  if (!root.isObject()) {
+    parsingFailed("JSON root is not an object.");
+    return;
+  }
+
   if (!JsonUtils::parseValue(data.name, root["name"], &errors, "name")) {
     parsingFailed(errors);
     return;
@@ -209,9 +222,19 @@ void SavePos::parseSavepos(const std::string &file) {
   const Json::Value position    = root["position"];
   const Json::Value timerunInfo = root["timerunInfo"];
 
+  if (!isObjectOrNull(position) || !isObjectOrNull(timerunInfo)) {
+    parsingFailed("'position' and 'timerunInfo' must be objects.");
+    return;
+  }
+
   const Json::Value &origin   = position["origin"];
   const Json::Value &angles   = position["angles"];
   const Json::Value &velocity = position["velocity"];
+
+  if (!isArrayOrNull(origin) || !isArrayOrNull(angles) || !isArrayOrNull(velocity)) {
+    parsingFailed("'origin', 'angles' and 'velocity' must be arrays.");
+    return;
+  }
 
   for (int i = 0; i < 3; i++) {
     if (!JsonUtils::parseValue(data.pos.origin[i], origin[i], &errors, "origin") ||
@@ -252,6 +275,12 @@ void SavePos::parseSavepos(const std::string &file) {
   const Json::Value &checkpoints               = timerunInfo["checkpoints"];
   const Json::Value &previousRecordCheckpoints = timerunInfo["previousRecordCheckpoints"];
   const Json::Value &checkpointIndicesHit      = timerunInfo["checkpointIndicesHit"];
+
+  if (!isArrayOrNull(checkpoints) || !isArrayOrNull(previousRecordCheckpoints) ||
+      !isArrayOrNull(checkpointIndicesHit)) {
+    parsingFailed("'checkpoints', 'previousRecordCheckpoints' and 'checkpointIndicesHit' must be arrays.");
+    return;
+  }
 
   for (int i = 0; i < MAX_TIMERUN_CHECKPOINTS; i++) {
     if (!JsonUtils::parseValue(data.timerunInfo.checkpoints[i], checkpoints[i], &errors, "checkpoints") ||

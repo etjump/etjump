@@ -227,7 +227,7 @@ void DemoCompatibility::printCompatibilityInfo() {
   }
 }
 
-int DemoCompatibility::adjustedEventNum(const int event) const {
+int DemoCompatibility::freestandingEventOffset() const {
   int adjust = 0;
 
   if (flags.adjustEvTokens) {
@@ -246,48 +246,7 @@ int DemoCompatibility::adjustedEventNum(const int event) const {
     adjust += 1;
   }
 
-  switch (event + adjust) {
-    case EV_RAILTRAIL:
-    case EV_GLOBAL_CLIENT_SOUND:
-    case EV_OBITUARY:
-    case EV_GLOBAL_ITEM_PICKUP:
-    case EV_GLOBAL_SOUND:
-    case EV_SMOKE:
-    case EV_MG42BULLET_HIT_WALL:
-    case EV_MG42BULLET_HIT_FLESH:
-    case EV_MISSILE_HIT:
-    case EV_MISSILE_MISS:
-    case EV_SHAKE:
-    case EV_MORTAR_MISS:
-    case EV_MORTAR_IMPACT:
-    case EV_BULLET_HIT_FLESH:
-    case EV_BULLET_HIT_WALL:
-    case EV_MORTAREFX:
-    case EV_ITEM_POP:
-    case EV_EFFECT:
-    case EV_RUBBLE:
-    case EV_BUILDDECAYED_SOUND:
-    case EV_GUNSPARKS:
-    case EV_DUST:
-    case EV_OILSLICK:
-    case EV_OILSLICKREMOVE:
-    case EV_SNOWFLURRY:
-    case EV_DEBRIS:
-    case EV_ALERT_SPEAKER:
-    case EV_GLOBAL_TEAM_SOUND:
-    case EV_RUMBLE_EFX:
-    case EV_GENERAL_SOUND_VOLUME:
-    case EV_GENERAL_CLIENT_SOUND_VOLUME:
-    case EV_GENERAL_SOUND:
-    case EV_AIRSTRIKEMESSAGE:
-    case EV_ARTYMESSAGE:
-    case EV_EMITTER:
-    case EV_PORTAL_TRAIL:
-    case EV_POPUPMESSAGE:
-      return event + adjust;
-    default:
-      return event;
-  }
+  return adjust;
 }
 
 void DemoCompatibility::noteEvPortal2Fire() {

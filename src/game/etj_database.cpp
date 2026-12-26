@@ -207,15 +207,14 @@ bool Database::UserExists(std::string const &guid) {
 // }
 
 bool Database::UserInfo(gentity_t *ent, int id) {
-  auto user           = GetUserConst(id);
-  const int clientNum = ClientNum(ent);
+  auto user = GetUserConst(id);
 
   if (user == users_.end()) {
-    Printer::chat(clientNum, "^3userinfo: ^7no user found with id " + std::to_string(id));
+    Printer::chat(ent, "^3userinfo: ^7no user found with id " + std::to_string(id));
     return false;
   }
 
-  Printer::chat(clientNum, "^3userinfo: ^7check console for more information.");
+  Printer::chat(ent, "^3userinfo: ^7check console for more information.");
 
   std::string ip   = "N/A";
   gentity_t *other = ETJump::session->gentityFromId(id);
@@ -239,7 +238,7 @@ bool Database::UserInfo(gentity_t *ent, int id) {
                                         TimeStampToString(user->second->lastSeen), user->second->name,
                                         user->second->title, user->second->commands, user->second->greeting);
 
-  Printer::console(clientNum, msg);
+  Printer::console(ent, msg);
   return true;
 }
 
@@ -447,13 +446,13 @@ bool Database::UpdateUser(gentity_t *ent, int id, std::string const &commands, s
 }
 
 void Database::ListUserNames(gentity_t *ent, int id) {
-  ListUserNamesOperation *listUserNamesOperation = new ListUserNamesOperation(ent, id);
-  listUserNamesOperation->RunAndDeleteObject();
+  ListUserNamesOperation listUserNamesOperation(ent, id);
+  listUserNamesOperation.RunSynchronously();
 }
 
 void Database::FindUser(gentity_t *ent, std::string const &user) {
-  FindUserOperation *findUserOperation = new FindUserOperation(ent, user);
-  findUserOperation->RunAndDeleteObject();
+  FindUserOperation findUserOperation(ent, user);
+  findUserOperation.RunSynchronously();
 }
 
 bool Database::UpdateLastSeenToSQLite(User user) {
@@ -955,18 +954,18 @@ Database::InsertUserOperation::~InsertUserOperation() {}
 
 void Database::InsertUserOperation::Execute() {
   if (!OpenDatabase(g_userConfig.string)) {
-    G_LogPrintf("ERROR: failed to open user database for "
-                "insert user operation. %s\n",
-                GetMessage().c_str());
+    logger_.error("failed to open user database for "
+                  "insert user operation. %s",
+                  GetMessage());
     return;
   }
 
   if (!PrepareStatement("INSERT INTO users (id, guid, level, lastSeen, name, hwid, "
                         "title, "
                         "commands, greeting) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);")) {
-    G_LogPrintf("ERROR: failed to prepare insert user "
-                "operation statement. %s\n",
-                GetMessage().c_str());
+    logger_.error("failed to prepare insert user "
+                  "operation statement. %s",
+                  GetMessage());
     return;
   }
 
@@ -975,14 +974,14 @@ void Database::InsertUserOperation::Execute() {
   if (!BindInt(1, user_->id) || !BindString(2, user_->guid) || !BindInt(3, user_->level) ||
       !BindInt(4, user_->lastSeen) || !BindString(5, user_->name) || !BindString(6, hardwareIds) ||
       !BindString(7, user_->title) || !BindString(8, user_->commands) || !BindString(9, user_->greeting)) {
-    G_LogPrintf("ERROR: failed to bind value to insert user "
-                "operation statement. %s\n",
-                GetMessage().c_str());
+    logger_.error("failed to bind value to insert user "
+                  "operation statement. %s",
+                  GetMessage());
     return;
   }
 
   if (!ExecuteStatement()) {
-    G_LogPrintf("ERROR: failed to execute insert user operation. %s\n", GetMessage().c_str());
+    logger_.error("failed to execute insert user operation. %s", GetMessage());
     return;
   }
 }
@@ -993,30 +992,30 @@ Database::InsertNewHardwareIdOperation::~InsertNewHardwareIdOperation() {}
 
 void Database::InsertNewHardwareIdOperation::Execute() {
   if (!OpenDatabase(g_userConfig.string)) {
-    G_LogPrintf("ERROR: couldn't open database for hardware id "
-                "update operation. %s\n",
-                GetMessage().c_str());
+    logger_.error("couldn't open database for hardware id "
+                  "update operation. %s",
+                  GetMessage());
     return;
   }
 
   if (!PrepareStatement("UPDATE users SET hwid=? WHERE id=?;")) {
-    G_LogPrintf("ERROR: failed to update user's hardware id. %s\n", GetMessage().c_str());
+    logger_.error("failed to update user's hardware id. %s", GetMessage());
     return;
   }
 
   std::string hwids = StringUtils::join(user_->hwids, ",");
 
   if (!BindString(1, hwids) || !BindInt(2, user_->id)) {
-    G_LogPrintf("ERROR: failed to bind value to update user "
-                "operation statement. %s\n",
-                GetMessage().c_str());
+    logger_.error("failed to bind value to update user "
+                  "operation statement. %s",
+                  GetMessage());
     return;
   }
 
   if (!ExecuteStatement()) {
-    G_LogPrintf("ERROR: failed to execute update user hardware "
-                "id operation. %s\n",
-                GetMessage().c_str());
+    logger_.error("failed to execute update user hardware "
+                  "id operation. %s",
+                  GetMessage());
     return;
   }
 }
@@ -1059,82 +1058,82 @@ void Database::AsyncSaveUserOperation::Execute() {
   std::string query = "UPDATE users SET " + StringUtils::join(queryOptions, ", ") + " WHERE id=:id;";
 
   if (!OpenDatabase(g_userConfig.string)) {
-    G_LogPrintf("ERROR: failed to open database on save user "
-                "operation. %s\n",
-                GetMessage().c_str());
+    logger_.error("failed to open database on save user "
+                  "operation. %s",
+                  GetMessage());
     return;
   }
 
   if (!PrepareStatement(query)) {
-    G_LogPrintf("ERROR: failed to prepare statement on save "
-                "user operation. %s\n",
-                GetMessage().c_str());
+    logger_.error("failed to prepare statement on save "
+                  "user operation. %s",
+                  GetMessage());
     return;
   }
 
   if (updated_ & Updated::COMMANDS) {
     if (!BindString(GetParameterIndex(":commands"), user_->commands)) {
-      G_LogPrintf("ERROR: failed to bind value to save "
-                  "user statement. %s\n",
-                  GetMessage().c_str());
+      logger_.error("failed to bind value to save "
+                    "user statement. %s",
+                    GetMessage());
       return;
     }
   }
 
   if (updated_ & Updated::GREETING) {
     if (!BindString(GetParameterIndex(":greeting"), user_->greeting)) {
-      G_LogPrintf("ERROR: failed to bind value to save "
-                  "user statement. %s\n",
-                  GetMessage().c_str());
+      logger_.error("failed to bind value to save "
+                    "user statement. %s",
+                    GetMessage());
       return;
     }
   }
 
   if (updated_ & Updated::LAST_SEEN) {
     if (!BindInt(GetParameterIndex(":lastSeen"), user_->lastSeen)) {
-      G_LogPrintf("ERROR: failed to bind value to save "
-                  "user statement. %s\n",
-                  GetMessage().c_str());
+      logger_.error("failed to bind value to save "
+                    "user statement. %s",
+                    GetMessage());
       return;
     }
   }
 
   if (updated_ & Updated::LEVEL) {
     if (!BindInt(GetParameterIndex(":level"), user_->level)) {
-      G_LogPrintf("ERROR: failed to bind value to save "
-                  "user statement. %s\n",
-                  GetMessage().c_str());
+      logger_.error("failed to bind value to save "
+                    "user statement. %s",
+                    GetMessage());
       return;
     }
   }
 
   if (updated_ & Updated::NAME) {
     if (!BindString(GetParameterIndex(":name"), user_->name)) {
-      G_LogPrintf("ERROR: failed to bind value to save "
-                  "user statement. %s\n",
-                  GetMessage().c_str());
+      logger_.error("failed to bind value to save "
+                    "user statement. %s",
+                    GetMessage());
       return;
     }
   }
 
   if (updated_ & Updated::TITLE) {
     if (!BindString(GetParameterIndex(":title"), user_->title)) {
-      G_LogPrintf("ERROR: failed to bind value to save "
-                  "user statement. %s\n",
-                  GetMessage().c_str());
+      logger_.error("failed to bind value to save "
+                    "user statement. %s",
+                    GetMessage());
       return;
     }
   }
 
   if (!BindInt(GetParameterIndex(":id"), user_->id)) {
-    G_LogPrintf("ERROR: failed to bind value to save user "
-                "statement. %s\n",
-                GetMessage().c_str());
+    logger_.error("failed to bind value to save user "
+                  "statement. %s",
+                  GetMessage());
     return;
   }
 
   if (!ExecuteStatement()) {
-    G_LogPrintf("ERROR: failed to execute save user statement. %s\n", GetMessage().c_str());
+    logger_.error("failed to execute save user statement. %s", GetMessage());
     return;
   }
 
@@ -1147,32 +1146,32 @@ Database::AddBanOperation::~AddBanOperation() {}
 
 void Database::AddBanOperation::Execute() {
   if (!OpenDatabase(g_userConfig.string)) {
-    G_LogPrintf("ERROR: failed to open database on add ban "
-                "operation. %s\n",
-                GetMessage().c_str());
+    logger_.error("failed to open database on add ban "
+                  "operation. %s",
+                  GetMessage());
     return;
   }
 
   if (!PrepareStatement("INSERT INTO bans (name, guid, hwid, ip, banned_by, "
                         "ban_date, "
                         "expires, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?);")) {
-    G_LogPrintf("ERROR: failed to prepare add ban operation "
-                "statement. %s\n",
-                GetMessage().c_str());
+    logger_.error("failed to prepare add ban operation "
+                  "statement. %s",
+                  GetMessage());
     return;
   }
 
   if (!BindString(1, ban_->name) || !BindString(2, ban_->guid) || !BindString(3, ban_->hwid) ||
       !BindString(4, ban_->ip) || !BindString(5, ban_->bannedBy) || !BindString(6, ban_->banDate) ||
       !BindInt(7, ban_->expires) || !BindString(8, ban_->reason)) {
-    G_LogPrintf("ERROR: failed to bind value to add ban "
-                "operation statement. %s\n",
-                GetMessage().c_str());
+    logger_.error("failed to bind value to add ban "
+                  "operation statement. %s",
+                  GetMessage());
     return;
   }
 
   if (!ExecuteStatement()) {
-    G_LogPrintf("ERROR: failed to execute add ban operation. %s\n", GetMessage().c_str());
+    logger_.error("failed to execute add ban operation. %s", GetMessage());
     return;
   }
 }
@@ -1364,6 +1363,11 @@ int Database::ResetUsersWithLevel(int level) {
       resetedUsersCount++;
     }
     it++;
+  }
+
+  if (resetedUsersCount > 0) {
+    auto *op = new ResetUsersWithLevelOperation(level);
+    op->RunAndDeleteObject();
   }
 
   return resetedUsersCount;

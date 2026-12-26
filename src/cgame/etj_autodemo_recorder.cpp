@@ -237,9 +237,45 @@ void AutoDemoRecorder::saveDemo(const std::string &src, const std::string &dst) 
   maybeCancelDelayedSave();
   setTimeout(
     [src, dst] {
+      // a file that the engine is still writing is incomplete, which happens if cgame
+      // shuts down during the stop delay on an engine that stops the recording afterwards
+      if (isBeingRecorded(src)) {
+        CG_Printf("^3WARNING: ^7the recording was not stopped in time, could not save the demo to ^3'%s'\n"
+                  "The recording itself is kept as ^3'%s' ^7until it is overwritten.\n",
+                  dst.c_str(), src.c_str());
+        return;
+      }
+
       FileSystem::safeCopy(src, dst);
     },
     DEMO_SAVE_DELAY);
+}
+
+bool AutoDemoRecorder::isBeingRecorded(const std::string &demo) {
+  char recording[MAX_CVAR_VALUE_STRING]{};
+  char filename[MAX_CVAR_VALUE_STRING]{};
+
+  // read from the engine, the cvars of cgame are not up to date during shutdown
+  trap_Cvar_VariableStringBuffer("cl_demorecording", recording, sizeof(recording));
+  trap_Cvar_VariableStringBuffer("cl_demofilename", filename, sizeof(filename));
+
+  if (!Q_atoi(recording)) {
+    return false;
+  }
+
+  // the extension is not part of the name on all engines
+  std::string current  = filename;
+  std::string demoName = demo;
+  StringUtils::stripExtension(current);
+  StringUtils::stripExtension(demoName);
+
+  return current == demoName;
+}
+
+void AutoDemoRecorder::shutdown() {
+  // pending saves are run at shutdown, but console commands sent now are only executed
+  // after cgame is gone, so they must not stop the recording and start a new one
+  demo.lock();
 }
 
 void AutoDemoRecorder::saveDemoWithRestart(const std::string &src, const std::string &dst) {

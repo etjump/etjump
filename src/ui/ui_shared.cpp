@@ -3068,8 +3068,12 @@ inline constexpr int8_t DIRECTION_DOWN = -1;
 inline constexpr uint8_t SCROLL_SMALL  = 1;
 inline constexpr uint8_t SCROLL_BIG    = 3;
 
-static void drawScrollbarThumb(const rectDef_t &rect) {
-  if (Rect_ContainsPoint(&rect, DC->cursor.virtX, DC->cursor.virtY) || scrollInfo.draggingThumb) {
+static void drawScrollbarThumb(const rectDef_t &rect, const itemDef_t *item) {
+  // only the thumb that is being dragged, not every thumb on screen
+  const bool dragging = scrollInfo.draggingThumb && itemCapture == item;
+  const bool hovering = !scrollInfo.draggingThumb && Rect_ContainsPoint(&rect, DC->cursor.virtX, DC->cursor.virtY);
+
+  if (dragging || hovering) {
     DC->fillRect(rect.x, rect.y, rect.w, rect.h, scrollbarThumbHlColor);
     DC->drawRectFixed(rect.x, rect.y, rect.w, rect.h, 2, scrollBarThumbBorderHlColor);
   } else {
@@ -3286,8 +3290,10 @@ static bool comboHandleKey(itemDef_t *item, int key) {
     item->window.flags &= ~(WINDOW_LB_LEFTARROW | WINDOW_LB_RIGHTARROW | WINDOW_LB_THUMB | WINDOW_LB_PGUP |
                             WINDOW_LB_PGDN | WINDOW_LB_SOMEWHERE);
 
-    item->window.flags |=
-      comboMouseOverScrollbar(item, static_cast<float>(DC->cursor.virtX), static_cast<float>(DC->cursor.virtY));
+    if (item->comboData.scrollbar) {
+      item->window.flags |=
+        comboMouseOverScrollbar(item, static_cast<float>(DC->cursor.virtX), static_cast<float>(DC->cursor.virtY));
+    }
 
     int8_t dir     = 0;
     uint8_t amount = SCROLL_SMALL;
@@ -3398,6 +3404,16 @@ static void colorPickerStartCapture(itemDef_t *item, int key) {
 static void updateCacheCvar(const itemDef_t *item) {
   if (item && item->cacheCvar && item->cacheCvarValue) {
     DC->setCVar(item->cvar, item->cacheCvarValue);
+  }
+}
+
+// must be called whenever editing of a field starts, as the cache
+// is written back to the cvar when editing of the field ends
+static void initCacheCvar(const itemDef_t *item) {
+  if (item && item->cvar && item->cacheCvar && item->cacheCvarValue) {
+    char buf[MAX_CVAR_VALUE_STRING]{};
+    DC->getCVarString(item->cvar, buf, sizeof(buf));
+    Q_strncpyz(item->cacheCvarValue, buf, MAX_CVAR_VALUE_STRING);
   }
 }
 } // namespace ETJump
@@ -3561,6 +3577,7 @@ qboolean Item_TextField_HandleKey(itemDef_t *item, int key) {
 
         if (newItem && (newItem->type == ITEM_TYPE_EDITFIELD || newItem->type == ITEM_TYPE_NUMERICFIELD)) {
           g_editItem = newItem;
+          ETJump::initCacheCvar(newItem);
         }
       }
       // going down
@@ -3578,6 +3595,7 @@ qboolean Item_TextField_HandleKey(itemDef_t *item, int key) {
 
         if (newItem && (newItem->type == ITEM_TYPE_EDITFIELD || newItem->type == ITEM_TYPE_NUMERICFIELD)) {
           g_editItem = newItem;
+          ETJump::initCacheCvar(newItem);
         }
       }
 
@@ -3588,6 +3606,7 @@ qboolean Item_TextField_HandleKey(itemDef_t *item, int key) {
 
         if (newItem && (newItem->type == ITEM_TYPE_EDITFIELD || newItem->type == ITEM_TYPE_NUMERICFIELD)) {
           g_editItem = newItem;
+          ETJump::initCacheCvar(newItem);
         }
       }
     }
@@ -4357,6 +4376,7 @@ void Menu_HandleKey(menuDef_t *menu, int key, qboolean down) {
           item->cursorPos = 0;
           g_editingField  = qtrue;
           g_editItem      = item;
+          ETJump::initCacheCvar(item);
         } else {
           Item_Action(item);
         }
@@ -4397,12 +4417,7 @@ void Menu_HandleKey(menuDef_t *menu, int key, qboolean down) {
             item->cursorPos = 0;
             g_editingField  = qtrue;
             g_editItem      = item;
-
-            if (item->cvar && item->cacheCvar && item->cacheCvarValue) {
-              char buf[MAX_CVAR_VALUE_STRING]{};
-              DC->getCVarString(item->cvar, buf, sizeof(buf));
-              Q_strncpyz(item->cacheCvarValue, buf, MAX_CVAR_VALUE_STRING);
-            }
+            ETJump::initCacheCvar(item);
           }
         } else if (item->type == ITEM_TYPE_COMBO) {
           if (Rect_ContainsPoint(&item->window.rect, cursorX, cursorY)) {
@@ -5613,7 +5628,7 @@ static void comboDrawScrollbar(itemDef_t *item, const rectDef_t *rect) {
   const float thumb     = getComboThumbPosition(item, rect);
   const float thumbSize = comboThumbSize(item);
   drawRect              = buildRect(x, thumb, SCROLLBAR_SIZE_COMBO, thumbSize);
-  drawScrollbarThumb(drawRect);
+  drawScrollbarThumb(drawRect, item);
 
   const float thumbMid = thumb + (thumbSize / 2.0f) - 1.0f;
 
@@ -5886,7 +5901,7 @@ static void Item_DrawScrollbar(itemDef_t *item, listBoxDef_t *listPtr, const boo
     }
 
     drawRect = buildRect(static_cast<float>(thumb), y + 1, thumbSize, SCROLLBAR_SIZE - 2);
-    ETJump::drawScrollbarThumb(drawRect);
+    ETJump::drawScrollbarThumb(drawRect, item);
 
     // grip handle
     // HACK: I don't understand why this isn't quite centered with this math,
@@ -5924,7 +5939,7 @@ static void Item_DrawScrollbar(itemDef_t *item, listBoxDef_t *listPtr, const boo
     }
 
     drawRect = buildRect(x + 1, static_cast<float>(thumb), SCROLLBAR_SIZE - 2, thumbSize);
-    ETJump::drawScrollbarThumb(drawRect);
+    ETJump::drawScrollbarThumb(drawRect, item);
 
     // grip handle
     // HACK: I don't understand why this isn't quite centered with this math,

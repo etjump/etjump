@@ -280,6 +280,27 @@ TEST_F(ColorStringParsingTests, parseColorString_ShouldParse_MaliciousColorStrin
   ASSERT_TRUE(Vector4Compare(outColor, expectedColor));
 }
 
+TEST_F(ColorStringParsingTests, parseColorString_ShouldClampValuesOutOfFloatRange) {
+  const std::string colorString{std::string(100, '9') + " -" + std::string(100, '9') + " 0." + std::string(100, '0') +
+                                "1"};
+  vec4_t outColor;
+  parser->parseColorString(colorString, outColor);
+  ASSERT_FLOAT_EQ(outColor[0], 1.0f);
+  ASSERT_FLOAT_EQ(outColor[1], 0.0f);
+  ASSERT_FLOAT_EQ(outColor[2], 0.0f);
+  ASSERT_FLOAT_EQ(outColor[3], 1.0f);
+}
+
+TEST_F(ColorStringParsingTests, parseColorString_ShouldParse_DarkHexValue) {
+  const std::string colorString{"#01010101"};
+  vec4_t outColor;
+  parser->parseColorString(colorString, outColor);
+
+  for (const float channel : outColor) {
+    ASSERT_FLOAT_EQ(channel, 1.0f / 255.f);
+  }
+}
+
 TEST_F(ColorStringParsingTests, parseColorString_ShouldParse_GreenHexValue) {
   const std::string colorString{"0x00ff00"};
   vec4_t expectedColor{0.0, 1.f, 0.0, 1.0f};

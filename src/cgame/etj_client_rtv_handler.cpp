@@ -40,7 +40,7 @@ ClientRtvHandler::ClientRtvHandler(const std::shared_ptr<ClientCommandsHandler> 
   this->serverCommands->subscribe(
     "openRtvMenu",
     [](const std::vector<std::string> &) {
-      trap_SendConsoleCommand("openRtvMenu");
+      trap_SendConsoleCommand("openRtvMenu\n");
     },
     false);
 }
@@ -50,30 +50,41 @@ ClientRtvHandler::~ClientRtvHandler() {
 }
 
 void ClientRtvHandler::setRtvConfigStrings(const char *cs) {
-  char key[MAX_QPATH]; // these are map names so MAX_QPATH is sufficient
-  char value[6];       // can't exceed "MAX_CLIENTS,MAX_CLIENTS" + null terminator
-
   rtvMaps.clear();
 
-  while (cs != nullptr) {
-    Info_NextPair(&cs, key, value);
+  // 'Info_NextPair' copies keys and values without a size limit,
+  // so the "\\map\\playerCount,spectatorCount" pairs are split up here
+  const auto nextField = [&cs]() {
+    const char *end = strchr(cs, '\\');
+    std::string field(cs, end ? static_cast<size_t>(end - cs) : strlen(cs));
+    cs = end ? end + 1 : cs + strlen(cs);
+    return field;
+  };
 
-    if (!key[0]) {
+  if (cs != nullptr && *cs == '\\') {
+    cs++;
+  }
+
+  while (cs != nullptr && *cs) {
+    const std::string key   = nextField();
+    const std::string value = nextField();
+
+    if (key.empty()) {
       break;
     }
 
     // Parse "playerCount,spectatorCount"
     int playerCount    = 0;
     int spectatorCount = 0;
-    char *comma        = strchr(value, ',');
-    if (comma) {
-      *comma         = '\0';
-      playerCount    = Q_atoi(value);
-      spectatorCount = Q_atoi(comma + 1);
+    const size_t comma = value.find(',');
+
+    if (comma != std::string::npos) {
+      playerCount    = Q_atoi(value.substr(0, comma).c_str());
+      spectatorCount = Q_atoi(value.substr(comma + 1).c_str());
     } else {
       // fallback: treat all as player votes if no comma
       // this happens on old demos, where we don't have players/specs separated
-      playerCount = Q_atoi(value);
+      playerCount = Q_atoi(value.c_str());
     }
 
     rtvMaps.emplace_back(RtvMapVoteInfo{

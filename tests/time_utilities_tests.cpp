@@ -20,3 +20,9 @@ TEST_F(TimeUtilitiesTests, Date_fromString_shouldThrowIfDateIsNotNumerical) {
 TEST_F(TimeUtilitiesTests, Date_fromString_shouldThrowIfDayIsMissing) {
   ASSERT_THROW(TimeUtils::Date::fromString("2021-03"), std::invalid_argument);
 }
+
+TEST_F(TimeUtilitiesTests, Time_fromInt_shouldConvertTimestampToUTC) {
+  const auto time = TimeUtils::Time::fromInt(86400 + 3600 + 60 + 1);
+
+  ASSERT_EQ(time.toDateTimeString(), "1970-01-02 01:01:01");
+}

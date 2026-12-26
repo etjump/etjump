@@ -243,11 +243,17 @@ void MapStatistics::setCurrentMap(const std::string currentMap) {
     return iteratee.name == currentMap;
   });
 
+  // maps that are blocked or did not fit in the map list buffer
+  // are missing if they are not in the database yet
   if (it == _maps.end()) {
-    Utilities::Error(StringUtils::format("Error: Failed to set the current map to %s. Map could not be found in "
-                                         "the maps vector. Map count: %d\n",
-                                         currentMap, _maps.size()));
-    return;
+    MapInformation mapInformation;
+    mapInformation.name       = currentMap;
+    mapInformation.isOnServer = true;
+
+    _maps.push_back(std::move(mapInformation));
+    saveNewMaps({currentMap});
+
+    it = std::prev(_maps.end());
   }
 
   _currentMap = &(*it);
@@ -424,11 +430,12 @@ bool MapStatistics::createDatabase() {
                                     "INTEGER NOT NULL, last_played INTEGER NOT NULL);",
                                     nullptr, nullptr, &errorMessage);
   if (rc != SQLITE_OK) {
+    const std::string error = StringUtils::format("MapStatistics::createDatabase: Error: Failed to "
+                                                  "create database %s. (%d) %s\n",
+                                                  _databaseName, rc, errorMessage ? errorMessage : "");
     sqlite3_free(errorMessage);
     sqlite3_close(db);
-    Utilities::Error(StringUtils::format("MapStatistics::createDatabase: Error: Failed to "
-                                         "create database %s. (%d) %s\n",
-                                         _databaseName, rc, errorMessage));
+    Utilities::Error(error);
     return false;
   }
   sqlite3_free(errorMessage);

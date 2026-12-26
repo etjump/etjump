@@ -160,6 +160,12 @@ bool StrafeQualityV2::beforeRender() {
     return true;
   }
 
+  // the display may update on every rendered frame,
+  // but a physics frame must only be scored once
+  if (cgame.hudData.pmoveV2->skipUpdate(lastScoreTime, std::nullopt, s.pm)) {
+    return true;
+  }
+
   optAngle = updateOptAngle(s);
   updateStrafeQuality(s);
 

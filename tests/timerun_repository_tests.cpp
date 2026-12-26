@@ -855,6 +855,17 @@ TEST_F(TimerunRepositoryTests, GetRecords_ResolvesPartialMapNames) {
   params.map = "test_ma";
   EXPECT_THROW(repository->getRecords(params), std::runtime_error);
 
+  // a partial query that is the exact name of one of several matching maps resolves to that map
+  params.map = "test_map_final";
+
+  auto longer = makeRecord(4, 240);
+  longer.map  = "a_test_map_final_2";
+  repository->recordCompletion({completion(longer)});
+
+  const auto exactAmongPartial = repository->getRecords(params);
+  ASSERT_EQ(exactAmongPartial.size(), 1u);
+  EXPECT_EQ(exactAmongPartial[0].map, "test_map_final");
+
   // an exact query does not match longer map names
   params.map      = "test_map";
   params.exactMap = true;
@@ -2071,6 +2082,25 @@ TEST_F(TimerunRepositoryTests, RemoveSegment_RequiresExactMapAndRun) {
   // the exact parameters still remove the split
   params.run = TEST_RUN;
   ASSERT_EQ(repository->removeSegment(params, parseTime("2026-03-01 12:00:00")).size(), 1u);
+}
+
+TEST_F(TimerunRepositoryTests, RemoveSegment_WorksOnMapWithoutRecords) {
+  repository->recordCompletion({completion(makeRecord(1, 300, {100, 200}))});
+  // a slower run with a faster first segment, which outlives the removal of the record
+  repository->recordCompletion({completion(makeRecord(1, 320, {90, 250}, "2026-01-02 12:00:00"), false, false)});
+
+  ASSERT_EQ(repository->removeRecord(recordRemoval(1, 9), parseTime("2026-03-01 12:00:00")).size(), 1u);
+  ASSERT_TRUE(repository->getRecords().empty());
+  ASSERT_EQ(repository->getPlayerBestSegments(DEFAULT_SEASON, TEST_MAP, 1).at(TEST_RUN)[0], 90);
+
+  ETJump::Timerun::RemoveSegmentParams params{};
+  params.map       = TEST_MAP;
+  params.run       = TEST_RUN;
+  params.userId    = 1;
+  params.segment   = 1;
+  params.removedBy = 9;
+
+  EXPECT_EQ(repository->removeSegment(params, parseTime("2026-03-02 12:00:00")).size(), 1u);
 }
 
 TEST_F(TimerunRepositoryTests, RemoveSegment_RequiresExactSeason) {

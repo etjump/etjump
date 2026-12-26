@@ -2251,6 +2251,10 @@ bool EditCommands(gentity_t *ent, Arguments argv) {
   }
   game.levels->Edit(level, "", currentPermissions, "", 1);
 
+  for (int i = 0; i < ::level.numConnectedClients; i++) {
+    ETJump::session->ParsePermissions(::level.sortedClients[i]);
+  }
+
   Printer::chat(ent, "^3editcommands: ^7edited level %s permissions. New permissions are: %s", (*argv)[1],
                 game.levels->GetLevel(level)->commands);
   return true;
@@ -2300,9 +2304,9 @@ bool EditLevel(gentity_t *ent, Arguments argv) {
         } else if (*nextIt == "title") {
           title    = "";
           updated |= TITLE_OPEN;
-        } else {
-          it++;
         }
+
+        it++;
       } else {
         switch (open) {
           case 0:
@@ -2418,7 +2422,16 @@ bool EditUser(gentity_t *ent, Arguments argv) {
   title    = StringUtils::trimEnd(title);
 
   Printer::chat(ent, "^3edituser: ^7updating user %d", id);
-  return ETJump::database->UpdateUser(ent, id, commands, greeting, title, updated);
+
+  if (!ETJump::database->UpdateUser(ent, id, commands, greeting, title, updated)) {
+    return false;
+  }
+
+  if (const gentity_t *target = ETJump::session->gentityFromId(id)) {
+    ETJump::session->ParsePermissions(ClientNum(target));
+  }
+
+  return true;
 }
 
 bool FindUser(gentity_t *ent, Arguments argv) {
@@ -2982,7 +2995,7 @@ static bool Noclip(gentity_t *ent, Arguments argv) {
     }
 
     if (!g_cheats.integer && other->client->sess.timerunActive) {
-      Printer::chat(other, "^3noclip: ^7cheats are disabled while timerun is active.");
+      Printer::chat(ent, "^3noclip: ^7cheats are disabled while timerun is active.");
       return false;
     }
 
@@ -2992,6 +3005,9 @@ static bool Noclip(gentity_t *ent, Arguments argv) {
     } else if (count < 0) {
       Printer::chat(other, "^3noclip: ^7you can use /noclip infinitely.");
       Printer::chat(ent, "^3noclip: ^7%s^7 can use /noclip infinitely.", other->client->pers.netname);
+    } else if (count == 0) {
+      Printer::chat(other, "^3noclip: ^7you can no longer use /noclip.");
+      Printer::chat(ent, "^3noclip: ^7%s^7 can no longer use /noclip.", other->client->pers.netname);
     } else {
       Printer::chat(other, "^3noclip: ^7you can use /noclip once.");
       Printer::chat(ent, "^3noclip: ^7%s^7 can use /noclip once.", other->client->pers.netname);
@@ -3135,7 +3151,7 @@ bool SetLevel(gentity_t *ent, Arguments argv) {
 
     int level = 0;
     if (!ToInt(argv->at(3), level)) {
-      Printer::chat(ent, "^3setlevel: ^7invalid level %s", argv->at(2));
+      Printer::chat(ent, "^3setlevel: ^7invalid level %s", argv->at(3));
       return false;
     }
 
@@ -3446,6 +3462,18 @@ bool Unmute(gentity_t *ent, Arguments argv) {
   if (!target) {
     Printer::chat(ent, "^3unmute: ^7" + error);
     return false;
+  }
+
+  if (ent) {
+    if (ent == target) {
+      Printer::chat(ent, "^3unmute: ^7you cannot unmute yourself.");
+      return false;
+    }
+
+    if (IsTargetHigherLevel(ent, target, true)) {
+      Printer::chat(ent, "^3unmute: ^7you cannot unmute a fellow admin.");
+      return false;
+    }
   }
 
   if (!target->client->sess.muted) {
@@ -3919,10 +3947,9 @@ bool Commands::ClientCommand(gentity_t *ent, const std::string &commandStr) {
 
 bool Commands::List(gentity_t *ent) {
   ConstAdminCommandIterator it = adminCommands_.begin(), end = adminCommands_.end();
-  const int clienNum = ClientNum(ent);
   std::string helpMsg;
 
-  Printer::chat(clienNum, "^3help: ^7check console for more information.");
+  Printer::chat(ent, "^3help: ^7check console for more information.");
 
   int i                 = 1;
   std::bitset<256> perm = ETJump::session->Permissions(ent);
@@ -3949,13 +3976,15 @@ bool Commands::List(gentity_t *ent) {
     helpMsg += "\n^7Use admin commands silently with ^3/!command\n";
   }
 
-  Printer::console(clienNum, helpMsg);
+  Printer::console(ent, helpMsg);
   return true;
 }
 
 bool Commands::AdminCommand(gentity_t *ent) {
   std::string command, arg = SayArgv(0);
   int skip = 0;
+  // the client encodes the text of 'enc_say', see 'CG_EncodeQP'
+  const bool encoded = arg == "enc_say";
 
   if (arg == "say" || arg == "enc_say") {
     arg  = SayArgv(1);
@@ -3966,6 +3995,19 @@ bool Commands::AdminCommand(gentity_t *ent) {
     }
   }
   Arguments argv = GetSayArgs(skip);
+  std::vector<std::string> decodedArgs;
+
+  if (encoded) {
+    // the decoded text can hold quotes and control characters,
+    // which never reach the commands in arguments from the tokenizer
+    arg = StringUtils::sanitizeCommandArg(StringUtils::decodeQP(arg));
+
+    for (const auto &encodedArg : *argv) {
+      decodedArgs.push_back(StringUtils::sanitizeCommandArg(StringUtils::decodeQP(encodedArg)));
+    }
+
+    argv = &decodedArgs;
+  }
 
   if (arg.length() == 0) {
     return false;

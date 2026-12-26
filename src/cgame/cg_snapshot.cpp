@@ -57,6 +57,10 @@ static void CG_ResetEntity(centity_t *cent) {
 
   cent->moving     = qfalse;
   cent->akimboFire = qfalse;
+
+  // a state change that happened while the entity was not in our snapshots
+  // was not observed, so it must not play the transition animation
+  cent->funcStaticClientAnim = {};
 }
 
 /*

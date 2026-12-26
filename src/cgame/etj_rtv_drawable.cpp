@@ -208,7 +208,10 @@ bool RtvDrawable::beforeRender() {
   auto rtvMaps = cgame.systems.rtv->getRtvMaps();
   std::fill_n(rtvMenuStrings.begin(), rtvMenuStrings.size() - 1, "");
 
-  for (size_t i = 0; i < rtvMaps->size(); i++) {
+  // the last entry is for keeping the current map
+  const size_t numMaps = std::min(rtvMaps->size(), rtvMenuStrings.size() - 1);
+
+  for (size_t i = 0; i < numMaps; i++) {
     rtvMenuStrings[i] = (*rtvMaps)[i].mapName.c_str();
   }
 

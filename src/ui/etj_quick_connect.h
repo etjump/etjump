@@ -74,6 +74,8 @@ private:
     uint8_t maxClients;
     bool valid;      // true once info has been fetched
     int nextRefresh; // 0 if not refreshing
+    // differs from the slot if entries before it in the file failed to parse
+    int fileIndex;
   };
 
   bool parseServers(); // true if parsing was successful

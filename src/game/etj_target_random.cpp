@@ -62,7 +62,7 @@ void TargetRandom::use(gentity_t *self, gentity_t *activator) {
 
   // if scriptname is set, call the 'activate' script trigger
   if (self->scriptName) {
-    const team_t team = activator->client->sess.sessionTeam;
+    const team_t team = activator && activator->client ? activator->client->sess.sessionTeam : TEAM_FREE;
     self->activator   = activator;
 
     // send team to script too to support 'activate axis/allies'

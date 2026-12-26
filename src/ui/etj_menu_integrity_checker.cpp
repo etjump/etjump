@@ -100,7 +100,7 @@ void MenuIntegrityChecker::printIntegrityViolation() {
   msg += "You are running menu files not officially supported by this version "
          "of ETJump.\nThis might break some parts of the the user interface!\n\n";
 
-  uiInfo.uiDC.Print(msg.c_str());
+  uiInfo.uiDC.Print("%s", msg.c_str());
 
   const auto badPaks = getBadPaks();
 
@@ -110,20 +110,19 @@ void MenuIntegrityChecker::printIntegrityViolation() {
            "(usually inside 'ui' directory).\n";
     msg += "^1If any are present, try removing them to restore menu integrity "
            "and remove this warning.\n\n";
-    uiInfo.uiDC.Print(msg.c_str());
+    uiInfo.uiDC.Print("%s", msg.c_str());
     return;
   }
 
-  msg = "^1The following paks may contain potentially unwanted files:\n\n";
+  uiInfo.uiDC.Print("^1The following paks may contain potentially unwanted files:\n\n");
 
+  // one print per pak, a single print is cut off at the size of the print buffer
   for (const auto &pak : badPaks) {
-    msg += "^1- " + uiInfo.fsGame + "/" + pak + "\n";
+    uiInfo.uiDC.Print("^1- %s/%s\n", uiInfo.fsGame.c_str(), pak.c_str());
   }
 
-  msg += "\n^1Try removing these files in order to restore menu integrity and "
-         "remove this warning.\n\n";
-
-  uiInfo.uiDC.Print(msg.c_str());
+  uiInfo.uiDC.Print("\n^1Try removing these files in order to restore menu integrity and "
+                    "remove this warning.\n\n");
 }
 
 std::vector<std::string> MenuIntegrityChecker::getBadPaks() {

@@ -205,7 +205,10 @@ void RouteHandler::startListeners() {
   });
 
   entityEvents->subscribe(EV_LOAD_TELEPORT, [this](centity_t *) {
-    checkAutoRecord(AutoRecordMode::LOAD);
+    // ignore spectators here, so a followed player loading doesn't trigger this
+    if (isPlaying(cg.clientNum)) {
+      checkAutoRecord(AutoRecordMode::LOAD);
+    }
   });
 
   playerEvents->subscribe("respawn", [this](const std::vector<std::string> &args) {

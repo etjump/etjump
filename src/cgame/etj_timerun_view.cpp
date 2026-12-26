@@ -228,7 +228,10 @@ void TimerunView::drawCheckpoints(float x, float y, const int timeVar, const Tim
     return;
   }
 
-  for (int32_t i = startIndex; i >= 0 && i > endIndex; i--) {
+  // the popup shows the last checkpoint hit, which is not one of the rows with a count of 1
+  const int32_t lastIndex = etj_checkpointsPopup.integer ? std::min(endIndex, startIndex - 2) : endIndex;
+
+  for (int32_t i = startIndex; i >= 0 && i > lastIndex; i--) {
     const bool isLastCheckpoint = i == MAX_TIMERUN_CHECKPOINTS;
 
     // this will be either the previous best checkpoint time,
@@ -289,7 +292,7 @@ void TimerunView::drawCheckpoints(float x, float y, const int timeVar, const Tim
 
     // check if we actually want to draw the regular checkpoint timer,
     // so we can only draw the popups if desired
-    if (etj_drawCheckpoints.integer) {
+    if (etj_drawCheckpoints.integer && i > endIndex) {
       CG_Text_Paint_Centred_Ext(x, y, checkpointSizeX, checkpointSizeY, checkpointColor, checkpointStr, 0, 0, textStyle,
                                 font);
     }
@@ -325,6 +328,12 @@ int32_t TimerunView::getCheckpointComparisonTime(const int currentTime, const in
                                                  const Timerun::PlayerTimerunInformation &run) {
   if (currentCPIndex == MAX_TIMERUN_CHECKPOINTS) {
     return run.previousRecord >= 0 ? run.previousRecord : currentTime;
+  }
+
+  // the completion time is compared against the record,
+  // even if the record run hit more checkpoints than this one
+  if (!run.running && currentCPIndex == run.numCheckpointsHit) {
+    return run.previousRecord;
   }
 
   if (run.previousRecordCheckpoints[currentCPIndex] == TIMERUN_CHECKPOINT_NOT_SET) {

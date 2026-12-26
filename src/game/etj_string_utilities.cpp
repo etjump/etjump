@@ -91,11 +91,16 @@ std::string sanitize(const std::string_view text, const bool toLower, const bool
       continue;
     }
 
-    if (removeControlChars && text[i] < 32) {
+    const auto c = static_cast<unsigned char>(text[i]);
+
+    // bytes above 127 are removed with the control characters: 'char' is
+    // signed on the platforms we build for, so they always compared below 32,
+    // and the sanitized names stored in the databases depend on that
+    if (removeControlChars && (c < 32 || c > 127)) {
       continue;
     }
 
-    out += toLower ? static_cast<char>(std::tolower(text[i])) : text[i];
+    out += toLower ? static_cast<char>(std::tolower(c)) : text[i];
   }
 
   return out;
@@ -111,7 +116,7 @@ std::string getValue(const std::string &value, const std::string &defaultValue) 
 
 std::string trimStart(const std::string &input) {
   std::string str = input;
-  str.erase(str.begin(), std::find_if(str.begin(), str.end(), [](int ch) {
+  str.erase(str.begin(), std::find_if(str.begin(), str.end(), [](unsigned char ch) {
               return !std::isspace(ch);
             }));
   return str;
@@ -120,7 +125,7 @@ std::string trimStart(const std::string &input) {
 std::string trimEnd(const std::string &input) {
   std::string str = input;
   str.erase(std::find_if(str.rbegin(), str.rend(),
-                         [](int ch) {
+                         [](unsigned char ch) {
                            return !std::isspace(ch);
                          })
               .base(),
@@ -137,7 +142,7 @@ std::vector<std::string> wrapWords(const std::string &input, char separator, siz
   std::vector<std::string> output;
   size_t lastPos = 0;
 
-  if (input.size() <= maxLength) {
+  if (input.size() <= maxLength || maxLength == 0) {
     output.push_back(input);
     return output;
   }
@@ -164,8 +169,16 @@ std::vector<std::string> wrapWords(const std::string &input, char separator, siz
 
     pos += 1;
     /* no new separators were found */
-    if (pos == lastPos) {
-      break;
+    if (pos <= lastPos) {
+      // the rest fits as it is
+      if (input.size() - lastPos <= maxLength) {
+        break;
+      }
+
+      // a word longer than 'maxLength', split it by length
+      output.push_back(input.substr(lastPos, maxLength));
+      lastPos += maxLength;
+      continue;
     }
     output.push_back(input.substr(lastPos, pos - lastPos));
     lastPos = pos;
@@ -279,7 +292,7 @@ bool endsWith(const std::string &str, const std::string &suffix) {
 }
 
 bool isWhiteSpace(const std::string_view s) {
-  return std::all_of(s.cbegin(), s.cend(), [](const char c) {
+  return std::all_of(s.cbegin(), s.cend(), [](const unsigned char c) {
     return std::isspace(c);
   });
 }
@@ -380,6 +393,75 @@ std::string truncate(const std::string &str, const size_t len) {
 
   std::string out = str.substr(0, outLen);
   return out;
+}
+
+std::string joinCommandArgs(const std::vector<std::string> &args) {
+  std::string joined;
+
+  for (std::string arg : args) {
+    // a quote can't be escaped, and a line break ends a command even inside quotes
+    arg.erase(std::remove_if(arg.begin(), arg.end(),
+                             [](const char c) {
+                               return c == '"' || c == '\n' || c == '\r';
+                             }),
+              arg.end());
+
+    const bool plain = !arg.empty() && std::all_of(arg.cbegin(), arg.cend(), [](const unsigned char c) {
+      return std::isalnum(c) || c == '_' || c == '-' || c == '.' || c == '+';
+    });
+
+    if (!joined.empty()) {
+      joined += ' ';
+    }
+
+    joined += plain ? arg : '"' + arg + '"';
+  }
+
+  return joined;
+}
+
+std::string decodeQP(const std::string &str) {
+  std::string decoded;
+  decoded.reserve(str.length());
+
+  for (size_t i = 0; i < str.length(); i++) {
+    if (str[i] != '=') {
+      decoded += str[i];
+      continue;
+    }
+
+    if (i + 2 >= str.length()) {
+      break;
+    }
+
+    const auto hi = static_cast<unsigned char>(str[i + 1]);
+    const auto lo = static_cast<unsigned char>(str[i + 2]);
+
+    if (std::isxdigit(hi) && std::isxdigit(lo)) {
+      decoded += static_cast<char>(std::stoi(str.substr(i + 1, 2), nullptr, 16));
+    }
+
+    i += 2;
+  }
+
+  return decoded;
+}
+
+std::string sanitizeCommandArg(const std::string &arg) {
+  std::string sanitized;
+  sanitized.reserve(arg.length());
+
+  for (const char c : arg) {
+    const auto uc = static_cast<unsigned char>(c);
+
+    if (uc < 32 || uc == 127) {
+      continue;
+    }
+
+    sanitized += c == '"' ? '\'' : c;
+  }
+
+  return sanitized;
 }
 
 void stripExtension(std::string &str) {

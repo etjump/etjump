@@ -34,8 +34,7 @@ int64_t getCurrentTimestamp() {
 }
 
 Clock getCurrentClock(const bool localtime) {
-  time_t now = std::time(nullptr);
-  tm tstruct = localtime ? *std::localtime(&now) : *std::gmtime(&now);
+  const tm tstruct = toCalendarTime(std::time(nullptr), localtime);
   auto ms =
     std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()) % 1000;
   return {tstruct.tm_hour, tstruct.tm_min, tstruct.tm_sec, (int)ms.count()};
@@ -58,13 +57,20 @@ Clock toClock(int64_t timestamp, bool useHours) {
 }
 
 Date getCurrentDate(const bool localtime) {
-  time_t now = std::time(nullptr);
-  tm tstruct = localtime ? *std::localtime(&now) : *std::gmtime(&now);
+  const tm tstruct = toCalendarTime(std::time(nullptr), localtime);
   return {tstruct.tm_year + 1900, tstruct.tm_mon + 1, tstruct.tm_mday};
 }
 
 Time getCurrentTime(const bool localtime) {
-  return {getCurrentClock(localtime), getCurrentDate(localtime)};
+  // date and clock of the same point in time, two readings can differ over midnight
+  const auto now   = std::chrono::system_clock::now();
+  const tm tstruct = toCalendarTime(std::chrono::system_clock::to_time_t(now), localtime);
+  const auto ms    = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
+
+  return {
+    {tstruct.tm_hour, tstruct.tm_min, tstruct.tm_sec, static_cast<int>(ms.count())},
+    {tstruct.tm_year + 1900, tstruct.tm_mon + 1, tstruct.tm_mday}
+  };
 }
 
 std::string millisToString(int millis) {

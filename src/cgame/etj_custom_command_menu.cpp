@@ -35,6 +35,12 @@
 namespace ETJump {
 inline constexpr char DEFAULT_CUSTOM_COMMAND_FILE[] = "custom_commands.dat";
 
+// values that do not fit become 0, which is never a valid page or slot,
+// instead of wrapping around to one
+static uint8_t toPageOrSlot(const int32_t value) {
+  return value < 0 || value > UINT8_MAX ? 0 : static_cast<uint8_t>(value);
+}
+
 CustomCommandMenu::CustomCommandMenu(const std::shared_ptr<CvarUpdateHandler> &cvarUpdate,
                                      const std::shared_ptr<ClientCommandsHandler> &consoleCommands)
   : cvarUpdate(cvarUpdate), consoleCommands(consoleCommands) {
@@ -210,11 +216,19 @@ void CustomCommandMenu::addCommand(const std::vector<std::string> &args) {
   const std::string slotName = "name-" + std::to_string(slot.value());
   const std::string slotCmd  = "command-" + std::to_string(slot.value());
 
-  table[pageStr][slotName] = std::move(name);
-  table[pageStr][slotCmd]  = std::move(cmd);
+  try {
+    table[pageStr][slotName] = std::move(name);
+    table[pageStr][slotCmd]  = std::move(cmd);
 
-  // we might not be inserting to last slot, so sort the table again
-  sortTable(table, pageStr);
+    // we might not be inserting to last slot, so sort the table again
+    sortTable(table, pageStr);
+  } catch (const toml::type_error &e) {
+    CG_Printf("Failed to add command: %s", TOMLUtils::getError(e.what()).c_str());
+    return;
+  } catch (const std::out_of_range &e) {
+    CG_Printf("Failed to add command: %s", TOMLUtils::getError(e.what()).c_str());
+    return;
+  }
 
   if (writeFile(table)) {
     CG_Printf("Added new custom command to page ^3%i^7, slot ^3%i^7.\n", page.value(), slot.value());
@@ -248,13 +262,13 @@ bool CustomCommandMenu::validateAddCommand(const CommandParser::Command &optComm
       case 3:
         name = optCommand.extraArgs[0];
         cmd  = optCommand.extraArgs[1];
-        page = static_cast<uint8_t>(Q_atoi(optCommand.extraArgs[2]));
+        page = toPageOrSlot(Q_atoi(optCommand.extraArgs[2]));
         break;
       default: // >= 4
         name = optCommand.extraArgs[0];
         cmd  = optCommand.extraArgs[1];
-        page = static_cast<uint8_t>(Q_atoi(optCommand.extraArgs[2]));
-        slot = static_cast<uint8_t>(Q_atoi(optCommand.extraArgs[3]));
+        page = toPageOrSlot(Q_atoi(optCommand.extraArgs[2]));
+        slot = toPageOrSlot(Q_atoi(optCommand.extraArgs[3]));
         break;
     }
   }
@@ -286,14 +300,14 @@ bool CustomCommandMenu::validateAddCommand(const CommandParser::Command &optComm
       // this will always return a valid page
       page = findFreePage();
     } else {
-      page = static_cast<uint8_t>(optPage.value().integer);
-
-      if (page.value() == 0 || page.value() > CUSTOM_COMMAND_MENU_MAX_PAGES) {
-        opFailedChatMsg();
-        CG_Printf("Parameter `page` out of range (1-5).\n");
-        return false;
-      }
+      page = toPageOrSlot(optPage.value().integer);
     }
+  }
+
+  if (page.value() == 0 || page.value() > CUSTOM_COMMAND_MENU_MAX_PAGES) {
+    opFailedChatMsg();
+    CG_Printf("Parameter `page` out of range (1-5).\n");
+    return false;
   }
 
   if (commands.find(page.value()) != commands.cend() && pageIsFull(page.value())) {
@@ -306,7 +320,7 @@ bool CustomCommandMenu::validateAddCommand(const CommandParser::Command &optComm
     if (!optSlot.has_value()) {
       slot = findFreeSlot(page.value());
     } else {
-      slot = static_cast<uint8_t>(optSlot.value().integer);
+      slot = toPageOrSlot(optSlot.value().integer);
     }
   }
 
@@ -380,8 +394,10 @@ void CustomCommandMenu::deleteCommand(const std::vector<std::string> &args) {
     }
   } catch (const toml::type_error &e) {
     CG_Printf("Failed to delete command: %s", TOMLUtils::getError(e.what()).c_str());
+    return;
   } catch (const std::out_of_range &e) {
     CG_Printf("Failed to delete command: %s", TOMLUtils::getError(e.what()).c_str());
+    return;
   }
 
   if (writeFile(table)) {
@@ -401,13 +417,13 @@ bool CustomCommandMenu::validateDeleteCommand(const CommandParser::Command &optC
                      TEAM_SPECTATOR);
   };
 
-  if (optPage.value().integer == 0 || optPage.value().integer > CUSTOM_COMMAND_MENU_MAX_PAGES) {
+  page = toPageOrSlot(optPage.value().integer);
+
+  if (page.value() == 0 || page.value() > CUSTOM_COMMAND_MENU_MAX_PAGES) {
     opFailedChatMsg();
     CG_Printf("Parameter `page` is out of range (1-5).\n");
     return false;
   }
-
-  page = static_cast<uint8_t>(optPage.value().integer);
 
   if (commands.find(page.value()) == commands.cend()) {
     opFailedChatMsg();
@@ -435,7 +451,7 @@ bool CustomCommandMenu::validateDeleteCommand(const CommandParser::Command &optC
     return true;
   };
 
-  slot = optSlot.has_value() ? static_cast<uint8_t>(optSlot.value().integer) : findSlotForDeletion(page.value());
+  slot = optSlot.has_value() ? toPageOrSlot(optSlot.value().integer) : findSlotForDeletion(page.value());
 
   if (!isValidSlot()) {
     return false;
@@ -471,8 +487,8 @@ void CustomCommandMenu::editCommand(const std::vector<std::string> &args) {
     return;
   }
 
-  const uint8_t page = static_cast<uint8_t>(optCommand.value().getOptional("page").value().integer);
-  const uint8_t slot = static_cast<uint8_t>(optCommand.value().getOptional("slot").value().integer);
+  const uint8_t page = toPageOrSlot(optCommand.value().getOptional("page").value().integer);
+  const uint8_t slot = toPageOrSlot(optCommand.value().getOptional("slot").value().integer);
 
   if (!validateEditCommand(optCommand.value(), page, slot)) {
     return;
@@ -501,8 +517,10 @@ void CustomCommandMenu::editCommand(const std::vector<std::string> &args) {
     }
   } catch (const toml::type_error &e) {
     CG_Printf("Failed to edit command: %s", TOMLUtils::getError(e.what()).c_str());
+    return;
   } catch (const std::out_of_range &e) {
     CG_Printf("Failed to edit command: %s", TOMLUtils::getError(e.what()).c_str());
+    return;
   }
 
   if (writeFile(table)) {
@@ -569,8 +587,8 @@ void CustomCommandMenu::moveCommand(const std::vector<std::string> &args) {
     /moveCustomCommand <from-page> <from-slot> <to-page> <to-slot>)";
 
   const auto optCommand =
-    ConsoleCommands::getOptCommand("editCustomCommand",
-                                   CommandParser::CommandDefinition::create("editCustomCommand", desc)
+    ConsoleCommands::getOptCommand("moveCustomCommand",
+                                   CommandParser::CommandDefinition::create("moveCustomCommand", desc)
                                      .addOption("from-page", "fp", "Page to move a command from.",
                                                 CommandParser::OptionDefinition::Type::Integer, true, 0)
                                      .addOption("from-slot", "fs", "Slot at 'from-page' to move a command from.",
@@ -585,9 +603,9 @@ void CustomCommandMenu::moveCommand(const std::vector<std::string> &args) {
     return;
   }
 
-  const auto fromPage = static_cast<uint8_t>(optCommand.value().getOptional("from-page").value().integer);
-  const auto fromSlot = static_cast<uint8_t>(optCommand.value().getOptional("from-slot").value().integer);
-  const auto toPage   = static_cast<uint8_t>(optCommand.value().getOptional("to-page").value().integer);
+  const auto fromPage = toPageOrSlot(optCommand.value().getOptional("from-page").value().integer);
+  const auto fromSlot = toPageOrSlot(optCommand.value().getOptional("from-slot").value().integer);
+  const auto toPage   = toPageOrSlot(optCommand.value().getOptional("to-page").value().integer);
   std::optional<uint8_t> toSlot;
 
   if (!validateMoveCommand(optCommand.value(), fromPage, fromSlot, toPage, toSlot)) {
@@ -643,8 +661,10 @@ void CustomCommandMenu::moveCommand(const std::vector<std::string> &args) {
     }
   } catch (const toml::type_error &e) {
     CG_Printf("Failed to move command: %s", TOMLUtils::getError(e.what()).c_str());
+    return;
   } catch (const std::out_of_range &e) {
     CG_Printf("Failed to move command: %s", TOMLUtils::getError(e.what()).c_str());
+    return;
   }
 
   if (writeFile(table)) {
@@ -703,7 +723,7 @@ bool CustomCommandMenu::validateMoveCommand(const CommandParser::Command &optCom
   const auto optToSlot = optCommand.getOptional("to-slot");
 
   if (optToSlot.has_value()) {
-    toSlot = static_cast<uint8_t>(optToSlot.value().integer);
+    toSlot = toPageOrSlot(optToSlot.value().integer);
 
     if (toSlot.value() == 0 || toSlot.value() > CUSTOM_COMMAND_MENU_PAGE_SIZE) {
       opFailedChatMsg();
@@ -750,15 +770,15 @@ void CustomCommandMenu::listCommands(const std::vector<std::string> &args) const
   uint8_t page       = 0;
 
   if (optPage.has_value()) {
-    if (optPage.value().integer == 0 || optPage.value().integer > CUSTOM_COMMAND_MENU_MAX_PAGES) {
+    page = toPageOrSlot(optPage.value().integer);
+
+    if (page == 0 || page > CUSTOM_COMMAND_MENU_MAX_PAGES) {
       CG_AddToTeamChat("^3listCustomCommands: ^7operation failed. Check "
                        "console for more information.",
                        TEAM_SPECTATOR);
       CG_Printf("Parameter `page` is out of range (1-5).\n");
       return;
     }
-
-    page = static_cast<uint8_t>(optPage.value().integer);
   }
 
   const auto printCommands = [](const uint8_t page,

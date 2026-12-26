@@ -2002,6 +2002,7 @@ void G_InitGame(int levelTime, int randomSeed, int restart) {
   ETJump::TimerunEntity::resetTimerunIndices();
 
   ETJump::FuncStaticClient::clearSavedStates();
+  ETJump::TargetSpawnRelay::clearSpawnRelayEntities();
 
   // before mapscript is loaded, so remapshaders from mapscripts work properly
   ETJump::shaderConfigHandler = std::make_unique<ETJump::ShaderConfigHandler>(restart);

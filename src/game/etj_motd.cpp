@@ -37,6 +37,8 @@ namespace ETJump {
 Motd::Motd(std::unique_ptr<Log> log) : initialized(false), logger(std::move(log)) {}
 
 void Motd::initialize() {
+  errors.clear();
+
   if (strlen(g_motdFile.string) == 0) {
     return;
   }
@@ -52,6 +54,11 @@ void Motd::initialize() {
 
   if (!JsonUtils::readFile(g_motdFile.string, root, &errors)) {
     logger->error(errors);
+    return;
+  }
+
+  if (!root.isObject()) {
+    logger->error("Failed to parse MOTD file '%s' - JSON root is not an object.", g_motdFile.string);
     return;
   }
 

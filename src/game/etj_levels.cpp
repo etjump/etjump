@@ -225,7 +225,7 @@ void Levels::PrintLevels() {
     level += std::to_string(it->get()->level) + "\n" + it->get()->name + "\n" + it->get()->commands + "\n" +
              it->get()->greeting + "\n";
 
-    G_LogPrintf(level.c_str());
+    G_LogPrintf("%s", level.c_str());
 
     level = "";
   }
@@ -320,13 +320,13 @@ bool Levels::ReadFromConfig() {
         levels_.push_back(tempLevel);
       }
       levelOpen = false;
-    } else if (!Q_stricmp(token, "cmds")) {
+    } else if (tempLevel && !Q_stricmp(token, "cmds")) {
       tempLevel->commands = ReadString(&file2);
-    } else if (!Q_stricmp(token, "level")) {
+    } else if (tempLevel && !Q_stricmp(token, "level")) {
       tempLevel->level = ReadInt(&file2);
-    } else if (!Q_stricmp(token, "greeting")) {
+    } else if (tempLevel && !Q_stricmp(token, "greeting")) {
       tempLevel->greeting = ReadString(&file2);
-    } else if (!Q_stricmp(token, "name")) {
+    } else if (tempLevel && !Q_stricmp(token, "name")) {
       tempLevel->name = ReadString(&file2);
     } else {
       G_LogPrintf("readconfig: parse error near %s on line %d", token, COM_GetCurrentParseLine());

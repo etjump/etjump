@@ -306,6 +306,7 @@ bool JumpSpeedsV2::beforeRender() {
     // otherwise just queue the reset to happen on next update
     if (ps->persistant[PERS_TEAM] == TEAM_SPECTATOR) {
       jumpSpeeds.clear();
+      totalJumps = 0;
       pollUpmove = false;
     } else {
       resetQueued = true;
@@ -319,6 +320,7 @@ bool JumpSpeedsV2::beforeRender() {
   // event that may have caused us to poll for it is no longer relevant
   if (clientNum != ps->clientNum) {
     jumpSpeeds.clear();
+    totalJumps = 0;
     pollUpmove = false;
   }
 

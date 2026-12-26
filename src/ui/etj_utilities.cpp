@@ -43,7 +43,7 @@ void parseMaplist() {
 
 void parseNumCustomvotes() {
   if (trap_Argc() < 2) {
-    Com_Printf(va(S_COLOR_YELLOW "%s: unable to parse customvote count: no arguments given.\n", __func__));
+    Com_Printf(S_COLOR_YELLOW "%s: unable to parse customvote count: no arguments given.\n", __func__);
     return;
   }
 
@@ -58,9 +58,9 @@ void parseCustomvote() {
   const int numArgs            = trap_Argc();
 
   if (numArgs < minArgs) {
-    Com_Printf(va(S_COLOR_YELLOW "%s: unable to parse customvote: malformed "
-                                 "command - too few arguments (%i < %i).\n",
-                  __func__, numArgs, minArgs));
+    Com_Printf(S_COLOR_YELLOW "%s: unable to parse customvote: malformed "
+                              "command - too few arguments (%i < %i).\n",
+               __func__, numArgs, minArgs);
     return;
   }
 
@@ -99,7 +99,10 @@ void parseCustomvote() {
       cvtext += std::string(arg) + " ";
     }
 
-    cvtext.pop_back();
+    if (!cvtext.empty()) {
+      cvtext.pop_back();
+    }
+
     mapType->callvoteText = std::move(cvtext);
   } else if (field == CUSTOMVOTE_SERVERMAPS) {
     for (int i = 3; i < numArgs; i++) {
@@ -265,7 +268,7 @@ std::vector<std::string> fitChangelogLinesToWidth(std::vector<std::string> &line
 
     // find first non-dash, non-whitespace character to get indentation
     auto textStart = std::find_if(line.begin(), line.end(), [](const char c) {
-      return c != '-' && !std::isspace(c);
+      return c != '-' && !std::isspace(static_cast<unsigned char>(c));
     });
 
     if (textStart != line.end()) {
@@ -279,7 +282,7 @@ std::vector<std::string> fitChangelogLinesToWidth(std::vector<std::string> &line
     for (int i = 0; i < static_cast<int>(line.length()); i++) {
       tmp += line[i];
 
-      if (std::isspace(line[i])) {
+      if (std::isspace(static_cast<unsigned char>(line[i]))) {
         lastWhitespace = i;
       }
 
