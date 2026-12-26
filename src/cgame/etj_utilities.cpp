@@ -32,6 +32,7 @@
 #include "etj_event_loop.h"
 #include "etj_player_events_handler.h"
 
+#include "../game/etj_hideme_shared.h"
 #include "../game/etj_portalgun_shared.h"
 #include "../game/etj_string_utilities.h"
 
@@ -239,11 +240,27 @@ void addRealLoopingSound(const vec3_t origin, const vec3_t velocity, const sfxHa
 }
 
 bool hideMeCheck(const int32_t entityNum) {
-  if (entityNum >= MAX_CLIENTS || entityNum == cg.clientNum) {
+  if (entityNum < 0 || entityNum >= MAX_CLIENTS || entityNum == cg.clientNum) {
     return false;
   }
 
-  return cgs.clientinfo[entityNum].hideMe;
+  if (!cgs.clientinfo[entityNum].hideMe) {
+    return false;
+  }
+
+  // when spectating, this is the followed player
+  const int32_t viewNum = cg.snap ? cg.snap->ps.clientNum : cg.clientNum;
+
+  if (entityNum == viewNum) {
+    return false;
+  }
+
+  // solid players stay visible, so nobody collides with an invisible player
+  return !playerIsSolid(viewNum, entityNum);
+}
+
+bool hideMeCreatorCheck(const entityState_t *es) {
+  return hideMeCheck(HideMe::creatorOf(*es));
 }
 
 int32_t getExtraTraceContents(const int32_t value) {

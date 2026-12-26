@@ -1484,6 +1484,16 @@ static int32_t adjustedEventNum(const entityState_t &es, const int32_t event) {
 
   return adjustedEvent;
 }
+
+// nextWeapon is an actual weapon on players, so only check entities that can
+// carry a creator (exploded missiles are ET_GENERAL)
+static bool hiddenCreatorEvent(const entityState_t *es) {
+  if (es->eType <= ET_EVENTS && es->eType != ET_MISSILE && es->eType != ET_GENERAL) {
+    return false;
+  }
+
+  return hideMeCreatorCheck(es);
+}
 } // namespace ETJump
 
 /*
@@ -1553,6 +1563,10 @@ void CG_EntityEvent(centity_t *cent, vec3_t position) {
 
   if (cg_debugEvents.integer) {
     debugPrint();
+  }
+
+  if (ETJump::hiddenCreatorEvent(es)) {
+    return;
   }
 
   switch (event) {
@@ -2128,12 +2142,20 @@ void CG_EntityEvent(centity_t *cent, vec3_t position) {
       break;
 
     case EV_MG42BULLET_HIT_WALL:
+      if (ETJump::hideMeCheck(es->otherEntityNum2)) {
+        break;
+      }
+
       ByteToDir(es->eventParm, dir);
       CG_Bullet(es->pos.trBase, es->otherEntityNum, dir, qfalse, ENTITYNUM_WORLD, es->otherEntityNum2, es->origin2[0],
                 es->effect1Time);
       break;
 
     case EV_MG42BULLET_HIT_FLESH:
+      if (ETJump::hideMeCheck(es->otherEntityNum2)) {
+        break;
+      }
+
       CG_Bullet(es->pos.trBase, es->otherEntityNum, dir, qtrue, es->eventParm, es->otherEntityNum2, 0, es->effect1Time);
       break;
 
