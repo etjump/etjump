@@ -24,7 +24,6 @@
 
 #pragma once
 #include <map>
-#include <set>
 
 #include "g_local.h"
 
@@ -32,8 +31,8 @@ namespace ETJump {
 class TimerunEntity {
 private:
   static std::map<std::string, int> runIndices;
-  static std::set<std::string> cleanNames;
-  static std::set<std::string> names;
+  // clean name -> first raw run name that produced it
+  static std::map<std::string, std::string> cleanNames;
 
 protected:
   static void setTimerunIndex(gentity_t *self);

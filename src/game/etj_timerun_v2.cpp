@@ -46,8 +46,10 @@ TimerunV2::TimerunV2(std::string currentMap, std::unique_ptr<TimerunRepository> 
     _sc(std::move(synchronizationContext)) {}
 
 const Timerun::Record *TimerunV2::Player::getRecord(int seasonId, const std::string &runName) const {
+  const auto runKey = StringUtils::sanitize(runName, true);
+
   for (const auto &r : records) {
-    if (r.seasonId == seasonId && r.run == runName) {
+    if (r.seasonId == seasonId && StringUtils::sanitize(r.run, true) == runKey) {
       return &r;
     }
   }
@@ -919,12 +921,15 @@ TimerunV2::Player *TimerunV2::setupPlayerData(const int clientNum, const std::st
     return nullptr;
   }
 
+  const std::string canonicalRunName = StringUtils::sanitizeNetString(runName);
+  const int runIndex                 = indexForRunname(canonicalRunName);
+
   player->running           = true;
   player->name              = playerName;
   player->startTime         = currentTimeMs;
   player->completionTime    = std::nullopt;
-  player->activeRunName     = runName;
-  player->runHasCheckpoints = level.checkpointsCount[indexForRunname(runName)] != 0;
+  player->activeRunName     = canonicalRunName;
+  player->runHasCheckpoints = runIndex >= 0 && level.checkpointsCount[runIndex] != 0;
   player->checkpointTimes.fill(TIMERUN_CHECKPOINT_NOT_SET);
   player->checkpointIndicesHit.fill(false);
   player->bestPersonalSegments.fill(false);
@@ -935,18 +940,17 @@ TimerunV2::Player *TimerunV2::setupPlayerData(const int clientNum, const std::st
 }
 
 int TimerunV2::indexForRunname(const std::string &runName) {
-  int index;
   std::string currentRun;
   std::string activeRun = StringUtils::sanitize(runName, true);
 
-  for (index = 0; index < level.timerunNamesCount; index++) {
+  for (int index = 0; index < level.timerunNamesCount; index++) {
     currentRun = StringUtils::sanitize(level.timerunNames[index], true);
     if (currentRun == activeRun) {
-      break;
+      return index;
     }
   }
 
-  return index;
+  return -1;
 }
 
 int32_t TimerunV2::getRunStartTime(const int32_t clientNum) const {
